@@ -2688,6 +2688,43 @@ def apply_brand_font(app) -> str:
     return family
 
 
+def _run_uninstall(quiet: bool = False) -> int:
+    """Windows "Apps" > Uninstall runs `CladxSwitcher.exe --uninstall` (written by Setup.exe).
+    Accounts and settings are kept unless the user ticks the box to delete them too."""
+    from pathlib import Path
+
+    import install_core
+    from PySide6.QtWidgets import QCheckBox
+
+    if not getattr(sys, "frozen", False):
+        warn(None, tr('إزالة'), tr('الإزالة متاحة للنسخة المثبتة فقط.'))
+        return 1
+    target = Path(sys.executable).resolve().parent
+    keep = True
+    if not quiet:
+        box = build_brand_box(None, "warning", tr('إزالة {0}', studio_core.APP_NAME),
+                              tr('سيُحذف البرنامج واختصاراته من هذا الجهاز.'),
+                              QMessageBox.StandardButton.NoButton)
+        wipe = QCheckBox(tr('احذف حساباتي وإعداداتي أيضاً'))
+        box.setCheckBox(wipe)
+        go = box.addButton(tr('إزالة'), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not go:
+            return 0
+        keep = not wipe.isChecked()
+    probe = QLocalSocket()                       # ask a running studio to quit first
+    probe.connectToServer(_INSTANCE_SOCKET_NAME)
+    if probe.waitForConnected(250):
+        probe.write(b"QUIT")
+        probe.waitForBytesWritten(250)
+        probe.disconnectFromServer()
+        time.sleep(1.5)
+    install_core.uninstall(target, keep_accounts=keep)
+    install_core.schedule_folder_removal(target, keep)
+    return 0
+
+
 def main() -> int:
     studio_core.sanitize_inherited_env()   # before anything reads paths or launches Claude
     engine.initialize_runtime()
@@ -2703,6 +2740,9 @@ def main() -> int:
     app.setApplicationName(studio_core.APP_NAME)
     app.setStyleSheet(APP_STYLESHEET)
     motion_fx.install(app)
+
+    if "--uninstall" in sys.argv:
+        return _run_uninstall(quiet="--quiet" in sys.argv)
 
     probe = QLocalSocket()
     probe.connectToServer(_INSTANCE_SOCKET_NAME)
@@ -2732,9 +2772,13 @@ def main() -> int:
             conn = ipc_server.nextPendingConnection()
             if conn:
                 conn.waitForReadyRead(100)
+                quit_asked = bytes(conn.readAll()).startswith(b"QUIT")   # Setup / uninstall
                 conn.close()
                 conn.deleteLater()
-                win._bring_studio_front()
+                if quit_asked:
+                    win._quit_app()
+                else:
+                    win._bring_studio_front()
 
     ipc_server.newConnection.connect(_on_ipc)
     app.aboutToQuit.connect(ipc_server.close)

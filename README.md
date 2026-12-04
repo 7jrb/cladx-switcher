@@ -8,6 +8,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.0-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+</p>
+
+<p align="center">
   <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
   <img alt="10 languages" src="https://img.shields.io/badge/Languages-10-E07A5F?style=for-the-badge">
@@ -87,7 +91,12 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-Windows 10 or 11, [Claude Desktop](https://claude.ai/download) and [Python 3.10+](https://www.python.org/downloads/windows/).
+**Easiest:** download **`CladxSwitcher-Setup-1.0.0.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
+and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
+without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
+choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
+
+**From source** (Windows 10 or 11, [Claude Desktop](https://claude.ai/download), [Python 3.10+](https://www.python.org/downloads/windows/)):
 
 ```powershell
 git clone https://github.com/TevadYt/cladx-switcher.git
