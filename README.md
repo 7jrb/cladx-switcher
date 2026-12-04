@@ -126,24 +126,39 @@ bring an account up, <kbd>0</kbd> for the best one, <kbd>R</kbd> to move your cu
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+### Token usage for every account
+How many tokens each account has used in Claude Code (input, output, cache write, cache read) for
+today, the last 7 or 30 days, or all time, with each account's share and the total for all of them.
+Read from the session transcripts on your PC; nothing is sent anywhere.
+
+</td>
+<td width="50%"><img src="docs/images/tokens.jpg" alt="Token usage across all accounts"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/warmup.jpg" alt="Scheduled warm-up at 05:00"></td>
+<td width="50%" valign="top">
+
+### Start the 5-hour window while you sleep
+At a time you choose, each selected account sends one tiny message, so its 5-hour window is already
+running when you sit down and renews sooner. Runs from Windows Task Scheduler and can wake the PC.
+Off by default; the main account joins only if you tick it.
+
+</td>
+</tr>
 </table>
 
 ### And also
 
 | | |
 |---|---|
-| **Token usage** | Tokens each account has used in Claude Code (input, output, cache) for today, 7 days, 30 days or all time, and the total for all accounts. Read from the session transcripts on your PC. |
-| **Scheduled warm-up** | At a time you choose, each selected account sends one tiny message, so its 5-hour window starts while you are away. Runs from Windows Task Scheduler, can wake the PC. Off by default. |
 | **Setup sync** | Copy MCP servers and Desktop extensions from one account to the others. Add-only, with a backup. |
 | **Reminders** | Near-limit alerts at the level you set, a note when an account is available again, a reminder three days before a sign-in expires, and a weekly summary. |
 | **Window themes** | Each account gets its own colour on the taskbar and in its title bar, so you always know which one you are in. |
 | **10 languages** | English, العربية (right-to-left), 中文, Español, Português, Русский, 日本語, Deutsch, Français, 한국어. |
 | **Motion** | Cards, rings, dialogs and menus animate; everything turns instant when Windows "Animation effects" is off. |
-
-<p align="center">
-  <img src="docs/images/screenshot-tokens.jpg" alt="Token usage window" width="49%">
-  <img src="docs/images/screenshot-warmup.jpg" alt="Scheduled warm-up window" width="30%">
-</p>
 
 ## Install
 
