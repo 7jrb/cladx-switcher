@@ -178,5 +178,7 @@ cladx.py      the command line         cladx.cmd          the same, from any ter
 
 ## License
 
-[MIT](LICENSE). An independent project, not affiliated with or endorsed by Anthropic.
+[MIT](LICENSE). The full source code is open at [TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher);
+security reports go through its [security policy](https://github.com/TevadYt/cladx-switcher/security/policy).
+An independent project, not affiliated with or endorsed by Anthropic.
 "Claude" is a trademark of Anthropic, PBC.
