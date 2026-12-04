@@ -562,6 +562,15 @@ class _Job(QObject):
         threading.Thread(target=run, daemon=True).start()
 
 
+def _restart_in_background(parent: QWidget, key: str) -> None:
+    """Restart an account window without freezing the studio: closing it can take ~20 s
+    (grace, sign-in save, profile lock), which Windows would show as "Not Responding"."""
+    job = _Job(parent)                                   # lives on the UI thread: errors arrive queued
+    job.failed.connect(lambda msg: (warn(parent, tr('تعذر النقل'), msg), job.deleteLater()))
+    if not studio_core.restart_account_async(key, on_error=job.failed.emit):
+        job.deleteLater()
+
+
 class SessionRelayDialog(motion_fx.FxDialog, QDialog):
     """Move a Claude Code session to another account in two short steps: pick, then (optionally)
     review the summary the new account will start from. Nothing is written until «نقل الجلسة»."""
@@ -1055,7 +1064,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         if primary is None or box.clickedButton() is not primary:
             return
         if target_running:
-            studio_core.restart_account(target_key)
+            _restart_in_background(self, target_key)
         else:
             opener = getattr(self.parent(), "_on_focus_or_launch", None)
             if callable(opener):
@@ -1941,7 +1950,7 @@ class StudioWindow(QMainWindow):
                 self._notify(tr('تعذر النقل'), tr('هذه الجلسة محذوفة في الحساب الهدف.'), None)
                 return
             if was_running and target_key != studio_core.MAIN_KEY:
-                studio_core.restart_account(target_key)        # a running window shows new sessions after a restart
+                _restart_in_background(self, target_key)       # a running window shows new sessions after a restart
             else:
                 self._on_focus_or_launch(target_key)
             self._notify(tr('نُقلت «{0}» إلى {1}.', sess.title, name),

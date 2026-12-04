@@ -33,6 +33,7 @@ from ctypes import wintypes
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable
 
 import engine
 import taskbar_tagger
@@ -1087,6 +1088,35 @@ def restart_account(key: str) -> None:
     while time.monotonic() < deadline and any(_pid_alive(p) for p in pids):
         time.sleep(0.2)
     focus_or_launch_account(key, minimize_others=False)
+
+
+_restarting: set[str] = set()
+_restarting_lock = threading.Lock()
+
+
+def restart_account_async(key: str, on_error: Callable[[str], None] | None = None) -> bool:
+    """Run restart_account on a worker thread so the UI never freezes during the close waits
+    (up to ~20 s: grace, sign-in save, profile lock). A second click while one runs is ignored.
+    Returns False when a restart of this account is already under way."""
+    if key == MAIN_KEY:
+        raise ValueError(tr('حماية: لا نعيد تشغيل الحساب الرئيسي تلقائياً.'))
+    with _restarting_lock:
+        if key in _restarting:
+            return False
+        _restarting.add(key)
+
+    def run() -> None:
+        try:
+            restart_account(key)
+        except Exception as exc:              # reported, never raised into a dead thread
+            if on_error is not None:
+                on_error(str(exc))
+        finally:
+            with _restarting_lock:
+                _restarting.discard(key)
+
+    threading.Thread(target=run, name=f"restart-{key}", daemon=True).start()
+    return True
 
 
 def account_bottleneck(snap: AccountSnapshot) -> tuple[float, str, str]:

@@ -296,5 +296,46 @@ class MotionFxTests(unittest.TestCase):
             self.assertEqual(dots.current(), 2)
 
 
+class RestartAsyncTests(unittest.TestCase):
+    """Restarting a running account after a move must not block the UI thread (it froze the
+    studio for up to ~20 s and Windows then closed it as "Not Responding")."""
+
+    def test_runs_off_thread_and_ignores_a_second_click(self):
+        import threading
+        gate, seen, errors = threading.Event(), [], []
+
+        def slow_restart(key):
+            seen.append((key, threading.current_thread() is threading.main_thread()))
+            gate.wait(5)
+
+        with mock.patch.object(studio_core, "restart_account", slow_restart):
+            t0 = time.monotonic()
+            self.assertTrue(studio_core.restart_account_async("acc_1", errors.append))
+            self.assertLess(time.monotonic() - t0, 0.5)
+            self.assertFalse(studio_core.restart_account_async("acc_1", errors.append))
+            gate.set()
+            for _ in range(50):
+                if "acc_1" not in studio_core._restarting:
+                    break
+                time.sleep(0.05)
+        self.assertEqual(seen, [("acc_1", False)])
+        self.assertEqual(errors, [])
+        self.assertNotIn("acc_1", studio_core._restarting)
+
+    def test_errors_are_reported_not_raised(self):
+        errors = []
+        with mock.patch.object(studio_core, "restart_account", side_effect=RuntimeError("boom")):
+            studio_core.restart_account_async("acc_2", errors.append)
+            for _ in range(50):
+                if errors:
+                    break
+                time.sleep(0.05)
+        self.assertEqual(errors, ["boom"])
+
+    def test_main_account_is_protected(self):
+        with self.assertRaises(ValueError):
+            studio_core.restart_account_async(studio_core.MAIN_KEY)
+
+
 if __name__ == "__main__":
     unittest.main()
