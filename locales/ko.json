@@ -439,5 +439,12 @@
   "Also delete my accounts and settings": "내 계정과 설정도 삭제",
   "About": "정보",
   "Ideas or problems? Reach me here.": "아이디어나 문제가 있나요? 여기로 연락하세요.",
-  "Copied {0}": "{0} 복사됨"
+  "Copied {0}": "{0} 복사됨",
+  "Clock format": "시간 표시 형식",
+  "A different time for each account": "계정마다 다른 시간",
+  "Spread the times": "시간 분산",
+  "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "위의 시간부터 시작해 계정 사이마다 1시간씩 띄웁니다. 계정마다 한도가 다른 시간에 갱신됩니다.",
+  "Default time:": "기본 시간:",
+  "Window starts {0}, renews {1}": "창 시작 {0}, 갱신 {1}",
+  "renews {0}": "갱신 {0}"
 }

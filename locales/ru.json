@@ -439,5 +439,12 @@
   "Also delete my accounts and settings": "Также удалить мои аккаунты и настройки",
   "About": "О программе",
   "Ideas or problems? Reach me here.": "Идеи или проблемы? Напишите мне.",
-  "Copied {0}": "{0} скопировано"
+  "Copied {0}": "{0} скопировано",
+  "Clock format": "Формат времени",
+  "A different time for each account": "Своё время для каждого аккаунта",
+  "Spread the times": "Распределить время",
+  "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "Начинает с времени выше и ставит час между аккаунтами, чтобы лимит каждого аккаунта обновлялся в разное время.",
+  "Default time:": "Время по умолчанию:",
+  "Window starts {0}, renews {1}": "Окно начинается в {0}, обновляется в {1}",
+  "renews {0}": "обновится в {0}"
 }

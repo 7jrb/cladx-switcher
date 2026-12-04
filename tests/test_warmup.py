@@ -204,6 +204,42 @@ class ScheduleTests(_Case):
         self.assertEqual(len(calls), 2)
         self.assertEqual(warmup.last_run()["slot"], "2026-12-04 05:00")
 
+    def test_per_account_times_run_each_account_at_its_own_time(self):
+        warmup.save_settings(self._settings(accounts=[warmup.ALL], per_account=True,
+                                            times={"PRO": "05:00", "MAX": "06:00", studio_core.MAIN_KEY: "07:00"}))
+        s = warmup.load_settings()
+        self.assertEqual(warmup.schedule_times(s), ["05:00", "06:00"])        # Main is not in "all"
+        self.assertEqual(warmup.time_for(s, "MAX"), "06:00")
+        calls: list = []
+        kw = dict(snaps=self.snaps, runner=fake_cli(calls=calls), retry_delay=0)
+        self.assertEqual([r.key for r in warmup.run_if_due(datetime(2026, 12, 4, 5, 2), **kw)], ["PRO"])
+        self.assertEqual([r.key for r in warmup.run_if_due(datetime(2026, 12, 4, 6, 1), **kw)], ["MAX"])
+        self.assertIsNone(warmup.run_if_due(datetime(2026, 12, 4, 6, 2), **kw))
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(warmup.next_due_for("MAX", datetime(2026, 12, 4, 6, 30), s), datetime(2026, 12, 5, 6, 0))
+        xml = warmup.task_xml(s, now=datetime(2026, 12, 4))
+        self.assertEqual(xml.count("<CalendarTrigger>"), 2)
+        self.assertIn("<StartBoundary>2026-12-04T06:00:00</StartBoundary>", xml)
+
+    def test_a_late_task_run_catches_up_the_night_once(self):
+        warmup.save_settings(self._settings(accounts=["PRO", "MAX"], per_account=True,
+                                            times={"PRO": "05:00", "MAX": "06:00"}))
+        calls: list = []
+        kw = dict(snaps=self.snaps, runner=fake_cli(calls=calls), retry_delay=0)
+        res = warmup.run_scheduled(datetime(2026, 12, 4, 9, 30), **kw)          # the PC slept past both
+        self.assertEqual(sorted(r.key for r in res), ["MAX", "PRO"])
+        self.assertIsNone(warmup.run_scheduled(datetime(2026, 12, 4, 9, 31), **kw))
+
+    def test_shared_time_and_helpers(self):
+        s = warmup._clean_settings({"time": "05:00", "per_account": False, "times": {"PRO": "09:00", "x": "bad"},
+                                    "clock": "12"})
+        self.assertEqual(warmup.schedule_times(s), ["05:00"])
+        self.assertEqual(warmup.time_for(s, "PRO"), "05:00")
+        self.assertEqual(s["times"], {"PRO": "09:00"})
+        self.assertEqual(s["clock"], "12")
+        self.assertEqual(warmup.renews_at("23:00"), "04:00")
+        self.assertEqual(warmup.spread_times("23:30", 3), ["23:30", "00:30", "01:30"])
+
     def test_disabled_schedule_never_runs(self):
         warmup.save_settings(self._settings(enabled=False))
         self.assertIsNone(warmup.run_scheduled(datetime(2026, 12, 4, 5, 0), snaps=self.snaps,
@@ -319,14 +355,20 @@ class DialogTests(_Case):
             dlg = warmup_dialog.WarmupDialog(self.snaps)
         self.assertEqual(dlg.chosen_accounts(), [warmup.ALL])
         dlg.all_isolated.setChecked(False)
-        for i in range(dlg.accounts.count()):
-            from PySide6.QtCore import Qt
-
-            item = dlg.accounts.item(i)
-            item.setCheckState(Qt.CheckState.Checked if dlg._snaps[i].key in ("Main", "MAX")
-                               else Qt.CheckState.Unchecked)
+        for row in dlg.rows:
+            row.check.setChecked(row.snap.key in ("Main", "MAX"))
         s = dlg.form_settings()
         self.assertEqual(s["accounts"], ["Main", "MAX"])
+        self.assertFalse(s["per_account"])
+        dlg.per_account.setChecked(True)
+        from PySide6.QtCore import QTime
+
+        dlg.time.setTime(QTime(23, 30))
+        dlg._on_spread()
+        s = dlg.form_settings()
+        self.assertTrue(s["per_account"])
+        self.assertEqual([s["times"]["Main"], s["times"]["MAX"]], ["23:30", "00:30"])
+        self.assertEqual(warmup.schedule_times(warmup._clean_settings(s)), ["00:30", "23:30"])
         self.assertEqual(s["days"], list(warmup.DAYS))
         self.assertIn("هلا", dlg.preview.text())
         dlg.deleteLater()

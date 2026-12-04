@@ -439,5 +439,12 @@
   "Also delete my accounts and settings": "同时删除我的账号和设置",
   "About": "关于",
   "Ideas or problems? Reach me here.": "有想法或问题？在这里联系我。",
-  "Copied {0}": "已复制 {0}"
+  "Copied {0}": "已复制 {0}",
+  "Clock format": "时间格式",
+  "A different time for each account": "每个账号使用不同时间",
+  "Spread the times": "错开时间",
+  "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "从上方的时间开始，每个账号之间相隔一小时，这样每个账号的限额在不同时间刷新。",
+  "Default time:": "默认时间：",
+  "Window starts {0}, renews {1}": "窗口 {0} 开始，{1} 刷新",
+  "renews {0}": "{0} 刷新"
 }

@@ -22,9 +22,11 @@ Main account: it is only ever read (its token), never modified, and it is warmed
 user picks it explicitly; "all" means every isolated account.
 
 Scheduling: Windows Task Scheduler (task "CladxSwitcher-Warmup", XML so it can wake the PC and
-catch up a missed run) runs `cladx warmup now --scheduled`, which reads the saved accounts. A
-tray app can call `run_if_due()` on a timer as a fallback; both claim the time slot under the
-meta file lock, so a slot is never warmed twice.
+catch up a missed run) runs `cladx warmup now --scheduled`, which reads the saved accounts. Each
+account can have its own time ("per_account" + "times"); the task gets one trigger per distinct
+time, and a run sends only from the accounts whose time it is. A tray app can call `run_if_due()`
+on a timer as a fallback; both claim each time slot under the meta file lock, so a slot is never
+warmed twice.
 
 Settings live in studio prefs: "warmup" (schedule) and "warmup_last" (last run results).
 """
@@ -61,6 +63,10 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")      # index = datetime
 _XML_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 DUE_GRACE = timedelta(hours=2)      # the in-app fallback still fires this long after the time
 RETRY_DELAY = 45.0                  # a PC that just woke may need a moment for its network
+WINDOW = timedelta(hours=5)         # the usage window a warm-up opens
+LATE_LOOKBACK = timedelta(days=8)   # a caught-up task run takes the newest slot missed within this
+CLOCKS = ("auto", "12", "24")       # how the dialog shows times; auto follows Windows
+_KEEP_SLOTS = 40
 
 # result codes: the dialog turns them into translated text, the CLI prints `detail`
 OK, SIGNED_OUT, EXPIRED, NO_CLI, TIMEOUT, FAILED, SKIPPED = (
@@ -77,7 +83,8 @@ _SECRET_RE = re.compile(r"sk-ant-[A-Za-z0-9_\-]+|[A-Za-z0-9_\-+/=]{40,}")
 # --- settings ------------------------------------------------------------------ #
 def default_settings() -> dict:
     return {"enabled": False, "time": DEFAULT_TIME, "days": list(DAYS), "accounts": [ALL],
-            "wake": False, "message": DEFAULT_MESSAGE, "model": DEFAULT_MODEL}
+            "wake": False, "message": DEFAULT_MESSAGE, "model": DEFAULT_MODEL,
+            "per_account": False, "times": {}, "clock": "auto"}
 
 
 def parse_time(text: str) -> tuple[int, int]:
@@ -130,7 +137,51 @@ def _clean_settings(raw: object) -> dict:
     model = raw.get("model")
     if isinstance(model, str) and re.fullmatch(r"[A-Za-z0-9.\-_\[\]]{2,60}", model):
         out["model"] = model
+    out["per_account"] = bool(raw.get("per_account", False))
+    times = raw.get("times")
+    if isinstance(times, dict):
+        for key, value in times.items():
+            try:
+                h, m = parse_time(value)
+            except ValueError:
+                continue
+            if isinstance(key, str) and key:
+                out["times"][key] = f"{h:02d}:{m:02d}"
+    if raw.get("clock") in CLOCKS:
+        out["clock"] = raw["clock"]
     return out
+
+
+def time_for(settings: dict, key: str) -> str:
+    """The HH:MM at which account `key` is warmed: its own time when per-account, else the shared one."""
+    if settings.get("per_account"):
+        return settings.get("times", {}).get(key) or settings["time"]
+    return settings["time"]
+
+
+def schedule_times(settings: dict) -> list[str]:
+    """Every distinct HH:MM the schedule fires at (one task trigger each), sorted."""
+    if not settings.get("per_account"):
+        return [settings["time"]]
+    accounts = settings.get("accounts", [])
+    own = settings.get("times", {})
+    everyone = ALL in accounts
+    picked = {own[k] for k in own if k in accounts or (everyone and k != studio_core.MAIN_KEY)}
+    needs_shared = everyone or any(k not in own for k in accounts if k != ALL)
+    return sorted(picked | ({settings["time"]} if needs_shared or not picked else set()))
+
+
+def renews_at(hhmm: str) -> str:
+    """HH:MM when a window opened at `hhmm` renews (WINDOW later)."""
+    h, m = parse_time(hhmm)
+    return (datetime(2000, 1, 1, h, m) + WINDOW).strftime("%H:%M")
+
+
+def spread_times(start: str, count: int, step_minutes: int = 60) -> list[str]:
+    """`count` times from `start`, `step_minutes` apart (wrapping past midnight)."""
+    h, m = parse_time(start)
+    base = datetime(2000, 1, 1, h, m)
+    return [(base + timedelta(minutes=step_minutes * i)).strftime("%H:%M") for i in range(count)]
 
 
 def load_settings() -> dict:
@@ -406,15 +457,20 @@ def record_results(results: list[WarmResult], slot: str = "") -> None:
 
 # --- when --------------------------------------------------------------------- #
 def _occurrences(settings: dict, start: datetime, end: datetime) -> list[datetime]:
-    h, m = parse_time(settings["time"])
     out = []
-    day = start.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
-    while day <= end:
-        at = day.replace(hour=h, minute=m)
-        if DAYS[at.weekday()] in settings["days"] and start <= at <= end:
-            out.append(at)
-        day += timedelta(days=1)
-    return out
+    for hhmm in schedule_times(settings):
+        h, m = parse_time(hhmm)
+        day = start.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
+        while day <= end:
+            at = day.replace(hour=h, minute=m)
+            if DAYS[at.weekday()] in settings["days"] and start <= at <= end:
+                out.append(at)
+            day += timedelta(days=1)
+    return sorted(out)
+
+
+def _slot(at: datetime) -> str:
+    return at.strftime("%Y-%m-%d %H:%M")
 
 
 def next_due(now: datetime | None = None, settings: dict | None = None) -> datetime | None:
@@ -427,15 +483,35 @@ def next_due(now: datetime | None = None, settings: dict | None = None) -> datet
     return hits[0] if hits else None
 
 
-def current_slot(now: datetime | None = None, settings: dict | None = None,
-                 grace: timedelta = DUE_GRACE) -> str:
-    """'YYYY-MM-DD HH:MM' of the scheduled time that is due now (passed within `grace`), else ''."""
+def next_due_for(key: str, now: datetime | None = None, settings: dict | None = None) -> datetime | None:
+    """The next warm-up of one account (its own time when per-account)."""
+    settings = load_settings() if settings is None else _clean_settings(settings)
+    one = dict(settings, per_account=False, time=time_for(settings, key))
+    return next_due(now, one)
+
+
+def due_slots(now: datetime | None = None, settings: dict | None = None,
+              grace: timedelta = DUE_GRACE) -> list[str]:
+    """'YYYY-MM-DD HH:MM' of every scheduled time that passed within `grace`, oldest first."""
     settings = load_settings() if settings is None else _clean_settings(settings)
     now = now or datetime.now()
     if not settings["enabled"] or not settings["days"]:
-        return ""
-    hits = _occurrences(settings, now - grace, now)
-    return hits[-1].strftime("%Y-%m-%d %H:%M") if hits else ""
+        return []
+    return [_slot(at) for at in _occurrences(settings, now - grace, now)]
+
+
+def current_slot(now: datetime | None = None, settings: dict | None = None,
+                 grace: timedelta = DUE_GRACE) -> str:
+    """The newest scheduled time that is due now (passed within `grace`), else ''."""
+    slots = due_slots(now, settings, grace)
+    return slots[-1] if slots else ""
+
+
+def _claimed(last: dict) -> list[str]:
+    slots = last.get("slots") if isinstance(last.get("slots"), list) else []
+    if last.get("slot") and last["slot"] not in slots:
+        slots = [*slots, last["slot"]]
+    return [x for x in slots if isinstance(x, str)]
 
 
 def claim_slot(slot: str) -> bool:
@@ -447,8 +523,10 @@ def claim_slot(slot: str) -> bool:
         if not isinstance(prefs, dict):
             prefs = meta["prefs"] = {}
         last = prefs.get(LAST_KEY) if isinstance(prefs.get(LAST_KEY), dict) else {}
-        if last.get("slot") == slot:
+        taken = _claimed(last)
+        if slot in taken:
             return
+        last["slots"] = [*taken, slot][-_KEEP_SLOTS:]
         last["slot"] = slot
         prefs[LAST_KEY] = last
         won["v"] = True
@@ -458,30 +536,52 @@ def claim_slot(slot: str) -> bool:
 
 
 def is_due(now: datetime | None = None, settings: dict | None = None) -> bool:
-    slot = current_slot(now, settings)
-    return bool(slot) and last_run().get("slot") != slot
+    taken = _claimed(last_run())
+    return any(slot not in taken for slot in due_slots(now, settings))
+
+
+def slot_accounts(settings: dict, slot: str, snaps: list) -> list[str]:
+    """Keys of the saved accounts whose warm-up time is the time of `slot`."""
+    hhmm = slot.split()[1] if " " in slot else slot
+    return [s.key for s in select_accounts(snaps, settings["accounts"]) if time_for(settings, s.key) == hhmm]
 
 
 def run_scheduled(now: datetime | None = None, *, require_slot: bool = False, **kw) -> list[WarmResult] | None:
-    """Warm the saved accounts once for the current slot. None when nothing was due / already done.
+    """Warm the accounts of every due, unclaimed slot. None when nothing was due / already done.
 
-    The scheduled task calls this with require_slot=False (it fires at the right time; a late,
-    caught-up run past the grace still counts once). The tray timer uses run_if_due().
+    The scheduled task calls this with require_slot=False: it fires at the right time, and a late,
+    caught-up run past the grace still takes the newest slot it missed, once. The tray timer uses
+    run_if_due().
     """
     settings = load_settings()
     if not settings["enabled"]:
         return None
-    slot = current_slot(now, settings)
-    if not slot:
-        if require_slot:
-            return None
-        slot = (now or datetime.now()).strftime("%Y-%m-%d %H:%M") + " late"
-    if not claim_slot(slot):
-        return None
+    now = now or datetime.now()
+    taken = _claimed(last_run())
+    slots = [x for x in due_slots(now, settings) if x not in taken]
+    if not slots and not require_slot:            # caught up late: the night's missed times, else the newest
+        newest = max(taken, default="")             # never reach back past a slot already warmed
+        missed = [_slot(at) for at in _occurrences(settings, now - LATE_LOOKBACK, now)
+                  if _slot(at) not in taken and _slot(at) > newest]
+        recent = [x for x in missed if x >= _slot(now - timedelta(days=1))]
+        slots = recent or missed[-1:]
+    snaps = kw.pop("snaps", None)
+    if snaps is None:
+        snaps = studio_core.list_account_snapshots(fetch_usage=False, use_disk_cache=False)
     kw.setdefault("retry_delay", RETRY_DELAY)
-    results = warm_up(settings["accounts"], settings["message"], model=settings["model"], record=False, **kw)
-    record_results(results, slot)
-    return results
+    results: list[WarmResult] = []
+    ran = False
+    for slot in slots:
+        if not claim_slot(slot):
+            continue
+        ran = True
+        keys = slot_accounts(settings, slot, snaps)
+        if not keys:
+            continue
+        got = warm_up(keys, settings["message"], model=settings["model"], snaps=snaps, record=False, **kw)
+        record_results(got, slot)
+        results += got
+    return results if ran else None
 
 
 def run_if_due(now: datetime | None = None, **kw) -> list[WarmResult] | None:
@@ -508,8 +608,6 @@ def task_xml(settings: dict, *, now: datetime | None = None) -> str:
     settings = _clean_settings(settings)
     if not settings["days"]:
         raise ValueError("Pick at least one day.")
-    h, m = parse_time(settings["time"])
-    start = (now or datetime.now()).replace(hour=h, minute=m, second=0, microsecond=0)
     program, args, folder = cladx_launch()
     args = " ".join(p for p in (args, "warmup now --scheduled") if p)
     days = "".join(f"<{_XML_DAYS[DAYS.index(d)]} />" for d in settings["days"])
@@ -517,12 +615,11 @@ def task_xml(settings: dict, *, now: datetime | None = None) -> str:
     domain = os.environ.get("USERDOMAIN", "")
     user_id = f"<UserId>{_xml_escape(domain + chr(92) + user if domain else user)}</UserId>" if user else ""
     wake = "true" if settings["wake"] else "false"
-    return f"""<?xml version="1.0" encoding="UTF-16"?>
-<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo>
-    <Description>{_xml_escape(studio_core.APP_NAME)}: send one short message per account to start its 5-hour usage window.</Description>
-  </RegistrationInfo>
-  <Triggers>
+    triggers = ""
+    for hhmm in schedule_times(settings):
+        h, m = parse_time(hhmm)
+        start = (now or datetime.now()).replace(hour=h, minute=m, second=0, microsecond=0)
+        triggers += f"""
     <CalendarTrigger>
       <StartBoundary>{start.strftime("%Y-%m-%dT%H:%M:%S")}</StartBoundary>
       <Enabled>true</Enabled>
@@ -530,7 +627,13 @@ def task_xml(settings: dict, *, now: datetime | None = None) -> str:
         <DaysOfWeek>{days}</DaysOfWeek>
         <WeeksInterval>1</WeeksInterval>
       </ScheduleByWeek>
-    </CalendarTrigger>
+    </CalendarTrigger>"""
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>{_xml_escape(studio_core.APP_NAME)}: send one short message per account to start its 5-hour usage window.</Description>
+  </RegistrationInfo>
+  <Triggers>{triggers}
   </Triggers>
   <Principals>
     <Principal id="Author">

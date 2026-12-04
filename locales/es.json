@@ -439,5 +439,12 @@
   "Also delete my accounts and settings": "Eliminar también mis cuentas y ajustes",
   "About": "Acerca de",
   "Ideas or problems? Reach me here.": "¿Ideas o problemas? Escríbeme aquí.",
-  "Copied {0}": "{0} copiado"
+  "Copied {0}": "{0} copiado",
+  "Clock format": "Formato de hora",
+  "A different time for each account": "Una hora distinta para cada cuenta",
+  "Spread the times": "Repartir las horas",
+  "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "Empieza en la hora de arriba y deja una hora entre cada cuenta y la siguiente, así el límite de cada cuenta se renueva a una hora distinta.",
+  "Default time:": "Hora predeterminada:",
+  "Window starts {0}, renews {1}": "La ventana empieza {0} y se renueva {1}",
+  "renews {0}": "se renueva {0}"
 }

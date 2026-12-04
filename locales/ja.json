@@ -439,5 +439,12 @@
   "Also delete my accounts and settings": "アカウントと設定も削除する",
   "About": "このアプリについて",
   "Ideas or problems? Reach me here.": "ご意見や不具合はこちらから連絡してください。",
-  "Copied {0}": "{0} をコピーしました"
+  "Copied {0}": "{0} をコピーしました",
+  "Clock format": "時刻の表示形式",
+  "A different time for each account": "アカウントごとに別の時刻",
+  "Spread the times": "時刻を分散",
+  "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "上の時刻から始めて、各アカウントの間に1時間ずつ空けます。各アカウントの上限が別々の時刻にリセットされます。",
+  "Default time:": "既定の時刻:",
+  "Window starts {0}, renews {1}": "ウィンドウ開始 {0}、リセット {1}",
+  "renews {0}": "リセット {0}"
 }

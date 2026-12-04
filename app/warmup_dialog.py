@@ -1,6 +1,7 @@
 """Scheduled warm-up settings (logic in warmup.py).
 
-    WarmupDialog   accounts, time, days, wake, message preview, Test now, Save, last results
+    WarmupDialog   accounts (one shared time or a time each), 12/24-hour clock, when each window
+                   renews, days, wake, message preview, Test now, Save, last results
 
 Opened from the tools menu; see docs/WARMUP_INTEGRATION.md for the hooks.
 """
@@ -8,7 +9,7 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import QObject, QTime, Qt, Signal
+from PySide6.QtCore import QLocale, QObject, QSize, QTime, Qt, Signal
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -54,6 +55,17 @@ def code_text(code: str) -> str:
     }.get(code, tr('فشل'))
 
 
+def system_uses_12h() -> bool:
+    return "a" in QLocale.system().timeFormat(QLocale.FormatType.ShortFormat).lower()
+
+
+def clock_locale() -> QLocale:
+    """ص / م in Arabic with Latin digits (as the rest of the app), AM / PM otherwise."""
+    if i18n.current() == "ar":
+        return QLocale(QLocale.Language.Arabic, QLocale.Country.Morocco)
+    return QLocale(QLocale.Language.English, QLocale.Country.UnitedStates)
+
+
 def _button(text: str, *, primary: bool = False) -> QPushButton:
     btn = QPushButton(text)
     if primary:
@@ -90,6 +102,40 @@ class _Worker(QObject):
         threading.Thread(target=run, daemon=True).start()
 
 
+class _AccountRow(QWidget):
+    """One account: tick, icon, name, its own time (per-account mode) and when its window renews."""
+
+    def __init__(self, snap, icon: QIcon, chosen: bool, time_edit: QTimeEdit):
+        super().__init__()
+        self.snap = snap
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(8, 2, 8, 2)
+        row.setSpacing(8)
+        self.check = QCheckBox()
+        self.check.setChecked(chosen)
+        row.addWidget(self.check)
+        mark = QLabel()
+        if not icon.isNull():
+            mark.setPixmap(icon.pixmap(18, 18))
+        row.addWidget(mark)
+        name = QLabel(snap.display_name)
+        name.setStyleSheet(f"color:{INK}; font-size:13px;")
+        row.addWidget(name)
+        if snap.is_main:
+            note = _muted(tr('الرئيسي: لا يُضمّن إلا إذا اخترته'))
+            note.setWordWrap(False)
+            row.addWidget(note)
+        row.addStretch(1)
+        self.renew = QLabel("")
+        self.renew.setStyleSheet(f"color:{MUTED}; font-size:12px;")
+        row.addWidget(self.renew)
+        self.time = time_edit
+        self.time.setMinimumHeight(30)
+        row.addWidget(self.time)
+        mark.mousePressEvent = name.mousePressEvent = lambda _e: self.check.toggle() if self.check.isEnabled() else None
+
+
 class WarmupDialog(motion_fx.FxDialog, QDialog):
     """Pick accounts, time and days; save registers the Windows scheduled task."""
 
@@ -112,16 +158,23 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self.enabled.setChecked(settings["enabled"])
         lay.addWidget(self.enabled)
 
+        clock = settings["clock"]
+        self._h12 = system_uses_12h() if clock == "auto" else clock == "12"
+        self._clock_touched = False
+        self._time_edits: list[QTimeEdit] = []
         time_row = QHBoxLayout()
-        time_row.addWidget(QLabel(tr('الوقت:')))
-        self.time = QTimeEdit()
-        # direction before the format: in an Arabic window Qt would otherwise show 05:00 as 00:05
-        self.time.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        self.time.setDisplayFormat("HH:mm")
-        h, m = warmup.parse_time(settings["time"])
-        self.time.setTime(QTime(h, m))
-        self.time.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.time_label = QLabel(tr('الوقت:'))
+        time_row.addWidget(self.time_label)
+        self.time = self._time_edit(settings["time"])
         time_row.addWidget(self.time)
+        self.clock_btn = _button("")
+        self.clock_btn.setToolTip(tr('طريقة عرض الوقت'))
+        self.clock_btn.setFixedWidth(64)
+        self.clock_btn.clicked.connect(self._toggle_clock)
+        time_row.addWidget(self.clock_btn)
+        self.renew_label = QLabel("")
+        self.renew_label.setStyleSheet(f"color:{CHAMPAGNE}; font-size:12px;")
+        time_row.addWidget(self.renew_label)
         time_row.addStretch(1)
         lay.addLayout(time_row)
 
@@ -144,24 +197,39 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self.wake.setChecked(settings["wake"])
         lay.addWidget(self.wake)
 
-        lay.addWidget(QLabel(tr('الحسابات:')))
+        acc_row = QHBoxLayout()
+        acc_row.addWidget(QLabel(tr('الحسابات:')))
+        acc_row.addStretch(1)
+        self.per_account = QCheckBox(tr('وقت مختلف لكل حساب'))
+        self.per_account.setChecked(settings["per_account"])
+        self.per_account.toggled.connect(self._sync_mode)
+        acc_row.addWidget(self.per_account)
+        self.spread = _button(tr('وزّع الأوقات'))
+        self.spread.setToolTip(tr('يبدأ من الوقت أعلاه ويضع ساعة بين كل حساب والذي يليه، فيتجدد حد كل حساب في وقت مختلف.'))
+        self.spread.clicked.connect(self._on_spread)
+        acc_row.addWidget(self.spread)
+        lay.addLayout(acc_row)
         self.all_isolated = QCheckBox(tr('كل الحسابات المعزولة (ومنها ما يُضاف لاحقاً)'))
         self.all_isolated.setChecked(warmup.ALL in settings["accounts"])
         self.all_isolated.toggled.connect(self._sync_all)
         lay.addWidget(self.all_isolated)
         self.accounts = QListWidget()
+        self.accounts.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.accounts.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.rows: list[_AccountRow] = []
         for snap in self._snaps:
-            text = snap.display_name
-            if snap.is_main:
-                text += "  —  " + tr('الرئيسي: لا يُضمّن إلا إذا اخترته')
-            item = QListWidgetItem(self._icon(snap), text)
-            item.setData(Qt.ItemDataRole.UserRole, snap.key)
-            item.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
             chosen = snap.key in settings["accounts"] or (warmup.ALL in settings["accounts"] and not snap.is_main)
-            item.setCheckState(Qt.CheckState.Checked if chosen else Qt.CheckState.Unchecked)
+            row = _AccountRow(snap, self._icon(snap), chosen,
+                              self._time_edit(settings["times"].get(snap.key) or settings["time"]))
+            row.check.toggled.connect(self._update_times)
+            item = QListWidgetItem()
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            item.setSizeHint(QSize(0, row.sizeHint().height() + 10))
             self.accounts.addItem(item)
+            self.accounts.setItemWidget(item, row)
+            self.rows.append(row)
         rows = min(max(len(self._snaps), 2), 5)          # up to five accounts without scrolling
-        row_h = self.accounts.sizeHintForRow(0) if self.accounts.count() else 40
+        row_h = self.accounts.sizeHintForRow(0) if self.accounts.count() else 44
         self.accounts.setFixedHeight(rows * (row_h + self.accounts.spacing()) + 2 * self.accounts.frameWidth() + 10)
         lay.addWidget(self.accounts)
         self._sync_all(self.all_isolated.isChecked())
@@ -208,6 +276,8 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         lay.addLayout(bottom)
 
         self._fill_results(warmup.last_run())
+        self._apply_clock()
+        self._sync_mode(self.per_account.isChecked())
         self._update_next(settings)
 
     # --- view --- #
@@ -229,15 +299,73 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
                 f"border:1px solid {CHAMPAGNE if on else 'rgba(244,230,210,0.15)'};")
 
     def _sync_all(self, on: bool) -> None:
-        for i in range(self.accounts.count()):
-            item = self.accounts.item(i)
-            snap = self._snaps[i]
-            if snap.is_main:
+        for row in self.rows:
+            if row.snap.is_main:
                 continue                      # the main account is never part of "all"
             if on:
-                item.setCheckState(Qt.CheckState.Checked)
-            flags = Qt.ItemFlag.ItemIsUserCheckable | (Qt.ItemFlag.NoItemFlags if on else Qt.ItemFlag.ItemIsEnabled)
-            item.setFlags(flags)
+                row.check.setChecked(True)
+            row.check.setEnabled(not on)
+
+    # --- times --- #
+    def _time_edit(self, hhmm: str) -> QTimeEdit:
+        edit = QTimeEdit()
+        # direction before the format: in an Arabic window Qt would otherwise show 05:00 as 00:05
+        edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        edit.setLocale(clock_locale())
+        h, m = warmup.parse_time(hhmm)
+        edit.setTime(QTime(h, m))
+        edit.timeChanged.connect(self._update_times)
+        self._time_edits.append(edit)
+        return edit
+
+    def _fmt(self, hhmm: str) -> str:
+        h, m = warmup.parse_time(hhmm)
+        return "\u2066" + clock_locale().toString(QTime(h, m), "h:mm AP" if self._h12 else "HH:mm") + "\u2069"
+
+    @staticmethod
+    def _hhmm(edit: QTimeEdit) -> str:
+        t = edit.time()
+        return f"{t.hour():02d}:{t.minute():02d}"
+
+    def _apply_clock(self) -> None:
+        fmt = "h:mm AP" if self._h12 else "HH:mm"
+        for edit in self._time_edits:
+            edit.setDisplayFormat(fmt)
+            edit.setMinimumWidth(96 if self._h12 else 72)
+        self.clock_btn.setText("12h" if self._h12 else "24h")
+        self._update_times()
+
+    def _toggle_clock(self) -> None:
+        self._h12 = not self._h12
+        self._clock_touched = True
+        self._apply_clock()
+        self._fill_results(warmup.last_run())
+
+    def _sync_mode(self, per_account: bool) -> None:
+        self.spread.setVisible(per_account)
+        self.time_label.setText(tr('الوقت الافتراضي:') if per_account else tr('الوقت:'))
+        for row in self.rows:
+            row.time.setVisible(per_account)
+        self._update_times()
+
+    def _update_times(self, *_args) -> None:
+        if not hasattr(self, "rows"):
+            return
+        shared = self._hhmm(self.time)
+        per = self.per_account.isChecked()
+        self.renew_label.setText("" if per else tr('تبدأ النافذة {0} وتتجدد {1}', self._fmt(shared),
+                                                     self._fmt(warmup.renews_at(shared))))
+        for row in self.rows:
+            on = row.check.isChecked()
+            row.time.setEnabled(on)
+            start = self._hhmm(row.time) if per else shared
+            row.renew.setText(tr('تتجدد {0}', self._fmt(warmup.renews_at(start))) if on and per else "")
+
+    def _on_spread(self) -> None:
+        chosen = [row for row in self.rows if row.check.isChecked()]
+        for row, hhmm in zip(chosen, warmup.spread_times(self._hhmm(self.time), len(chosen))):
+            h, m = warmup.parse_time(hhmm)
+            row.time.setTime(QTime(h, m))
 
     def _update_preview(self, *_args) -> None:
         msg = self.message.text().strip() or warmup.DEFAULT_MESSAGE
@@ -248,7 +376,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         if nxt is None:
             self.next_label.setText(tr('التسخين المجدول متوقف'))
         else:
-            self.next_label.setText(tr('التشغيل القادم: {0}', "⁦" + nxt.strftime("%Y-%m-%d %H:%M") + "⁩"))
+            self.next_label.setText(tr('التشغيل القادم: {0}', "⁦" + nxt.strftime("%Y-%m-%d") + "⁩ " + self._fmt(nxt.strftime("%H:%M"))))
 
     def _fill_results(self, last: dict) -> None:
         results = last.get("results") if isinstance(last.get("results"), dict) else {}
@@ -264,6 +392,8 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
             if ok and res.get("reply"):
                 text += f" — {res['reply']}"
             when = str(res.get("at", "")).replace("T", " ")[:16]
+            if len(when) == 16:
+                when = when[:10] + " " + self._fmt(when[11:]).strip("\u2066\u2069")
             cells = [names.get(key, str(res.get("name", ""))), text, when]
             for col, value in enumerate(cells):
                 cell = QTableWidgetItem(value)
@@ -277,14 +407,12 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
     # --- reading the form --- #
     def chosen_accounts(self) -> list[str]:
         keys: list[str] = [warmup.ALL] if self.all_isolated.isChecked() else []
-        for i in range(self.accounts.count()):
-            item = self.accounts.item(i)
-            snap = self._snaps[i]
-            if item.checkState() != Qt.CheckState.Checked:
+        for row in self.rows:
+            if not row.check.isChecked():
                 continue
-            if self.all_isolated.isChecked() and not snap.is_main:
+            if self.all_isolated.isChecked() and not row.snap.is_main:
                 continue
-            keys.append(snap.key)
+            keys.append(row.snap.key)
         return keys
 
     def form_settings(self) -> dict:
@@ -297,7 +425,11 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
             wake=self.wake.isChecked(),
             accounts=self.chosen_accounts(),
             message=self.message.text().strip() or warmup.DEFAULT_MESSAGE,
+            per_account=self.per_account.isChecked(),
+            times={row.snap.key: self._hhmm(row.time) for row in self.rows},
         )
+        if self._clock_touched:
+            settings["clock"] = "12" if self._h12 else "24"
         return settings
 
     # --- actions --- #

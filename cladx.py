@@ -7,7 +7,7 @@
     cladx relay <n | text | last> --to <n | name | best | auto> [--detail light|balanced|full] [--full-copy]
     cladx statusline                   one short line for Claude Code's status line (no network)
     cladx warmup now [--accounts n|name,...|all]                 one tiny message to start the 5h window
-    cladx warmup schedule HH:MM [--days ...] [--accounts ...] [--wake] | unschedule | status [--json]
+    cladx warmup schedule HH:MM [--days ...] [--accounts ...] [--at name=HH:MM ...] [--wake] | unschedule | status
 
 `relay last --to auto` is the autopilot from a script: the session touched most recently goes to
 the account bound to its project, else the best other account.
@@ -232,6 +232,17 @@ def cmd_warmup_schedule(args) -> None:
             settings["accounts"] = [s.key for s in picked]
     if args.message:
         settings["message"] = args.message
+    if args.shared:
+        settings["per_account"] = False
+    if args.at:                                   # a time per account
+        settings["per_account"] = True
+        for pair in args.at:
+            ref, _, hhmm = pair.rpartition("=")
+            if not ref:
+                raise SystemExit(f"--at needs name=HH:MM, not '{pair}'")
+            h2, m2 = warmup.parse_time(hhmm)
+            for snap in warmup.select_accounts(_accounts(), [ref]):
+                settings["times"][snap.key] = f"{h2:02d}:{m2:02d}"
     clean = warmup.apply_schedule(settings)
     nxt = warmup.next_due(settings=clean)
     when = f" Next: {nxt:%a %Y-%m-%d %H:%M}." if nxt else ""
@@ -271,6 +282,8 @@ def cmd_warmup_status(args) -> None:
         _print_json({
             "enabled": settings["enabled"], "time": settings["time"], "days": settings["days"],
             "accounts": _warm_account_names(settings["accounts"], snaps), "wake": settings["wake"],
+            "per_account": settings["per_account"],
+            "times": {names.get(k, k): v for k, v in settings["times"].items()} if settings["per_account"] else {},
             "message": settings["message"], "model": settings["model"],
             "next": nxt.isoformat(timespec="minutes") if nxt else None, "task": task,
             "last_run": {"at": last.get("at"), "slot": last.get("slot"),
@@ -283,6 +296,10 @@ def cmd_warmup_status(args) -> None:
     print(f"Warm-up: {state}  {settings['time']} on {','.join(settings['days']) or '(no day)'}"
           f"  wake: {'yes' if settings['wake'] else 'no'}  message: {settings['message']}  model: {settings['model']}")
     print("Accounts: " + ", ".join(_warm_account_names(settings["accounts"], snaps)))
+    if settings["per_account"]:
+        for snap in warmup.select_accounts(snaps, settings["accounts"]):
+            at = warmup.time_for(settings, snap.key)
+            print(f"  {snap.display_name:<18} {at}  (renews {warmup.renews_at(at)})")
     print(f"Next run: {nxt:%a %Y-%m-%d %H:%M}" if nxt else "Next run: —")
     if task.get("exists"):
         print(f"Task {warmup.TASK_NAME}: {task.get('state', '?')}, next {task.get('next') or '—'}, "
@@ -316,6 +333,9 @@ def _add_warmup_parser(sub) -> None:
     w.add_argument("--accounts", help="n|name,...|all (default: keep the saved selection)")
     w.add_argument("--message", help="text to send (default 'هلا')")
     w.add_argument("--wake", action="store_true", help="wake the computer from sleep to run")
+    w.add_argument("--at", action="append", metavar="NAME=HH:MM",
+                   help="a time for one account (repeat it); the others use the main time")
+    w.add_argument("--shared", action="store_true", help="one time for every account again")
     w.set_defaults(fn=cmd_warmup_schedule)
     wsub.add_parser("unschedule", help="remove the scheduled task").set_defaults(fn=cmd_warmup_unschedule)
     w = wsub.add_parser("status", help="schedule, next run, task state and the last results")
