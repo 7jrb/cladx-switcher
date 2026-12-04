@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TevadYt/cladx-switcher-releases/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.0-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/TevadYt/cladx-switcher-releases/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.1-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -92,7 +92,7 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.0.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher-releases/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.1.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher-releases/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

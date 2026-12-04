@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ["CLADX_ROOT"]).resolve()
 PAYLOAD = Path(os.environ["CLADX_PAYLOAD"]).resolve()
-VERSION = os.environ.get("CLADX_VERSION", "1.0.0")
+VERSION = os.environ.get("CLADX_VERSION", "1.0.1")
 ICON = ROOT / "data" / "icons" / "_studio_app.ico"
 
 datas = [
