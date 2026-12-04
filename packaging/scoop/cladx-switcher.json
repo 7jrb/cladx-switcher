@@ -1,0 +1,19 @@
+{
+    "version": "1.0.0",
+    "description": "Run several Claude Desktop accounts side by side and move Code sessions between them.",
+    "homepage": "https://github.com/TevadYt/cladx-switcher",
+    "license": "MIT",
+    "notes": "Unofficial tool, not affiliated with Anthropic.",
+    "depends": "python",
+    "url": "https://github.com/TevadYt/cladx-switcher/archive/refs/tags/v1.0.0.zip",
+    "hash": "SHA256_OF_THE_ZIP",
+    "extract_dir": "REPO-1.0.0",
+    "post_install": "python -m pip install --user --quiet PySide6",
+    "bin": "cladx.cmd",
+    "shortcuts": [["start_studio.bat", "Cladx Switcher"]],
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/TevadYt/cladx-switcher/archive/refs/tags/v$version.zip",
+        "extract_dir": "REPO-$version"
+    }
+}

@@ -1,0 +1,97 @@
+"""Notice when a Code session stops on a usage limit, so it can be moved to another account at once.
+
+Claude Code writes its own notice ("You've hit your limit", rate_limit errors) into the session's
+transcript as a synthetic assistant message. Only transcripts written in the last few minutes are
+looked at, and only their last few kilobytes are read. No network, no tokens.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+
+PROJECTS_ROOT = Path.home() / ".claude" / "projects"
+RECENT_SECONDS = 15 * 60
+_TAIL_BYTES = 64 * 1024
+
+
+def _is_limit_notice(rec: dict) -> bool:
+    msg = rec.get("message") if isinstance(rec.get("message"), dict) else {}
+    synthetic = bool(rec.get("isApiErrorMessage")) or msg.get("model") == "<synthetic>"
+    if not synthetic:
+        return False
+    error = str(rec.get("error") or "")
+    if error:                       # e.g. authentication_failed ("Login reached its time limit") is not quota
+        return error in ("rate_limit", "usage_limit")
+    content = msg.get("content")
+    text = content if isinstance(content, str) else " ".join(
+        str(b.get("text") or "") for b in content or [] if isinstance(b, dict))
+    low = text.lower()
+    return "limit" in low and "login" not in low and any(w in low for w in ("hit", "reached", "resets", "usage"))
+
+
+def last_record(path: Path) -> dict | None:
+    """The last complete user/assistant record of a transcript (reads only the tail)."""
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as f:
+            f.seek(max(0, size - _TAIL_BYTES))
+            tail = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in reversed(tail.splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and rec.get("type") in ("user", "assistant"):
+            return rec
+    return None
+
+
+PRIMED = "__primed__"
+
+
+def prime(seen: set[str], now: float | None = None, root: Path | None = None) -> None:
+    """First look after the app starts: remember the stops already on disk without reporting them,
+    so opening the app does not fire one notification per old session."""
+    scan(seen, now, root)
+    seen.add(PRIMED)
+
+
+def scan(seen: set[str], now: float | None = None, root: Path | None = None) -> list[str]:
+    """CLI session ids that just stopped on a limit and were not reported yet (adds them to `seen`)."""
+    now = time.time() if now is None else now
+    root = root or PROJECTS_ROOT
+    hits: list[str] = []
+    try:
+        project_dirs = [d for d in os.scandir(root) if d.is_dir()]
+    except OSError:
+        return hits
+    for d in project_dirs:
+        try:
+            entries = list(os.scandir(d.path))
+        except OSError:
+            continue
+        for e in entries:
+            if not e.name.endswith(".jsonl"):
+                continue
+            try:
+                mtime = e.stat().st_mtime
+            except OSError:
+                continue
+            if now - mtime > RECENT_SECONDS:
+                continue
+            cli = e.name[:-len(".jsonl")]
+            marker = f"{cli}@{int(mtime)}"
+            if marker in seen:
+                continue
+            rec = last_record(Path(e.path))
+            if rec is not None and rec.get("type") == "assistant" and _is_limit_notice(rec):
+                seen.add(marker)
+                hits.append(cli)
+    return hits

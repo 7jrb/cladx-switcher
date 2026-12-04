@@ -1,0 +1,19 @@
+# winget singleton manifest template. Fill TevadYt/cladx-switcher, the installer URL and its SHA256, then
+# validate with `winget validate` and submit to microsoft/winget-pkgs (see packaging/README.md).
+PackageIdentifier: TevadYt.CladxSwitcher
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: TevadYt
+PackageName: Cladx Switcher
+License: MIT
+ShortDescription: Run several Claude Desktop accounts side by side and move Code sessions between them.
+Description: Unofficial tool, not affiliated with Anthropic. Isolated profiles per account, usage rings, a floating switcher and compact session relay.
+Tags: [claude, claude-desktop, multi-account, productivity]
+PackageUrl: https://github.com/TevadYt/cladx-switcher
+Installers:
+  - Architecture: x64
+    InstallerType: inno
+    InstallerUrl: https://github.com/TevadYt/cladx-switcher/releases/download/v1.0.0/CladxSwitcher-Setup-1.0.0.exe
+    InstallerSha256: SHA256_OF_THE_INSTALLER
+ManifestType: singleton
+ManifestVersion: 1.6.0

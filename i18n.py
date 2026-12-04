@@ -1,0 +1,692 @@
+"""Studio UI language.
+
+    tr("مفتوح")                          -> "Open" in English, "Offen" in German, ...
+    tr("مفتوح • {0} نوافذ", n)           -> "Open • 3 windows"
+
+The strings in the code are the Arabic originals. English lives in `EN` below and is the fallback
+for every other language: locales/<code>.json maps the English text to its translation, so a string
+a translator has not reached yet shows in English, never in Arabic. New installs start in the
+Windows display language when it is supported, else English. The choice is saved in the studio prefs
+("language") and switches live (see StudioQuickWindow.apply_language).
+
+Adding a language: copy locales/de.json, translate the values, add the code to LANGS / LANG_NAMES.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+LANGS = ("en", "ar", "zh", "es", "pt", "ru", "ja", "de", "fr", "ko")
+LANG_NAMES = {
+    "en": "English", "ar": "العربية", "zh": "简体中文", "es": "Español", "pt": "Português (Brasil)",
+    "ru": "Русский", "ja": "日本語", "de": "Deutsch", "fr": "Français", "ko": "한국어",
+}
+SHORT = {"en": "EN", "ar": "ع", "zh": "中", "es": "ES", "pt": "PT", "ru": "RU", "ja": "日", "de": "DE", "fr": "FR", "ko": "한"}
+RTL = ("ar",)
+_QT_CATALOG = {"zh": "zh_CN", "pt": "pt_BR"}
+LOCALE_DIR = Path(__file__).resolve().parent / "locales"
+
+_lang: str | None = None
+_catalogs: dict[str, dict[str, str]] = {}
+
+
+def system_language() -> str:
+    """The Windows display language when the studio speaks it, else English."""
+    try:
+        from PySide6.QtCore import QLocale
+
+        names = QLocale.system().uiLanguages() or [QLocale.system().name()]
+    except Exception:
+        import locale
+
+        names = [locale.getlocale()[0] or ""]
+    for name in names:
+        code = str(name).replace("_", "-").split("-")[0].lower()
+        if code in LANGS:
+            return code
+    return "en"
+
+
+def current() -> str:
+    global _lang
+    if _lang is None:
+        try:
+            import studio_core
+
+            value = studio_core.get_studio_pref("language", None)
+        except Exception:
+            value = None
+        _lang = value if value in LANGS else system_language()
+    return _lang
+
+
+def set_language(lang: str, *, persist: bool = True) -> None:
+    global _lang
+    _lang = lang if lang in LANGS else "en"
+    if persist:
+        import studio_core
+
+        studio_core.set_studio_pref("language", _lang)
+    install_qt_translator()
+
+
+def catalog(lang: str) -> dict[str, str]:
+    """English text -> translation for one language (empty for ar / en)."""
+    if lang in ("ar", "en"):
+        return {}
+    if lang not in _catalogs:
+        try:
+            data = json.loads((LOCALE_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+            _catalogs[lang] = {k: v for k, v in data.items() if isinstance(v, str) and v}
+        except (OSError, ValueError):
+            _catalogs[lang] = {}
+    return _catalogs[lang]
+
+
+_qt_translator = None
+
+
+def install_qt_translator() -> None:
+    """Qt's own words (Yes / No / OK / Cancel, context menus) in the studio language."""
+    global _qt_translator
+    try:
+        from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
+    except Exception:
+        return
+    app = QCoreApplication.instance()
+    if app is None:
+        return
+    if _qt_translator is not None:
+        app.removeTranslator(_qt_translator)
+        _qt_translator = None
+    if current() == "en":
+        return
+    tr_obj = QTranslator(app)
+    name = f"qtbase_{_QT_CATALOG.get(current(), current())}"
+    if tr_obj.load(name, QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(tr_obj)
+        _qt_translator = tr_obj
+
+
+def is_rtl() -> bool:
+    return current() in RTL
+
+
+def qt_direction():
+    from PySide6.QtCore import Qt
+
+    return Qt.LayoutDirection.RightToLeft if is_rtl() else Qt.LayoutDirection.LeftToRight
+
+
+def tr(text: str, *args) -> str:
+    lang = current()
+    if lang == "ar":
+        out = text
+    else:
+        english = EN.get(text, text)
+        out = english if lang == "en" else catalog(lang).get(english, english)
+    return out.format(*args) if args else out
+
+
+EN: dict[str, str] = {
+    # --- studio_core: errors and notes ---
+    "ملف بيانات الجلسة المصدر غير صالح.": "The source session data file is not valid.",
+    "لم يتم العثور على سجل المحادثة المحلي (.jsonl) لضغطه.": "The local conversation log (.jsonl) to compact was not found.",
+    "الحساب الهدف لم يفتح تبويب Code بعد. افتح تبويب Code فيه مرة واحدة أولاً ثم أعد المحاولة.":
+        "The target account hasn't opened the Code tab yet. Open its Code tab once, then try again.",
+    "الحساب الهدف غير موجود.": "The target account doesn't exist.",
+    "الحساب الهدف هو نفس الحساب المصدر.": "The target account is the same as the source account.",
+    "الحساب مفتوح حالياً. أغلقه أولاً قبل الحذف.": "The account is open right now. Close it before deleting.",
+    "محمي: لا يمكن حذف الحساب الرئيسي أبداً.": "Protected: the main account can never be deleted.",
+    "أغلق نافذة هذا الحساب أولاً قبل إعادة تسميته.": "Close this account's window before renaming it.",
+    "لا يمكن إعادة تسمية الحساب الرئيسي.": "The main account can't be renamed.",
+    "لم يتم العثور على تطبيق Claude Desktop المثبت.": "The installed Claude Desktop app was not found.",
+    "الرابط يجب أن يبدأ بـ claude:// أو https://claude.ai/magic-link":
+        "The link must start with claude:// or https://claude.ai/magic-link",
+    "الرابط يحتوي على مسافات غير صالحة.": "The link contains invalid spaces.",
+    "الرابط فارغ.": "The link is empty.",
+    "اسم محجوز.": "That name is reserved.",
+    "حماية: لا نعيد تشغيل الحساب الرئيسي تلقائياً.": "Protection: the main account is never restarted automatically.",
+    "معزول • نفس استهلاك Desktop 1:1": "Isolated • same usage as Desktop 1:1",
+    "محمي • يدعم Cowork VM": "Protected • supports Cowork VM",
+    "تعذر جلب الاستخدام عبر OAuth": "Couldn't fetch usage over OAuth",
+    "انتهت الجلسة — أعد تسجيل الدخول في نافذة هذا الحساب": "Session expired — sign in again in this account's window",
+    "محدود مؤقتاً (429) من نقطة القياس — جرّب بعد دقيقة": "Temporarily rate-limited (429) by the usage endpoint — try again in a minute",
+    "الحساب الرئيسي (Main)": "Main account",
+    # --- quota widgets ---
+    "يتجدد {0}": "Resets {0}",
+    "الحد الأسبوعي": "Weekly limit",
+    "حد الـ 5 ساعات": "5-hour limit",
+    "{0}: مستخدم {1:.0f}% • يتجدد {2}": "{0}: {1:.0f}% used • resets {2}",
+    "أسبوعي": "Weekly",
+    "5 ساعات": "5 hours",
+    # --- account menu / tools ---
+    "حذف الحساب المعزول": "Delete isolated account",
+    "إغلاق النافذة (بدون تسجيل خروج)": "Close window (stay signed in)",
+    "فتح مجلد البيانات": "Open data folder",
+    "إعادة تسمية مجلد البروفايل": "Rename profile folder",
+    "تسجيل / تمرير رابط الدخول": "Sign in / pass a sign-in link",
+    "تغيير اللون": "Change color",
+    "تغيير الاسم المختصر": "Change short name",
+    "اختصارات لوحة المفاتيح": "Keyboard shortcuts",
+    "إنشاء اختصار على سطح المكتب": "Create desktop shortcut",
+    # --- best account / status ---
+    "اضغط «تحديث الاستهلاك» لترشيح الحساب صاحب أكبر رصيد متاح.": "Press “Refresh usage” to pick the account with the most quota left.",
+    "جميع الحسابات قاربت على الامتلاء — راقب عداد التجديد.": "All accounts are nearly full — watch the reset timers.",
+    "جميع الحسابات قاربت على الامتلاء — راقب عداد التجديد بالأسفل.": "All accounts are nearly full — watch the reset timers below.",
+    "الانتقال إلى {0}": "Switch to {0}",
+    "الحساب الأنسب الآن: {0}   (5h: {1} • 7d: {2})": "Best account now: {0}   (5h: {1} • 7d: {2})",
+    "جاري تحليل رصيد الحسابات لتحديد الأنسب الآن...": "Checking account quotas to find the best one...",
+    "جاهز.": "Ready.",
+    "سجّل الدخول في هذا الحساب لعرض الاستهلاك": "Sign in to this account to see its usage",
+    "اضغط «تحديث الاستهلاك» لقراءة حد الـ 5 ساعات والأسبوع": "Press “Refresh usage” to read the 5-hour and weekly limits",
+    "لا توجد قيود 5h / 7d مفعّلة على هذه الخطة": "This plan has no 5h / 7d limits",
+    "تعذّرت قراءة الاستهلاك: {0}": "Couldn't read usage: {0}",
+    "ملف: {0}": "Profile: {0}",
+    "الرئيسي • محمي": "Main • protected",
+    "غير مسجّل الدخول بعد": "Not signed in yet",
+    "مسجّل الدخول": "Signed in",
+    "انتهت جلسة الدخول — سجّل الدخول من جديد": "Signed out — sign in again",
+    "الدخول ينتهي اليوم — افتح الحساب ليتجدد": "Sign-in ends today — open the account to renew it",
+    "الدخول ينتهي بعد {0} يوم — افتح الحساب ليتجدد": "Sign-in ends in {0} days — open the account to renew it",
+    "الدخول صالح {0} يوم": "Signed in for {0} more days",
+    "مغلق": "Closed",
+    "بالخلفية": "Background",
+    "مفتوح • {0} نوافذ": "Open • {0} windows",
+    "مفتوح": "Open",
+    "• F5 أو Ctrl+R: تحديث استهلاك جميع الحسابات\n• Ctrl+N: إضافة / تسجيل دخول حساب معزول\n• Ctrl+Shift+R: نقل جلسات Code المضغوط\n• Ctrl+F: إظهار / إخفاء الشريط العائم\n\nكما يمكنك فتح الشريط العائم أو أيقونة الساعة للتبديل بضغطة واحدة.":
+        "• F5 or Ctrl+R: refresh usage for all accounts\n• Ctrl+N: add / sign in an isolated account\n• Ctrl+Shift+R: relay Code sessions (compacted)\n• Ctrl+F: show / hide the floating bar\n\nYou can also switch in one click from the floating bar or the tray icon.",
+    "تعذر الإنشاء": "Couldn't create it",
+    "تم وضع اختصار البرنامج على سطح المكتب:\n{0}": "The app shortcut was placed on the desktop:\n{0}",
+    "تم إنشاء الاختصار": "Shortcut created",
+    "اكتب اسماً مختصراً مريحاً (أو اتركه فارغاً للعودة للاسم الافتراضي):": "Type a short, friendly name (or leave it empty to use the default):",
+    "الاسم المختصر للحساب": "Account short name",
+    "المجلد غير موجود بعد (افتح الحساب مرة واحدة أولاً).": "The folder doesn't exist yet (open the account once first).",
+    "ملاحظة": "Note",
+    "اختر اللون:": "Pick a color:",
+    "تغيير لون الحساب": "Change account color",
+    "أحمر (#EF4444)": "Red (#EF4444)",
+    "سماوي (#06B6D4)": "Cyan (#06B6D4)",
+    "وردي (#EC4899)": "Pink (#EC4899)",
+    "ذهبي (#F59E0B)": "Gold (#F59E0B)",
+    "بنفسجي (#8B5CF6)": "Violet (#8B5CF6)",
+    "أخضر (#10B981)": "Green (#10B981)",
+    "أزرق (#2563EB)": "Blue (#2563EB)",
+    "تيراكوتا (#D97757)": "Terracotta (#D97757)",
+    "تعذر الحذف": "Couldn't delete",
+    "سيتم حذف مجلد البروفايل المعزول '{0}' من القرص نهائياً.\nهل أنت متأكد؟":
+        "The isolated profile folder '{0}' will be permanently deleted from disk.\nAre you sure?",
+    "تأكيد الحذف": "Confirm delete",
+    "تعذر التغيير": "Couldn't change it",
+    "الاسم الجديد:": "New name:",
+    "إعادة تسمية": "Rename",
+    "خطأ": "Error",
+    "تم إغلاق {0} عملية للحساب '{1}'.": "Closed {0} processes for account '{1}'.",
+    "جاري إغلاق الحساب '{0}'...": "Closing account '{0}'...",
+    "هل تريد إغلاق نوافذ الحساب '{0}'؟ (لن يتم تسجيل الخروج).": "Close the windows of account '{0}'? (You stay signed in.)",
+    "تأكيد الإغلاق": "Confirm close",
+    "تعذر التشغيل": "Couldn't launch",
+    "تم تشغيل '{0}' عبر Claude.exe الرسمي.": "Launched '{0}' with the official Claude.exe.",
+    "تم إحضار نافذة '{0}' للأمام.": "Brought the '{0}' window to the front.",
+    "تنبيه: {0}": "Warning: {0}",
+    "إجمالي الحسابات: {0}  •  قيد التشغيل الآن: {1}": "Accounts: {0}  •  running now: {1}",
+    "جاري قراءة حالة النوافذ والاستهلاك المباشر...": "Reading window state and live usage...",
+    "ما زال البرنامج يعمل في الخلفية بجانب الساعة للتبديل السريع.": "Still running in the tray by the clock for quick switching.",
+    "خروج نهائي": "Quit",
+    "فتح لوحة التحكم": "Open the studio",
+    "تحديث الاستهلاك": "Refresh usage",
+    "الأنسب الآن: {0}": "Best now: {0}",
+    "الرئيسي محمي • Cowork VM على الرئيسي فقط • Chat وCode وMCP في كل الحسابات":
+        "Main is protected • Cowork VM on main only • Chat, Code and MCP in every account",
+    "التبديل للأفضل الآن": "Switch to the best now",
+    "تصغير النوافذ الأخرى تلقائياً": "Minimize other windows automatically",
+    "اختصار: Ctrl+N": "Shortcut: Ctrl+N",
+    "إضافة حساب": "Add account",
+    "أدوات ▾": "Tools ▾",
+    "أدوات": "Tools",
+    "اختصار: Ctrl+F": "Shortcut: Ctrl+F",
+    "الشريط العائم": "Floating bar",
+    "اختصار: Ctrl+Shift+R": "Shortcut: Ctrl+Shift+R",
+    "نقل جلسات Code": "Relay Code sessions",
+    "اختصار: F5 أو Ctrl+R": "Shortcut: F5 or Ctrl+R",
+    "إصدار v{0}  •  استهلاك 1:1 مطابق لـ Claude Desktop": "Version v{0}  •  usage 1:1 with Claude Desktop",
+    "استهلاك 1:1 مطابق لـ Claude Desktop": "Usage 1:1 with Claude Desktop",
+    "Cladx Switcher — التبديل الآمن بين حسابات Claude Desktop": "Cladx Switcher — safe switching between Claude Desktop accounts",
+    "غير مثبت": "not installed",
+    "كل حساب يفتح بنسخة Claude Desktop الرسمية المعزولة، والرئيسي يبقى محمياً.":
+        "Each account opens in its own isolated official Claude Desktop, and your main account stays protected.",
+    "أضف حسابك الثاني": "Add your second account",
+    "خيارات": "Options",
+    "تسجيل الدخول": "Sign in",
+    "فتح الحساب": "Open account",
+    "الانتقال للنافذة": "Go to window",
+    "★  الأنسب الآن": "★  Best now",
+    "الأنسب الآن": "Best now",
+    "معزول": "Isolated",
+    "لوحة التحكم": "Studio",
+    "{0}\n{1}\nاضغط للتبديل إلى هذه النافذة": "{0}\n{1}\nClick to switch to this window",
+    "اسحب لتغيير مكان الشريط": "Drag to move the bar",
+    "متاح بالكامل (100%)": "Fully available (100%)",
+    "متاح ({0:.0f}% متبقي)": "Available ({0:.0f}% left)",
+    "قريب من الحد ({0:.0f}%)": "Near the limit ({0:.0f}%)",
+    "ممتلئ ({0}) • يتجدد {1}": "Full ({0}) • resets {1}",
+    "قريباً": "soon",
+    "اللغة": "Language",
+    # --- session relay ---
+    "\n\nإذا كان الحساب الهدف مفتوحاً الآن، أعد تشغيل نافذته لتظهر في قائمة Code.":
+        "\n\nIf the target account is open now, restart its window so the session shows in the Code list.",
+    "{0}\n\nالحساب الهدف مفتوح الآن — هل تريد إعادة تشغيل نافذته فوراً لتظهر الجلسة في تبويب Code؟":
+        "{0}\n\nThe target account is open now — restart its window so the session shows in the Code tab?",
+    "تعذر النقل": "Couldn't relay",
+    "هذه الجلسة محذوفة مسبقاً في الحساب الهدف.": "This session was already deleted in the target account.",
+    "تم التخطي": "Skipped",
+    "هذه الجلسة موجودة بالفعل في الحساب الهدف.": "This session already exists in the target account.",
+    "موجودة مسبقاً": "Already there",
+    "تم نسخ الجلسة بنجاح!": "Session copied!",
+    "تم النقل": "Relayed",
+    "تم نقل نسخة مضغوطة من هذه الجلسة بالفعل للحساب الهدف.": "A compacted copy of this session was already relayed to the target account.",
+    "تم النقل المضغوط بنجاح": "Compacted relay done",
+    "الموديل: {0} (الجهد: {1})\n": "Model: {0} (effort: {1})\n",
+    "السياق قبل الضغط: ~{0:,} توكن\nالسياق بعد الضغط: ~{1:,} توكن فقط!\n":
+        "Context before compacting: ~{0:,} tokens\nContext after compacting: only ~{1:,} tokens!\n",
+    "تم إنشاء نسخة خفيفة مضغوطة بعنوان:\n{0}\n\n": "Created a light compacted copy titled:\n{0}\n\n",
+    "اختر جلسة من الجدول أولاً.": "Pick a session from the table first.",
+    "تنبيه": "Notice",
+    "إغلاق": "Close",
+    "نقل الجلسة للحساب المختار": "Relay session to the chosen account",
+    "نقل إلى الحساب:": "Relay to account:",
+    "نسخ كامل كما هو بدون ضغط (يستهلك توكنز عالية لو الجلسة كبيرة)": "Full copy as is, no compacting (costs many tokens for a big session)",
+    "نقل مضغوط فقط — الإبقاء على نفس الموديل والجهد الأصليين": "Compacted only — keep the original model and effort",
+    "نقل مضغوط متوازن — Opus 5.5 + Medium (قوة كاملة بسياق مضغوط ~95%)": "Balanced compacted — Opus 5.5 + Medium (full power, ~95% smaller context)",
+    "نقل مضغوط خفيف — Sonnet 5.5 + Medium (أقل استهلاك وأطول عمر للحد)": "Light compacted — Sonnet 5.5 + Medium (lowest usage, limit lasts longest)",
+    "طريقة النقل:": "Relay mode:",
+    "آخر نشاط": "Last activity",
+    "مجلد المشروع": "Project folder",
+    "حجم السياق": "Context size",
+    "الحساب الحالي": "Current account",
+    "عنوان الجلسة": "Session title",
+    "حل توفير التوكنز عند تبديل الحساب: نقل الجلسات الضخمة كما هي يعيد تسخين مئات الآلاف من التوكنز.\nوضع «النقل المضغوط الخفيف» يستخلص الخلاصة وآخر تقرير فقط (توفير ~95%) لتكمل الشغل بسلاسة دون حرق الرصيد.":
+        "Save tokens when switching accounts: relaying a huge session as is re-warms hundreds of thousands of tokens.\n“Light compacted” keeps only the summary and the latest report (~95% saved), so you carry on without burning quota.",
+    "نقل جلسات Code بين الحسابات (Session Relay)": "Relay Code sessions between accounts (Session Relay)",
+    "صغيرة / محلية": "small / local",
+    "~{0:,} توكن ({1:.1f} MB){2}": "~{0:,} tokens ({1:.1f} MB){2}",
+    " — ثقيلة": " — heavy",
+    "مضغوطة ({0})": "compacted ({0})",
+    "~{0:,} توكن": "~{0:,} tokens",
+    # --- add account dialog ---
+    "تم تمرير رابط تسجيل الدخول مباشرة إلى نافذة الحساب المعزول.": "The sign-in link was passed straight to the isolated account's window.",
+    "تم الإرسال": "Sent",
+    "الصق رابط claude:// أولاً.": "Paste a claude:// link first.",
+    "أنشئ الحساب بالخطوة (1) أولاً.": "Create the account in step (1) first.",
+    "تم فتح نافذة Claude الرسمية المعزولة للحساب '{0}'.\nسجّل الدخول بالكود أو لصق رابط claude://.":
+        "Opened the isolated official Claude window for account '{0}'.\nSign in with the code, or paste a claude:// link.",
+    "تم فتح النافذة": "Window opened",
+    "اكتب اسماً للحساب أولاً.": "Type a name for the account first.",
+    "2) إكمال الدخول بالرابط": "2) Finish signing in with the link",
+    "claude://... أو https://claude.ai/magic-link...": "claude://... or https://claude.ai/magic-link...",
+    "طريقة تسجيل الدخول في النافذة الجديدة:\n• الطريقة الأسهل: اختر Continue with email واكتب كود التحقق (6 أرقام) داخل النافذة الجديدة.\n• إذا وصلك رابط https://claude.ai/magic-link أو رابط claude:// من Google/F12 Console، الصقه بالأسفل وسيتم تمريره وتحويله تلقائياً:":
+        "How to sign in in the new window:\n• Easiest: choose Continue with email and type the 6-digit code inside the new window.\n• If you got an https://claude.ai/magic-link link or a claude:// link from Google / the F12 console, paste it below and it is passed on automatically:",
+    "1) فتح نافذة هذا الحساب": "1) Open this account's window",
+    "1) إنشاء وفتح نافذة الحساب المعزول": "1) Create and open the isolated account's window",
+    "أحمر": "Red",
+    "سماوي": "Cyan",
+    "وردي": "Pink",
+    "ذهبي": "Gold",
+    "بنفسجي": "Purple",
+    "أخضر": "Green",
+    "أزرق": "Blue",
+    "تيراكوتا": "Terracotta",
+    "لون الزر في شريط المهام:": "Taskbar button color:",
+    "ثيم الأيقونة:": "Icon theme:",
+    "تغيير الثيم": "Change theme",
+    "تغيير ثيم الحساب": "Change account theme",
+    "اختر الثيم:": "Pick a theme:",
+    "أسود": "Black",
+    "أبيض": "White",
+    "مثال: Work أو Client2 أو Max-2": "e.g. Work, Client2 or Max-2",
+    "اسم الحساب:": "Account name:",
+    "حماية كاملة: حسابك الرئيسي لن يُنقل ولن يُغلق ولن يتأثر أبداً.\nالحساب الجديد يفتح بنسخة Claude Desktop الرسمية المستقلة (نفس الاستهلاك 1:1).":
+        "Fully protected: your main account is never moved, closed or touched.\nThe new account opens in its own official Claude Desktop (same usage 1:1).",
+    "تسجيل دخول: {0}": "Sign in: {0}",
+    "إضافة / تسجيل دخول حساب معزول": "Add / sign in an isolated account",
+}
+
+# Polished copy (2026-12-04): shorter, formal strings.
+EN.update({
+    'يُفتح الحساب في نسخة معزولة من Claude Desktop، ولا يتأثر حسابك الرئيسي.': 'The account opens in an isolated copy of Claude Desktop. Your main account is never touched.',
+    'مثال: Work': 'e.g. Work',
+    'إنشاء الحساب وفتحه': 'Create and open',
+    'فتح نافذة الحساب': 'Open account window',
+    'سجّل الدخول في النافذة الجديدة بالبريد ورمز التحقق. وإن وصلك رابط دخول، فالصقه هنا.': 'Sign in inside the new window with your email and code. If you received a sign-in link, paste it here.',
+    'الصق رابط الدخول هنا': 'Paste the sign-in link here',
+    'إكمال الدخول': 'Complete sign-in',
+    'اكتب اسم الحساب أولاً.': 'Enter an account name first.',
+    'تم فتح الحساب': 'Account opened',
+    "فُتحت نافذة '{0}'. سجّل الدخول فيها.": "'{0}' is open. Sign in there.",
+    'أنشئ الحساب أولاً.': 'Create the account first.',
+    'الصق رابط الدخول أولاً.': 'Paste the sign-in link first.',
+    'أُرسل رابط الدخول إلى نافذة الحساب.': 'The sign-in link was sent to the account window.',
+    'نقل الجلسات': 'Session Relay',
+    'تنتقل الجلسة بملخص مضغوط يوفّر نحو 95% من التوكنز، وتبقى الجلسة الأصلية كما هي.': 'Sessions move as a compact summary that saves about 95% of tokens. The original stays untouched.',
+    'الجلسة': 'Session',
+    'الحساب': 'Account',
+    'الحجم': 'Size',
+    'المشروع': 'Project',
+    'مضغوط · Sonnet 5.5 · الأوفر': 'Compact · Sonnet 5.5 · most economical',
+    'مضغوط · Opus 5.5 · الأقوى': 'Compact · Opus 5.5 · most capable',
+    'مضغوط · نفس الموديل': 'Compact · same model',
+    'نسخة كاملة دون ضغط': 'Full copy, uncompressed',
+    'إلى الحساب:': 'To account:',
+    'نقل الجلسة': 'Move session',
+    'اختر جلسة أولاً.': 'Select a session first.',
+    '{0}\n\n': '{0}\n\n',
+    'قبل الضغط: {0:,} توكن\nبعد الضغط: {1:,} توكن\n': 'Before: {0:,} tokens\nAfter: {1:,} tokens\n',
+    'الموديل: {0} · الجهد: {1}': 'Model: {0} · Effort: {1}',
+    'تم النقل': 'Moved',
+    'هذه الجلسة منقولة مسبقاً إلى الحساب.': 'This session was already moved to that account.',
+    'نُسخت الجلسة إلى الحساب.': 'The session was copied to the account.',
+    'هذه الجلسة موجودة في الحساب.': 'This session already exists in that account.',
+    'هذه الجلسة محذوفة في الحساب الهدف.': 'This session was deleted in the target account.',
+    '{0}\n\nأعيد تشغيل نافذة الحساب الآن لتظهر الجلسة؟': '{0}\n\nRestart the account window now to show the session?',
+    '\n\nأعد تشغيل نافذة الحساب لتظهر الجلسة.': '\n\nRestart the account window to show the session.',
+    'مضغوطة · {0:,} توكن': 'Compact · {0:,} tokens',
+    'مضغوطة': 'Compact',
+    '{0:,} توكن': '{0:,} tokens',
+    'كل حساب يُفتح في نسخة معزولة من Claude Desktop، ويبقى الرئيسي محمياً.': 'Each account opens in an isolated copy of Claude Desktop; the main one stays protected.',
+    'الرئيسي محمي  •  كل حساب معزول': 'Main protected  •  every account isolated',
+    'محمي': 'Protected',
+    'معزول': 'Isolated',
+    "إغلاق نوافذ '{0}'؟ يبقى الحساب مسجّلاً.": "Close the windows of '{0}'? The account stays signed in.",
+    "سيُحذف الحساب '{0}' وبياناته من الجهاز نهائياً. هل تريد المتابعة؟": "'{0}' and its data will be permanently deleted from this computer. Continue?",
+})
+
+# --- relay, settings, usage history, global shortcuts ---
+EN.update({
+    'نُقلت «{0}» إلى {1}.': 'Moved “{0}” to {1}.',
+    'ابحث بالاسم أو المشروع أو الحساب': 'Search by name, project or account',
+    'معاينة وتعديل': 'Preview & edit',
+    'هذا ما سيبدأ به الحساب الجديد. عدّله إن أردت، ثم انقل.': 'This is what the other account starts from. Edit it if you like, then move.',
+    'رجوع': 'Back',
+    'اختر جلسة من القائمة.': 'Pick a session from the list.',
+    '«{0}» إلى {1}': '“{0}” to {1}',
+    'تم': 'Done',
+    'الإعدادات': 'Settings',
+    'سجل الاستهلاك': 'Usage history',
+    'داخل البرنامج\n• F5: تحديث الاستهلاك\n• Ctrl+N: إضافة حساب\n• Ctrl+Shift+R: نقل الجلسات\n• Ctrl+F: الشريط العائم\n• Ctrl+H: سجل الاستهلاك\n• Ctrl+,: الإعدادات\n\nمن أي مكان\n• Ctrl+Alt+1…9: الحساب بترتيبه\n• Ctrl+Alt+0: الحساب الأنسب الآن\n• Ctrl+Alt+F: الشريط العائم':
+        'In the app\n• F5: refresh usage\n• Ctrl+N: add account\n• Ctrl+Shift+R: move sessions\n• Ctrl+F: floating bar\n• Ctrl+H: usage history\n• Ctrl+,: settings\n\nFrom anywhere\n• Ctrl+Alt+1…9: account by its order\n• Ctrl+Alt+0: best account now\n• Ctrl+Alt+F: floating bar',
+    'لا توجد جلسات Code على هذا الجهاز بعد.': 'No Code sessions on this computer yet.',
+    '  ·  افتح تبويب Code فيه أولاً': '  ·  open its Code tab first',
+    '≈ {0:,} توكن بدل {1:,}': '≈ {0:,} tokens instead of {1:,}',
+    '≈ {0:,} توكن': '≈ {0:,} tokens',
+    'أعد تشغيل نافذة الحساب لتظهر الجلسة.': 'Restart the account window to see the session.',
+    'إعادة تشغيل الحساب': 'Restart account',
+    'اختر حساباً غير الحساب الذي فيه الجلسة.': 'Pick an account other than the one the session is in.',
+    'الملخص فارغ.': 'The summary is empty.',
+    'افتح تبويب Code في {0} مرة واحدة، ثم انقل إليه.': 'Open the Code tab in {0} once, then move to it.',
+    'ستبدأ «{0}» في {1} بملخص مضغوط.': '“{0}” will continue in {1} from a compact summary.',
+    'ستُنسخ «{0}» كاملة إلى {1}.': '“{0}” will be copied in full to {1}.',
+    'نقل جلسة إلى هذا الحساب': 'Move a session here',
+    'تفعيل الاختصارات العامة': 'Enable system-wide shortcuts',
+    '{0}\nمن الحصة الأسبوعية: {1:.1f}%\nأعلى نافذة 5 ساعات: {2:.0f}%': '{0}\nOf the weekly quota: {1:.1f}%\n5-hour peak: {2:.0f}%',
+    'الاستهلاك اليومي • آخر 14 يوماً': 'Daily usage • last 14 days',
+    'لا توجد بيانات بعد. يُسجَّل الاستهلاك تلقائياً مع كل تحديث.': 'No data yet. Usage is recorded automatically with every refresh.',
+    'آخر 7 أيام': 'Last 7 days',
+    'متوسط يوم الاستخدام': 'Average active day',
+    'أعلى يوم': 'Busiest day',
+    'عام': 'General',
+    'الاستهلاك': 'Usage',
+    'التحديث التلقائي': 'Auto refresh',
+    'كل {0} دقائق': 'Every {0} minutes',
+    'كل {0} دقيقة': 'Every {0} minutes',
+    'يبطؤ تلقائياً إلى كل 10 دقائق والبرنامج في الخلفية.': 'Slows to every 10 minutes while the app is in the background.',
+    'الطريقة الافتراضية': 'Default method',
+    'اختصارات من أي مكان': 'Shortcuts from anywhere',
+    'الحساب بترتيبه': 'Account by its order',
+    'الحساب الأنسب الآن': 'Best account now',
+    'محجوزة لبرنامج آخر أو للوحة المفاتيح: {0}': 'Taken by another app or the keyboard layout: {0}',
+    'النسب من الحصة الأسبوعية لكل حساب. تبقى البيانات على جهازك فقط.': 'Shares of each account’s weekly quota. The data stays on this computer.',
+})
+
+# --- relay size, move log, notifications, notes, start-up ---
+EN.update({
+    'خفيف · الأوفر': 'Light · cheapest',
+    'متوازن · موصى به': 'Balanced · recommended',
+    'مفصّل · الأدق': 'Detailed · most accurate',
+    'حجم الملخص:': 'Summary size:',
+    'سجل النقل': 'Move log',
+    'جارٍ تجهيز الملخص…': 'Preparing the summary…',
+    'لم تُضغط هذه الجلسة من قبل: لأدق نقل اكتب /compact فيها أولاً إن بقي في حسابها رصيد.':
+        'This session was never compacted: for the most accurate move, type /compact in it first if its account still has quota.',
+    'حذف النسخة المنقولة لا يمسّ الجلسة الأصلية.': 'Deleting a moved copy never touches the original session.',
+    'من': 'From',
+    'إلى': 'To',
+    'الطريقة': 'Method',
+    'التاريخ': 'Date',
+    'لم تُنقل أي جلسة بعد.': 'Nothing has been moved yet.',
+    'حذف النسخة المنقولة': 'Delete moved copy',
+    'نسخة كاملة': 'Full copy',
+    'خفيف': 'Light',
+    'متوازن': 'Balanced',
+    'مفصّل': 'Detailed',
+    'مضغوط': 'Compact',
+    'حُذفت النسخة': 'Copy deleted',
+    'ستُحذف نسخة «{0}» من الحساب الذي نُقلت إليه. الجلسة الأصلية تبقى كما هي.':
+        'The copy of “{0}” will be removed from the account it was moved to. The original session stays as it is.',
+    '{0} وصل إلى حده': '{0} hit its limit',
+    '«{0}» توقفت، ولا يوجد حساب آخر برصيد الآن.': '“{0}” stopped and no other account has quota right now.',
+    '«{0}» توقفت. اضغط هنا لنقلها إلى {1} وإكمالها.': '“{0}” stopped. Click here to move it to {1} and continue.',
+    '{0} متاح من جديد': '{0} is available again',
+    'تجدد الحد، والمستخدم الآن {0:.0f}%.': 'The limit reset; {0:.0f}% used now.',
+    'استُهلك {0:.0f}% من حد {1}.': '{0:.0f}% of the {1} limit used.',
+    'الأنسب الآن: {0}.': 'Best now: {0}.',
+    '{0} قريب من الحد': '{0} is close to its limit',
+    'إشعارات الحد: قرب الحد، وتوقف جلسة، وعودة الرصيد': 'Limit notifications: near the limit, a stopped session, quota back',
+    'التشغيل مع Windows (في الخلفية بجانب الساعة)': 'Start with Windows (quietly in the tray)',
+    'التحقق من وجود إصدار جديد مرة يومياً': 'Check for a new version once a day',
+    'إصدار جديد: {0}': 'New version: {0}',
+    'اضغط هنا لفتح صفحة التحميل.': 'Click here to open the download page.',
+    'ملاحظة على الحساب': 'Account note',
+    'كلمة أو كلمتان تظهران على البطاقة، مثل «شخصي» أو «عميل X»:': 'A word or two shown on the card, like “Personal” or “Client X”:',
+    'اللغة': 'Language',
+})
+
+# --- autopilot, forecast, work modes, search, PIN, backup, welcome guide --- #
+EN.update({
+    'انقل جلستي الحالية الآن': 'Move my current session now',
+    '«{0}» توقفت في {1}. ستُنقل إلى {2} وتُفتح هناك خلال {3} ثوانٍ.': '“{0}” stopped on {1}. It moves to {2} and opens there in {3} seconds.',
+    '«{0}» توقفت في {1}. انقلها إلى {2} وأكمل من حيث وقفت؟': '“{0}” stopped on {1}. Move it to {2} and continue where you left off?',
+    'انقلها الآن': 'Move it now',
+    'ملخص الأسبوع': 'Your week',
+    'أوضاع العمل': 'Work modes',
+    'إدارة الأوضاع…': 'Manage modes…',
+    'افتح الجلسة في تبويب Code واكتب «أكمل».': 'Open the session in the Code tab and type “continue”.',
+    '{0}: ينتهي تسجيل الدخول قريباً': '{0}: sign-in expires soon',
+    'يبقى {0} يوم. اضغط هنا لفتح الحساب فيتجدد تلقائياً.': '{0} days left. Click here to open the account and it renews by itself.',
+    'البحث في المحادثات': 'Search conversations',
+    'مزامنة الإعداد بين الحسابات': 'Sync setup across accounts',
+    'دليل البداية': 'Getting started',
+    'الآن': 'now',
+    'ينفد {0} بهذا المعدل': 'Runs out {0} at this pace',
+    'آخر 7 أيام: {0} عملية نقل': 'Moves in the last 7 days: {0}',
+    'زر الإغلاق يُبقي البرنامج بجانب الساعة بدل الخروج': 'The close button keeps the app by the clock instead of quitting',
+    'عرض دليل البداية': 'Show the getting-started guide',
+    'ذكّرني قبل انتهاء تسجيل الدخول بثلاثة أيام': 'Remind me three days before a sign-in expires',
+    'ملخص أسبوعي كل يوم اثنين': 'Weekly summary every Monday',
+    'أيقونة الساعة تعرض رصيد الحساب الأنسب': "Tray icon shows the best account's remaining quota",
+    'مسح سجل الاستهلاك': 'Clear usage history',
+    'النقل والطيار الآلي': 'Relay & autopilot',
+    'ربط مجلد بحساب': 'Bind a folder to an account',
+    'إلغاء الربط': 'Unbind',
+    'الاختصارات': 'Shortcuts',
+    'الأمان والنسخ': 'Security & backup',
+    'إزالة الرمز': 'Remove PIN',
+    'تصدير…': 'Export…',
+    'استيراد…': 'Import…',
+    'سيُحذف سجل الاستهلاك اليومي لكل الحسابات. هل تريد المتابعة؟': 'The daily usage history of every account will be deleted. Continue?',
+    'اختر مجلد المشروع': 'Choose the project folder',
+    'الحساب الذي تكمل فيه جلسات هذا المشروع:': "Account that continues this project's sessions:",
+    'تصدير الإعدادات': 'Export settings',
+    'استيراد الإعدادات': 'Import settings',
+    'استُوردت الإعدادات.': 'Settings imported.',
+    'بعد {0}س {1}د': 'in {0}h {1}m',
+    'بعد {0} دقيقة': 'in {0} min',
+    'لا تكفي البيانات بعد': 'Not enough data yet',
+    'يكفي حتى التجديد': 'Lasts until the reset',
+    'يتجدد 5 ساعات': '5-hour reset',
+    'يتجدد الأسبوعي': 'Weekly reset',
+    'التوقع': 'Forecast',
+    'وفّرت ≈ {0:,} توكن': 'Saved ≈ {0:,} tokens',
+    'الأكثر استهلاكاً: {0}': 'Busiest: {0}',
+    'نبّهني عند': 'Alert me at',
+    'حجم الملخص': 'Summary size',
+    'الطيار الآلي': 'Autopilot',
+    'حين تتوقف جلسة عند الحد، تُنقل إلى الحساب الأنسب (أو حساب مشروعها) وتُفتح لتكمل منها.': "When a session stops at its limit, it moves to the best account (or its project's account) and opens there so you can continue.",
+    'عند توقف جلسة': 'When a session stops',
+    'لا تفعل شيئاً': 'Do nothing',
+    'اسألني بنافذة صغيرة': 'Ask me in a small card',
+    'انقلها تلقائياً بعد عدّ تنازلي': 'Move it automatically after a countdown',
+    'العدّ التنازلي': 'Countdown',
+    'مشاريع مرتبطة بحسابات': 'Projects bound to accounts',
+    'مفاتيح التعديل': 'Modifier keys',
+    'قفل برمز PIN': 'PIN lock',
+    'يُطلب الرمز لفتح البرنامج وللتبديل بين الحسابات بعد عودته من الخلفية.': 'The PIN is asked to open the app, and to switch accounts after it comes back from the background.',
+    'نسخة احتياطية للإعدادات': 'Settings backup',
+    'الأسماء والألوان والملاحظات وأوضاع العمل والمشاريع المرتبطة والتفضيلات. لا تحوي أي بيانات دخول ولا رمز PIN.': 'Names, colours, notes, work modes, bound projects and preferences. It holds no sign-in data and no PIN.',
+    'القفل مفعّل.': 'Lock is on.',
+    'القفل غير مفعّل.': 'Lock is off.',
+    'تغيير الرمز': 'Change PIN',
+    'تعيين رمز': 'Set PIN',
+    'مُسح سجل الاستهلاك.': 'Usage history cleared.',
+    'حدّث الاستهلاك لتظهر مواعيد التجديد.': 'Refresh usage to see the reset times.',
+    'مواعيد التجديد والتوقع': 'Resets and forecast',
+    '{0} ثوانٍ': '{0} seconds',
+    '{0} ثانية': '{0} seconds',
+    'حُفظت الإعدادات في:\n{0}': 'Settings saved to:\n{0}',
+    'تعذر الاستيراد': 'Import failed',
+    'هذا الملف ليس نسخة إعدادات من Cladx Switcher.': 'This file is not a Cladx Switcher settings backup.',
+    'تعذر الحفظ': 'Could not save',
+    'MCP: {0}  ·  الإضافات: {1}': 'MCP: {0}  ·  Extensions: {1}',
+    'إلغاء': 'Cancel',
+    'مزامنة': 'Sync',
+    'فتح الوضع': 'Open mode',
+    'حذف': 'Delete',
+    'مثلاً: العمل': 'e.g. Work',
+    'حفظ الوضع': 'Save mode',
+    'مثلاً: صفحة الدفع': 'e.g. checkout page',
+    'داخل نص المحادثات': 'Inside conversation text',
+    'بحث': 'Search',
+    '{0} جلسة في كل الحسابات.': '{0} sessions across all accounts.',
+    'فتح حسابها': 'Open its account',
+    'نقلها إلى حساب آخر': 'Move to another account',
+    'جارٍ البحث…': 'Searching…',
+    'أعد كتابة الرمز': 'Type the PIN again',
+    'تأكيد': 'Confirm',
+    'أهلاً بك في Cladx Switcher': 'Welcome to Cladx Switcher',
+    'اختصارات من أي مكان (Ctrl+Alt+1…9، و0 للأنسب، وR لنقل جلستك الحالية)': 'Shortcuts from anywhere (Ctrl+Alt+1…9, 0 for the best account, R to move your current session)',
+    'التالي': 'Next',
+    'انسخ خوادم MCP والإضافات مرة واحدة': 'Copy MCP servers and extensions once',
+    'الإضافة فقط: ما في الحساب الهدف يبقى كما هو. إعدادات Claude Code (CLAUDE.md والمهارات والإعدادات) مشتركة أصلاً بين كل الحسابات.': 'Add-only: what the target account already has stays as it is. Claude Code settings (CLAUDE.md, skills, settings) are already shared by every account.',
+    'من الحساب:': 'From account:',
+    'إلى الحسابات:': 'To accounts:',
+    'تمت المزامنة': 'Synced',
+    'افتح مجموعة حسابات بضغطة': 'Open a group of accounts in one click',
+    'مثلاً «العمل» يفتح MAX وTEAM معاً، و«شخصي» يفتح الرئيسي فقط.': 'For example “Work” opens MAX and TEAM together, and “Personal” opens only the main account.',
+    'اسم الوضع:': 'Mode name:',
+    'ابحث في كل الحسابات مرة واحدة': 'Search every account at once',
+    'المقطع': 'Excerpt',
+    '{0} نتيجة.': '{0} results.',
+    'لا نتائج.': 'No results.',
+    'شغّل كل حسابات Claude Desktop معاً: Pro وMax وTeam وغيرها، كل حساب في نافذة معزولة. ترى رصيد كل حساب، وتنتقل للأنسب بضغطة، وإذا امتلأ حساب تكمل جلستك في غيره من حيث وقفت.': "Run all your Claude Desktop accounts together: Pro, Max, Team and more, each in its own isolated window. See every account's quota, jump to the best one in one click, and when an account fills up, your session continues on another one right where you stopped.",
+    'أضف حساباتك': 'Add your accounts',
+    'حسابك الحالي هو «الرئيسي» ويبقى محمياً. أضف كل حساب آخر مرة واحدة، وسجّل دخوله في نافذته. لا خروج، ولا تعارض، ولا مشاركة لبيانات الدخول بين الحسابات.': 'Your current account is “Main” and stays protected. Add each other account once and sign in to it in its own window. No sign-outs, no conflicts, and no sign-in data shared between accounts.',
+    'بعد إضافة الحسابات، «مزامنة الإعداد» في قائمة الأدوات تنسخ خوادم MCP والإضافات إليها.': 'After adding accounts, “Sync setup” in the Tools menu copies MCP servers and extensions to them.',
+    'اختر مستوى الأتمتة': 'Choose how much to automate',
+    'عند توقف جلسة عند الحد': 'When a session hits its limit',
+    'ابدأ': 'Start',
+    '{0}: مفتوح، أغلقه ثم أعد المحاولة': '{0}: open, close it and try again',
+    '{0}: أُضيف {1} خادم MCP و{2} إضافة': '{0}: added {1} MCP servers and {2} extensions',
+    '{0}: محدّث مسبقاً': '{0}: already up to date',
+    'اكتب اسماً واختر حساباً واحداً على الأقل.': 'Type a name and pick at least one account.',
+    'الرمز من 4 إلى 8 أرقام.': 'The PIN is 4 to 8 digits.',
+    'رمز غير صحيح.': 'Wrong PIN.',
+    'أغلقه أولاً': 'Close it first',
+    'الرمزان غير متطابقين.': 'The PINs do not match.',
+    'اختر رمزاً من 4 إلى 8 أرقام': 'Choose a PIN of 4 to 8 digits',
+    'أدخل رمز PIN': 'Enter your PIN',
+})
+
+# --- motion --- #
+EN.update({
+    'حركة الواجهة والتأثيرات': 'Interface motion and effects',
+    'مطفأة لأن «تأثيرات الحركة» مطفأة في إعدادات Windows.': 'Off because "Animation effects" is off in Windows settings.',
+})
+
+# --- scheduled warm-up --- #
+EN.update({
+    'التسخين المجدول': 'Scheduled warm-up',
+    'ابدأ نافذة الخمس ساعات مبكراً': 'Start the 5-hour window early',
+    'في الوقت المحدد يرسل كل حساب مختار رسالة قصيرة جداً، فتبدأ نافذة الخمس ساعات وأنت نائم وتتجدد أبكر حين تبدأ العمل.': 'At the set time each chosen account sends one very short message, so its 5-hour window starts while you sleep and renews sooner once you start working.',
+    'تشغيل التسخين المجدول': 'Turn on scheduled warm-up',
+    'الوقت:': 'Time:',
+    'الإثنين': 'Mon',
+    'الثلاثاء': 'Tue',
+    'الأربعاء': 'Wed',
+    'الخميس': 'Thu',
+    'الجمعة': 'Fri',
+    'السبت': 'Sat',
+    'الأحد': 'Sun',
+    'أيقظ الكمبيوتر من السكون للتشغيل': 'Wake the computer from sleep to run',
+    'الحسابات:': 'Accounts:',
+    'كل الحسابات المعزولة (ومنها ما يُضاف لاحقاً)': 'All isolated accounts (including ones added later)',
+    'الرئيسي: لا يُضمّن إلا إذا اخترته': 'Main: included only if you tick it',
+    'الرسالة:': 'Message:',
+    'سيُرسَل: «{0}» مع طلب الرد بـ «{0}» فقط، بأرخص نموذج ({1}) ودون أدوات.': 'Sends «{0}» and asks for «{0}» only as the reply, with the cheapest model ({1}) and no tools.',
+    'التسخين المجدول متوقف': 'Scheduled warm-up is off',
+    'التشغيل القادم: {0}': 'Next run: {0}',
+    'آخر تشغيل:': 'Last run:',
+    'النتيجة': 'Result',
+    'الوقت': 'Time',
+    'جرّب الآن': 'Test now',
+    'حفظ': 'Save',
+    'اختر حساباً واحداً على الأقل.': 'Pick at least one account.',
+    'اختر يوماً واحداً على الأقل.': 'Pick at least one day.',
+    'سيُرسل كل حساب من هذه الحسابات رسالة حقيقية الآن، فتبدأ نافذة الخمس ساعات فيه:\n{0}\n\nمتابعة؟': 'Each of these accounts will send a real message now, which starts its 5-hour window:\n{0}\n\nContinue?',
+    'جارٍ الإرسال… قد يستغرق دقيقة': 'Sending… this can take a minute',
+    'جارٍ الحفظ…': 'Saving…',
+    'حُفظ وسُجّلت المهمة في مجدول Windows': 'Saved, and the task is registered in Windows Task Scheduler',
+    'حُفظ وأُزيلت المهمة المجدولة': 'Saved, and the scheduled task was removed',
+    'خطأ: {0}': 'Error: {0}',
+    'غير مسجّل الدخول': 'Signed out',
+    'انتهى تسجيل الدخول — افتح الحساب مرة': 'Sign-in expired — open the account once',
+    'لم يُعثر على Claude Code CLI': 'Claude Code CLI not found',
+    'انتهت المهلة': 'Timed out',
+    'فشل': 'Failed',
+    'تخطّي': 'Skipped',
+})
+
+# --- token usage --- #
+EN.update({
+    'استهلاك التوكنز': 'Token usage',
+    'كم توكن استهلك كل حساب في Claude Code': 'Tokens each account has used in Claude Code',
+    'من سجلات جلسات Code على هذا الجهاز. المحادثات العادية خارج تبويب Code لا تحفظ أرقام التوكنز، فلا تُحسب هنا.': 'From the Code session transcripts on this computer. Regular chats outside the Code tab keep no token numbers, so they are not counted here.',
+    'اليوم': 'Today',
+    'آخر 30 يوماً': 'Last 30 days',
+    'الكل': 'All time',
+    'الإجمالي لكل الحسابات': 'Total, all accounts',
+    'ردود Claude (المُخرَج)': "Claude's replies (output)",
+    'عدد الردود': 'Replies',
+    'الإجمالي': 'Total',
+    'النسبة': 'Share',
+    'الإدخال': 'Input',
+    'المُخرَج': 'Output',
+    'كتابة الكاش': 'Cache write',
+    'قراءة الكاش': 'Cache read',
+    'الردود': 'Replies',
+    '«قراءة الكاش» سياقٌ أُعيد استخدامه، وكلفته أقل بكثير من بقية الأنواع؛ لذلك يكبر الإجمالي بسرعة.': '"Cache read" is context that was reused; it costs far less than the other kinds, which is why the total grows so fast.',
+    'تحديث': 'Refresh',
+    'جارٍ قراءة سجلات الجلسات… أول مرة قد تستغرق دقيقة، وبعدها ثوانٍ.': 'Reading the session transcripts… the first time can take a minute, then seconds.',
+    'تعذرت القراءة: {0}': 'Could not read: {0}',
+    'كل الحسابات': 'All accounts',
+    'جلسات من الطرفية (خارج الحسابات)': 'Terminal sessions (no account)',
+    'جلسات Claude Code التي بدأت من سطر الأوامر لا تتبع ملف حساب، فلا تدخل في الإجمالي.': 'Claude Code sessions started from the command line belong to no account profile, so they are not in the total.',
+})

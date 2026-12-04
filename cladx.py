@@ -1,0 +1,395 @@
+"""Cladx Switcher from the terminal.
+
+    cladx list [--json]                accounts, plan, open state and 5h / 7d usage
+    cladx best [--json]                the account with the most room right now
+    cladx switch <n | name | best>     bring an account up (opens it when closed)
+    cladx sessions [-n 15] [--json]    recent Claude Code sessions, numbered
+    cladx relay <n | text | last> --to <n | name | best | auto> [--detail light|balanced|full] [--full-copy]
+    cladx statusline                   one short line for Claude Code's status line (no network)
+    cladx warmup now [--accounts n|name,...|all]                 one tiny message to start the 5h window
+    cladx warmup schedule HH:MM [--days ...] [--accounts ...] [--wake] | unschedule | status [--json]
+
+`relay last --to auto` is the autopilot from a script: the session touched most recently goes to
+the account bound to its project, else the best other account.
+
+Accounts and sessions are numbered as `list` / `sessions` print them. Same rules as the app:
+the main account is never modified, moves are add-only, and usage reads respect the app's cooldown.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import i18n  # noqa: E402
+
+i18n.set_language("en", persist=False)        # terminal output in English, whatever the app uses
+
+import studio_core  # noqa: E402
+
+
+def _accounts(fetch: bool = False) -> list:
+    return studio_core.list_account_snapshots(fetch_usage=fetch, use_disk_cache=True)
+
+
+def _pick_account(snaps: list, ref: str):
+    if ref.lower() == "best":
+        best = studio_core.pick_best_account(snaps)
+        if best is None:
+            sys.exit("No account has quota left right now.")
+        return best
+    if ref.isdigit() and 1 <= int(ref) <= len(snaps):
+        return snaps[int(ref) - 1]
+    low = ref.casefold()
+    for s in snaps:
+        if low in (s.key.casefold(), s.display_name.casefold(), studio_core.short_account_label(s).casefold()):
+            return s
+    matches = [s for s in snaps if low in s.display_name.casefold()]
+    if len(matches) == 1:
+        return matches[0]
+    sys.exit(f"No account matches '{ref}'. Run: cladx list")
+
+
+def account_dict(snap, n: int, best_key: str = "") -> dict:
+    """What scripts get for one account: no tokens, no paths, no e-mail."""
+    worst, _, _ = studio_core.account_bottleneck(snap)
+    return {
+        "n": n,
+        "key": snap.key,
+        "name": snap.display_name,
+        "main": snap.is_main,
+        "plan": snap.plan,
+        "note": snap.user_note,
+        "open": snap.running,
+        "signed_in": snap.signed_in,
+        "usage": [{"window": lbl, "used_pct": round(pct, 1), "resets": reset} for lbl, pct, reset in snap.rows],
+        "left_pct": None if not snap.rows else round(max(0.0, 100.0 - worst), 1),
+        "best": snap.key == best_key,
+    }
+
+
+def _print_json(data) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def cmd_list(args) -> None:
+    snaps = _accounts(fetch=True)
+    best = studio_core.pick_best_account(snaps)
+    best_key = best.key if best else ""
+    if args.json:
+        _print_json([account_dict(s, n, best_key) for n, s in enumerate(snaps, 1)])
+        return
+    for n, s in enumerate(snaps, 1):
+        usage = "  ".join(f"{lbl} {pct:>3.0f}%" for lbl, pct, _ in s.rows) or ("signed out" if not s.signed_in else "—")
+        state = "open" if s.running else "closed"
+        mark = "  <- best" if s.key == best_key else ""
+        print(f"{n:>2}. {s.display_name:<18} {s.plan or '':<8} {state:<7} {usage}{mark}")
+
+
+def cmd_best(args) -> None:
+    snaps = _accounts(fetch=True)
+    best = studio_core.pick_best_account(snaps)
+    if best is None:
+        sys.exit("No account has quota left right now.")
+    if args.json:
+        _print_json(account_dict(best, snaps.index(best) + 1, best.key))
+    else:
+        print(best.display_name)
+
+
+def statusline_text(snaps: list) -> str:
+    """'Main 5h 42% · 7d 18% | best: PRO' from cached readings only, so it is instant."""
+    if not snaps:
+        return "Cladx: no accounts"
+    with_rows = [s for s in snaps if s.rows]
+    focus = next((s for s in with_rows if s.running), None) or (with_rows[0] if with_rows else snaps[0])
+    parts = [focus.display_name]
+    parts += [f"{lbl} {pct:.0f}%" for lbl, pct, _ in focus.rows[:2]]
+    line = " ".join(parts[:1]) + (" " + " · ".join(parts[1:]) if len(parts) > 1 else "")
+    best = studio_core.pick_best_account(snaps)
+    if best is not None and best.key != focus.key:
+        line += f" | best: {best.display_name}"
+    return line
+
+
+def cmd_statusline(_args) -> None:
+    import time
+
+    import usage_history
+
+    try:
+        sys.stdin.read() if not sys.stdin.isatty() else None    # Claude Code pipes its own JSON in
+    except (OSError, ValueError):
+        pass
+    snaps = _accounts(fetch=False)
+    data, now = usage_history.load(), time.time()
+    for snap in snaps:
+        if not snap.rows:                       # the app's last reading (kept up to 6 hours)
+            snap.rows = usage_history.last_reading(data, snap.key, now)
+    print(statusline_text(snaps))
+
+
+def cmd_switch(args) -> None:
+    snap = _pick_account(_accounts(fetch=args.ref.lower() == "best"), args.ref)
+    action = studio_core.focus_or_launch_account(snap.key)
+    print(f"{'Brought up' if action == 'focused' else 'Opened'} {snap.display_name}.")
+
+
+def _sessions(limit: int) -> list:
+    return studio_core.list_code_sessions(include_metrics=False)[:limit]
+
+
+def cmd_sessions(args) -> None:
+    sessions = _sessions(args.n)
+    if args.json:
+        _print_json([{"n": n, "title": s.title, "account": s.source_name, "account_key": s.source_key,
+                      "project": s.cwd, "last_activity": s.last_activity} for n, s in enumerate(sessions, 1)])
+        return
+    for n, s in enumerate(sessions, 1):
+        print(f"{n:>2}. {s.title[:48]:<48}  {s.source_name:<14} {s.last_activity}")
+
+
+def cmd_relay(args) -> None:
+    import studio_features
+
+    sessions = _sessions(200)
+    if args.session.lower() == "last":
+        sess = studio_features.latest_session(sessions)
+        if sess is None:
+            sys.exit("No Claude Code session found.")
+    elif args.session.isdigit() and 1 <= int(args.session) <= len(sessions):
+        sess = sessions[int(args.session) - 1]
+    else:
+        found = [s for s in sessions if args.session.casefold() in s.title.casefold()]
+        if len(found) != 1:
+            sys.exit(f"{len(found)} sessions match '{args.session}'. Use its number from: cladx sessions")
+        sess = found[0]
+    to = args.to.lower()
+    snaps = _accounts(fetch=to in ("best", "auto"))
+    if to == "auto":
+        target = studio_features.choose_relay_target(snaps, sess.source_key, sess.cwd)
+        if target is None:
+            sys.exit("No other account is ready: open its Code tab once, or wait for its quota to reset.")
+    else:
+        target = _pick_account([s for s in snaps if s.key != sess.source_key] if to == "best" else snaps, args.to)
+    if args.full_copy:
+        status = studio_core.relay_code_session(sess, target.key)
+        print({"copied": f"Copied '{sess.title}' in full to {target.display_name}.",
+               "already_exists": "It is already there."}.get(status, "Skipped: deleted in the target account."))
+        return
+    res = studio_core.compact_relay_code_session(sess, target.key, detail=args.detail)
+    if res["status"] == "already_exists":
+        print("It is already there.")
+        return
+    before, after = int(res.get("raw_tokens") or 0), int(res.get("distilled_est_tokens") or 0)
+    saved = f" (~{after:,} tokens instead of {before:,})" if before > after > 0 else ""
+    print(f"Moved '{sess.title}' to {target.display_name}{saved}. Restart that account's window if it is open.")
+
+
+def _print_warm_results(results: list, as_json: bool = False) -> None:
+    if as_json:
+        _print_json([{"key": r.key, "name": r.name, "ok": r.ok, "code": r.code, "detail": r.detail,
+                      "reply": r.reply, "at": r.at, "seconds": r.seconds} for r in results])
+        return
+    for r in results:
+        print(f"{r.name:<18} {'ok' if r.ok else 'FAILED':<7} {r.reply or r.detail}  ({r.seconds:.0f} s)")
+
+
+def cmd_warmup_now(args) -> None:
+    import warmup
+
+    if args.scheduled:                     # what the scheduled task runs: the saved accounts, once per slot
+        results = warmup.run_scheduled()
+        if results is None:
+            print("Nothing to do: warm-up is off, or this time slot already ran.")
+            return
+    else:
+        refs = warmup.parse_account_refs(args.accounts) or warmup.load_settings()["accounts"]
+        settings = warmup.load_settings()
+        results = warmup.warm_up(refs, args.message or settings["message"], args.timeout, model=settings["model"])
+        if not results:
+            sys.exit("No account selected. Use --accounts n|name,...|all (the main account only by name/number).")
+    _print_warm_results(results, args.json)
+    if results and not any(r.ok for r in results):
+        raise SystemExit(2)
+
+
+def cmd_warmup_schedule(args) -> None:
+    import warmup
+
+    h, m = warmup.parse_time(args.time)
+    settings = warmup.load_settings()
+    settings.update(enabled=True, time=f"{h:02d}:{m:02d}", days=warmup.parse_days(args.days), wake=args.wake)
+    if args.accounts:
+        refs = warmup.parse_account_refs(args.accounts)
+        if any(r.casefold() == "all" for r in refs):
+            settings["accounts"] = [warmup.ALL]
+        else:
+            picked = warmup.select_accounts(_accounts(), refs)
+            settings["accounts"] = [s.key for s in picked]
+    if args.message:
+        settings["message"] = args.message
+    clean = warmup.apply_schedule(settings)
+    nxt = warmup.next_due(settings=clean)
+    when = f" Next: {nxt:%a %Y-%m-%d %H:%M}." if nxt else ""
+    print(f"Warm-up scheduled at {clean['time']} on {','.join(clean['days'])}"
+          f"{' (wakes the PC)' if clean['wake'] else ''}.{when}")
+
+
+def cmd_warmup_unschedule(_args) -> None:
+    import warmup
+
+    settings = warmup.load_settings()
+    settings["enabled"] = False
+    warmup.save_settings(settings)
+    print("Scheduled task removed." if warmup.remove_task() else "No scheduled task was set.")
+
+
+def _warm_account_names(refs: list[str], snaps: list) -> list[str]:
+    import warmup
+
+    if refs == [warmup.ALL]:
+        return ["all (isolated accounts)"]
+    names = {s.key: s.display_name for s in snaps}
+    return [names.get(k, "(removed account)") for k in refs]
+
+
+def cmd_warmup_status(args) -> None:
+    import warmup
+
+    settings = warmup.load_settings()
+    snaps = _accounts()
+    task = warmup.task_status()
+    nxt = warmup.next_due(settings=settings)
+    last = warmup.last_run()
+    names = {s.key: s.display_name for s in snaps}
+    results = last.get("results") if isinstance(last.get("results"), dict) else {}
+    if args.json:
+        _print_json({
+            "enabled": settings["enabled"], "time": settings["time"], "days": settings["days"],
+            "accounts": _warm_account_names(settings["accounts"], snaps), "wake": settings["wake"],
+            "message": settings["message"], "model": settings["model"],
+            "next": nxt.isoformat(timespec="minutes") if nxt else None, "task": task,
+            "last_run": {"at": last.get("at"), "slot": last.get("slot"),
+                         "results": [{"name": names.get(k, v.get("name", "")), "ok": v.get("ok"),
+                                      "code": v.get("code"), "detail": v.get("detail"), "at": v.get("at")}
+                                     for k, v in results.items() if isinstance(v, dict)]},
+        })
+        return
+    state = "on" if settings["enabled"] else "off"
+    print(f"Warm-up: {state}  {settings['time']} on {','.join(settings['days']) or '(no day)'}"
+          f"  wake: {'yes' if settings['wake'] else 'no'}  message: {settings['message']}  model: {settings['model']}")
+    print("Accounts: " + ", ".join(_warm_account_names(settings["accounts"], snaps)))
+    print(f"Next run: {nxt:%a %Y-%m-%d %H:%M}" if nxt else "Next run: —")
+    if task.get("exists"):
+        print(f"Task {warmup.TASK_NAME}: {task.get('state', '?')}, next {task.get('next') or '—'}, "
+              f"last {task.get('last') or 'never'} (result {task.get('result', '?')})")
+    else:
+        print(f"Task {warmup.TASK_NAME}: not registered")
+    if results:
+        print(f"Last run {last.get('at', '')}:")
+        for k, v in results.items():
+            if isinstance(v, dict):
+                print(f"  {names.get(k, v.get('name', '')):<18} {'ok' if v.get('ok') else 'FAILED':<7} "
+                      f"{v.get('reply') or v.get('detail') or ''}  {v.get('at', '')}")
+
+
+def _add_warmup_parser(sub) -> None:
+    p = sub.add_parser("warmup", help="start accounts' 5-hour window early with one tiny message",
+                       description="Send one short message (default 'هلا', Haiku) from each chosen account through "
+                                   "the Claude Code CLI, now or on a Windows schedule. The main account is used only "
+                                   "when named or numbered; 'all' means every isolated account.")
+    wsub = p.add_subparsers(dest="warm_cmd", required=True)
+    w = wsub.add_parser("now", help="warm up now")
+    w.add_argument("--accounts", help="n|name,...|all (default: the saved selection)")
+    w.add_argument("--message", help="text to send (default: the saved message)")
+    w.add_argument("--timeout", type=float, default=120.0, help="seconds per account")
+    w.add_argument("--scheduled", action="store_true", help=argparse.SUPPRESS)
+    w.add_argument("--json", action="store_true", help="machine-readable output")
+    w.set_defaults(fn=cmd_warmup_now)
+    w = wsub.add_parser("schedule", help="warm up every chosen day at HH:MM (Windows Task Scheduler)")
+    w.add_argument("time", help="24-hour time, e.g. 05:00")
+    w.add_argument("--days", default="daily", help="daily | weekdays | weekend | mon,tue,... (default daily)")
+    w.add_argument("--accounts", help="n|name,...|all (default: keep the saved selection)")
+    w.add_argument("--message", help="text to send (default 'هلا')")
+    w.add_argument("--wake", action="store_true", help="wake the computer from sleep to run")
+    w.set_defaults(fn=cmd_warmup_schedule)
+    wsub.add_parser("unschedule", help="remove the scheduled task").set_defaults(fn=cmd_warmup_unschedule)
+    w = wsub.add_parser("status", help="schedule, next run, task state and the last results")
+    w.add_argument("--json", action="store_true", help="machine-readable output")
+    w.set_defaults(fn=cmd_warmup_status)
+
+
+def cmd_tokens(args) -> None:
+    import token_usage
+
+    def progress(n: int, total: int) -> None:
+        if not args.json and sys.stderr.isatty():
+            print(f"\rReading transcripts {n}/{total}", end="", file=sys.stderr, flush=True)
+
+    report = token_usage.collect(progress)
+    if not args.json and sys.stderr.isatty():
+        print("\r" + " " * 40 + "\r", end="", file=sys.stderr)
+    s = token_usage.summary(report, args.period)
+    if args.json:
+        _print_json(s)
+        return
+    c = token_usage.compact
+    print(f"Claude Code tokens, {args.period}" + (f" (since {s['since']})" if s["since"] else ""))
+    print(f"{'Account':<24}{'Total':>9}{'Input':>9}{'Output':>9}{'Cache w':>9}{'Cache r':>9}{'Answers':>9}")
+    for r in s["accounts"] + [dict(s["all"], name="All accounts")]:
+        print(f"{r['name'][:23]:<24}{c(r['total']):>9}{c(r['input']):>9}{c(r['output']):>9}"
+              f"{c(r['cache_write']):>9}{c(r['cache_read']):>9}{r['answers']:>9,}")
+    if s["other"]["total"]:
+        o = s["other"]
+        print(f"{'(terminal, no account)':<24}{c(o['total']):>9}{c(o['input']):>9}{c(o['output']):>9}"
+              f"{c(o['cache_write']):>9}{c(o['cache_read']):>9}{o['answers']:>9,}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")    # session titles can be any script
+        except (AttributeError, ValueError):
+            pass
+    parser = argparse.ArgumentParser(prog="cladx", description="Cladx Switcher from the terminal.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("list", help="accounts and usage")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_list)
+    p = sub.add_parser("best", help="the account with the most room right now")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_best)
+    sub.add_parser("statusline", help="one line for Claude Code's status line").set_defaults(fn=cmd_statusline)
+    p = sub.add_parser("switch", help="bring an account up")
+    p.add_argument("ref", help="number, name or 'best'")
+    p.set_defaults(fn=cmd_switch)
+    p = sub.add_parser("sessions", help="recent Claude Code sessions")
+    p.add_argument("-n", type=int, default=15)
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_sessions)
+    p = sub.add_parser("relay", help="move a session to another account")
+    p.add_argument("session", help="number from 'cladx sessions', part of its title, or 'last'")
+    p.add_argument("--to", required=True, help="number, name, 'best', or 'auto' (project binding first)")
+    p.add_argument("--detail", choices=studio_core.RELAY_DETAILS, default=studio_core.DEFAULT_RELAY_DETAIL)
+    p.add_argument("--full-copy", action="store_true", help="copy the whole conversation (costs its full size)")
+    p.set_defaults(fn=cmd_relay)
+    _add_warmup_parser(sub)
+    p = sub.add_parser("tokens", help="tokens used per account in Claude Code, and the total")
+    p.add_argument("--period", choices=("today", "7d", "30d", "all"), default="7d")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_tokens)
+    args = parser.parse_args(argv)
+    try:
+        args.fn(args)
+    except (RuntimeError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

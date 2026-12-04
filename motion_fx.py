@@ -1,0 +1,473 @@
+"""Motion for the QWidget windows (dialogs, message boxes, toast, menus, pages), matching the QML window.
+
+Every helper does nothing when motion is off (the app's switch or Windows' "Animation effects"), so
+the interface then changes instantly, exactly as before.
+
+    FxDialog        mixin for QDialog subclasses: rises and fades in on open, fades and sinks on close
+    install(app)    menus and combo pop-ups fade in; message boxes get the same open motion
+    slide_in(w)     a page or tab content slides a little and fades in
+    TabSlider       moving underline under a QTabBar, and sliding tab content
+    shake(w)        "no" shake for a window (wrong PIN)
+    pulse(w)        a soft glow pulse, for the warning emblem in message boxes
+    CheckMark       a check that draws itself, for "done" messages
+    reveal_rows(t)  table rows appear one after another
+"""
+from __future__ import annotations
+
+from PySide6.QtCore import (
+    QAbstractAnimation,
+    QEasingCurve,
+    QEvent,
+    QObject,
+    QParallelAnimationGroup,
+    QPoint,
+    QPropertyAnimation,
+    QRect,
+    QRectF,
+    QSequentialAnimationGroup,
+    Qt,
+    QTimer,
+    QVariantAnimation,
+)
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QGraphicsOpacityEffect,
+    QLabel,
+    QMessageBox,
+    QTabWidget,
+    QTableWidget,
+    QWidget,
+)
+
+import motion
+
+EMBER = "#E07A5F"
+OK = "#52DB43"
+
+OPEN_MS, CLOSE_MS, PAGE_MS = 230, 150, 240
+
+
+def on() -> bool:
+    try:
+        return motion.enabled()
+    except Exception:  # noqa: BLE001 - prefs unreadable: animate, it is only looks
+        return True
+
+
+def _keep(owner: QObject, anim: QAbstractAnimation) -> QAbstractAnimation:
+    """Hold a Python reference until the animation ends (Qt owns it through the parent too)."""
+    store = owner.__dict__.setdefault("_fx_anims", set()) if hasattr(owner, "__dict__") else set()
+    store.add(anim)
+    anim.finished.connect(lambda: store.discard(anim))
+    return anim
+
+
+def _prop(target: QObject, name: bytes, start, end, ms: int, curve=QEasingCurve.Type.OutCubic,
+          parent: QObject | None = None) -> QPropertyAnimation:
+    anim = QPropertyAnimation(target, name, parent if parent is not None else target)
+    anim.setDuration(ms)
+    anim.setStartValue(start)
+    anim.setEndValue(end)
+    anim.setEasingCurve(curve)
+    return anim
+
+
+# --- windows ------------------------------------------------------------------------- #
+def window_in(win: QWidget, rise: int = 14, ms: int = OPEN_MS) -> None:
+    """Fade a top-level window in while it rises a few pixels into place."""
+    if not on() or getattr(win, "_fx_opening", False):
+        return
+    win._fx_opening = True
+    end = win.pos()
+    win.setWindowOpacity(0.0)
+    group = QParallelAnimationGroup(win)
+    group.addAnimation(_prop(win, b"windowOpacity", 0.0, 1.0, ms, parent=group))
+    group.addAnimation(_prop(win, b"pos", end + QPoint(0, rise), end, ms + 60,
+                             QEasingCurve.Type.OutCubic, parent=group))
+
+    def done():
+        win._fx_opening = False
+        win.setWindowOpacity(1.0)
+
+    group.finished.connect(done)
+    _keep(win, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+def window_out(win: QWidget, then, sink: int = 10, ms: int = CLOSE_MS) -> None:
+    """Fade a top-level window out while it sinks a little, then call `then`."""
+    if not on() or not win.isVisible():
+        then()
+        return
+    start = win.pos()
+    group = QParallelAnimationGroup(win)
+    group.addAnimation(_prop(win, b"windowOpacity", win.windowOpacity(), 0.0, ms,
+                             QEasingCurve.Type.InCubic, parent=group))
+    group.addAnimation(_prop(win, b"pos", start, start + QPoint(0, sink), ms,
+                             QEasingCurve.Type.InCubic, parent=group))
+
+    def finish():
+        then()
+        win.move(start)                  # a reopened dialog comes back where it was
+        win.setWindowOpacity(1.0)
+
+    group.finished.connect(finish)
+    _keep(win, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+class FxDialog:
+    """Mix in before QDialog: `class X(FxDialog, QDialog)`. accept/reject/done all close with motion;
+    the first result wins if the user clicks again while the window is leaving."""
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().showEvent(event)
+        self._fx_closing = False
+        if not event.spontaneous():
+            window_in(self)
+
+    def done(self, result: int) -> None:
+        if getattr(self, "_fx_closing", False):
+            return
+        if not on() or not self.isVisible():
+            super().done(result)
+            return
+        self._fx_closing = True
+        base = super()
+        window_out(self, lambda: base.done(result))
+
+
+class BrandBox(FxDialog, QMessageBox):
+    """QMessageBox with the open/close motion; `emphasis()` pulses its emblem once it is up."""
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        if getattr(self, "_fx_pulse", False):
+            label = self.findChild(QLabel, "qt_msgboxex_icon_label")
+            if label is not None:
+                QTimer.singleShot(OPEN_MS, lambda: pulse(label))
+        mark = getattr(self, "_fx_check", None)
+        if mark is not None:
+            mark.play(delay=OPEN_MS - 60)
+
+    def emphasis(self) -> None:
+        self._fx_pulse = True
+
+    def check_mark(self) -> None:
+        """Draw a check over the emblem when the box opens: the move is done."""
+        label = self.findChild(QLabel, "qt_msgboxex_icon_label")
+        if label is None:
+            return
+        self._fx_check = CheckMark(label)
+
+
+# --- menus and pop-ups ---------------------------------------------------------------- #
+class _PopupFx(QObject):
+    """Fades every menu in as it opens (Qt's own menu effect does not respect our switch)."""
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.Show and isinstance(obj, QWidget) and obj.isWindow():
+            name = obj.metaObject().className()
+            if name == "QInputDialog" and not event.spontaneous():
+                window_in(obj)
+            elif name in ("QMenu", "QComboBoxPrivateContainer") and on():
+                obj.setWindowOpacity(0.0)
+                anim = _prop(obj, b"windowOpacity", 0.0, 1.0, 140 if name == "QMenu" else 110)
+                _keep(obj, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+        return False
+
+
+_installed: list = []
+
+
+def install(app: QApplication) -> None:
+    """Fade menus and combo lists in; turn Qt's own menu effects off so they do not double up."""
+    if _installed:
+        return
+    for effect in (Qt.UIEffect.UI_AnimateMenu, Qt.UIEffect.UI_FadeMenu, Qt.UIEffect.UI_AnimateCombo):
+        QApplication.setEffectEnabled(effect, False)
+    fx = _PopupFx(app)
+    app.installEventFilter(fx)
+    _installed.append(fx)
+
+
+# --- pages and tabs -------------------------------------------------------------------- #
+def slide_in(page: QWidget, forward: bool = True, distance: int = 26, ms: int = PAGE_MS) -> None:
+    """A page that just became current slides in from the side it comes from and fades in.
+    Right-to-left layouts mirror the direction."""
+    if not on() or page is None:
+        return
+    rtl = page.layoutDirection() == Qt.LayoutDirection.RightToLeft
+    sign = (1 if forward else -1) * (-1 if rtl else 1)
+    end = page.pos()
+    effect = QGraphicsOpacityEffect(page)
+    effect.setOpacity(0.0)
+    page.setGraphicsEffect(effect)
+    group = QParallelAnimationGroup(page)
+    group.addAnimation(_prop(effect, b"opacity", 0.0, 1.0, ms, parent=group))
+    group.addAnimation(_prop(page, b"pos", end + QPoint(sign * distance, 0), end, ms + 40,
+                             QEasingCurve.Type.OutCubic, parent=group))
+
+    def done():
+        page.setGraphicsEffect(None)     # nested effects (tables, charts) paint faster without it
+        page.move(end)
+
+    group.finished.connect(done)
+    _keep(page, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+class TabSlider(QObject):
+    """Ember underline that glides to the chosen tab; the new tab's content slides in."""
+
+    def __init__(self, tabs: QTabWidget):
+        super().__init__(tabs)
+        self._tabs = tabs
+        bar = tabs.tabBar()
+        bar.setProperty("fxUnderline", True)
+        bar.setStyleSheet("QTabBar::tab:selected { border-bottom: 2px solid transparent; }")
+        self._line = QWidget(bar)
+        self._line.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._line.setStyleSheet(f"background-color: {EMBER}; border-radius: 1px;")
+        self._anim = QPropertyAnimation(self._line, b"geometry", self)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._last = tabs.currentIndex()
+        tabs.currentChanged.connect(self._on_change)
+        bar.installEventFilter(self)
+        QTimer.singleShot(0, lambda: self._place(animate=False))
+
+    def _target(self) -> QRect:
+        r = self._tabs.tabBar().tabRect(self._tabs.currentIndex())
+        return QRect(r.left() + 10, r.bottom() - 2, max(8, r.width() - 20), 2)
+
+    def _place(self, animate: bool) -> None:
+        if self._tabs.currentIndex() < 0:
+            self._line.hide()
+            return
+        self._line.show()
+        self._line.raise_()
+        target = self._target()
+        self._anim.stop()
+        if animate and on() and self._line.geometry().isValid():
+            self._anim.setDuration(PAGE_MS)
+            self._anim.setStartValue(self._line.geometry())
+            self._anim.setEndValue(target)
+            self._anim.start()
+        else:
+            self._line.setGeometry(target)
+
+    def _on_change(self, index: int) -> None:
+        self._place(animate=True)
+        slide_in(self._tabs.widget(index), forward=index >= self._last)
+        self._last = index
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.LayoutDirectionChange):
+            QTimer.singleShot(0, lambda: self._place(animate=False))
+        return False
+
+
+# --- small effects ---------------------------------------------------------------------- #
+def shake(win: QWidget, amplitude: int = 9, ms: int = 380) -> None:
+    """Shake a window sideways: "that was wrong"."""
+    if not on():
+        return
+    if getattr(win, "_fx_shaking", False):
+        return
+    win._fx_shaking = True
+    home = win.pos()
+    anim = QPropertyAnimation(win, b"pos", win)
+    anim.setDuration(ms)
+    for t, k in ((0.0, 0), (0.12, -1), (0.27, 1), (0.42, -0.75), (0.57, 0.6), (0.72, -0.35), (0.86, 0.15),
+                 (1.0, 0)):
+        anim.setKeyValueAt(t, home + QPoint(int(k * amplitude), 0))
+
+    def done():
+        win._fx_shaking = False
+        win.move(home)
+
+    anim.finished.connect(done)
+    _keep(win, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+def fade_in(widget: QWidget, ms: int = 200) -> None:
+    """Show a widget (an error line, a status) with a short fade instead of popping."""
+    widget.show()
+    if not on():
+        return
+    effect = QGraphicsOpacityEffect(widget)
+    widget.setGraphicsEffect(effect)
+    anim = _prop(effect, b"opacity", 0.0, 1.0, ms)
+    anim.finished.connect(lambda: widget.setGraphicsEffect(None))
+    _keep(widget, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+def pulse(widget: QWidget, times: int = 2, ms: int = 520) -> None:
+    """Dim and brighten a widget a couple of times, to draw the eye to it."""
+    if not on():
+        return
+    effect = QGraphicsOpacityEffect(widget)
+    widget.setGraphicsEffect(effect)
+    seq = QSequentialAnimationGroup(widget)
+    for _ in range(times):
+        seq.addAnimation(_prop(effect, b"opacity", 1.0, 0.35, ms // 2, QEasingCurve.Type.InOutSine, seq))
+        seq.addAnimation(_prop(effect, b"opacity", 0.35, 1.0, ms // 2, QEasingCurve.Type.InOutSine, seq))
+    seq.finished.connect(lambda: widget.setGraphicsEffect(None))
+    _keep(widget, seq).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+class CheckMark(QWidget):
+    """A green ring and check drawn over another widget (the message box emblem) when played."""
+
+    def __init__(self, host: QWidget):
+        super().__init__(host)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._t = 1.0 if not on() else 0.0
+        self._anim = QVariantAnimation(self)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._anim.setDuration(650)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.valueChanged.connect(self._step)
+        host.installEventFilter(self)
+        self._fit()
+
+    def _fit(self) -> None:
+        host = self.parentWidget()
+        side = min(host.width(), host.height(), 30)
+        self.setGeometry(host.width() - side, host.height() - side, side, side)
+        self.raise_()
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.Resize:
+            self._fit()
+        return False
+
+    def play(self, delay: int = 0) -> None:
+        if not on():
+            self._t = 1.0
+            self.update()
+            return
+        self._t = 0.0
+        QTimer.singleShot(max(0, delay), self._anim.start)
+
+    def _step(self, value) -> None:
+        self._t = float(value)
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        if self._t <= 0:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = QRectF(self.rect()).adjusted(2, 2, -2, -2)
+        ring = min(1.0, self._t / 0.55)
+        p.setBrush(QColor("#0F1A10"))
+        p.setPen(QPen(QColor(OK), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawArc(r, 90 * 16, -int(360 * 16 * ring))
+        if ring >= 1.0:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawEllipse(r.adjusted(1.2, 1.2, -1.2, -1.2))
+            p.setPen(QPen(QColor(OK), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawArc(r, 0, 360 * 16)
+        tick = max(0.0, (self._t - 0.45) / 0.55)
+        if tick > 0:
+            path = QPainterPath()
+            a = QPoint(int(r.left() + r.width() * 0.28), int(r.top() + r.height() * 0.53))
+            b = QPoint(int(r.left() + r.width() * 0.44), int(r.top() + r.height() * 0.68))
+            c = QPoint(int(r.left() + r.width() * 0.73), int(r.top() + r.height() * 0.36))
+            path.moveTo(a)
+            path.lineTo(b)
+            path.lineTo(c)
+            length = path.length()
+            sub = QPainterPath()
+            sub.moveTo(a)
+            # draw the first `tick` share of the path
+            for i in range(1, 41):
+                frac = i / 40
+                if frac > tick:
+                    break
+                sub.lineTo(path.pointAtPercent(path.percentAtLength(length * frac)))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(sub)
+        p.end()
+
+
+def reveal_rows(table: QTableWidget, step_ms: int = 45, limit: int = 30) -> None:
+    """Rows of a freshly filled table appear one after another (only the first `limit`)."""
+    rows = table.rowCount()
+    if not on() or rows <= 1:
+        return
+    token = object()
+    table._fx_reveal = token
+    shown = min(rows, limit)
+    for r in range(1, shown):
+        table.setRowHidden(r, True)
+
+    def show(r: int) -> None:
+        if getattr(table, "_fx_reveal", None) is token and r < table.rowCount():
+            table.setRowHidden(r, False)
+
+    for r in range(1, shown):
+        QTimer.singleShot(r * step_ms, lambda r=r: show(r))
+
+
+class PageDots(QWidget):
+    """Step dots for a short guide; the current step stretches into a pill and the change glides."""
+
+    def __init__(self, count: int, colour: str = "#D8B98A", parent: QWidget | None = None):
+        super().__init__(parent)
+        self._count = max(1, count)
+        self._pos = 0.0
+        self._colour = QColor(colour)
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(PAGE_MS + 60)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.valueChanged.connect(self._step)
+        self.setFixedSize(self._count * 14 + 18, 14)
+
+    def current(self) -> int:
+        return int(round(self._pos))
+
+    def set_current(self, index: int) -> None:
+        index = max(0, min(self._count - 1, index))
+        self._anim.stop()
+        if on() and self.isVisible():
+            self._anim.setStartValue(float(self._pos))
+            self._anim.setEndValue(float(index))
+            self._anim.start()
+        else:
+            self._step(float(index))
+
+    def _step(self, value) -> None:
+        self._pos = float(value)
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(Qt.PenStyle.NoPen)
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        x = 0.0
+        h = 6.0
+        y = (self.height() - h) / 2
+        order = range(self._count - 1, -1, -1) if rtl else range(self._count)
+        for i in order:
+            near = max(0.0, 1.0 - abs(self._pos - i))          # 1 on the current step, 0 two away
+            w = h + 18 * near
+            c = QColor(self._colour)
+            c.setAlphaF(0.35 + 0.65 * near)
+            p.setBrush(c)
+            p.drawRoundedRect(QRectF(x, y, w, h), h / 2, h / 2)
+            x += w + 6
+        p.end()
+
+
+def animate_stack(stack) -> None:
+    """Every page change in a QStackedWidget slides the new page in (forward = higher index)."""
+    state = {"last": stack.currentIndex()}
+
+    def changed(index: int) -> None:
+        slide_in(stack.widget(index), forward=index >= state["last"])
+        state["last"] = index
+
+    stack.currentChanged.connect(changed)

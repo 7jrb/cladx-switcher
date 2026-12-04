@@ -1,0 +1,74 @@
+# Cladx Switcher — integrations
+
+Everything below uses the `cladx` command (`cladx.cmd` from source, `cladx.exe` in the built app).
+It prints plain English, never tokens, e-mail addresses or file paths of other accounts' data.
+
+| Command | What it does |
+|---|---|
+| `cladx list [--json]` | accounts with plan, open state and 5h / 7d usage |
+| `cladx best [--json]` | the account with the most room right now |
+| `cladx switch <n \| name \| best>` | bring an account up, opening it when closed |
+| `cladx sessions [-n 15] [--json]` | recent Claude Code sessions, numbered |
+| `cladx relay <n \| text \| last> --to <n \| name \| best \| auto>` | move a session to another account |
+| `cladx statusline` | one short line for a status bar, no network |
+
+`--to auto` follows the same rule as the app's autopilot: the account bound to the session's
+project folder first, else the best other account that is signed in and not almost full.
+
+## Claude Code status line
+
+Show the account you are on and which one has the most room, under every prompt:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "cladx statusline" }
+}
+```
+
+Put it in `.claude/settings.json` of a project (or your user settings). Output looks like
+`PRO 5h 42% · 7d 18% | best: MAX 2`. It reads the last values the app saw (up to six hours old),
+so keep the app running in the tray for fresh numbers.
+
+## Continue on another account from a script
+
+```powershell
+cladx relay last --to auto
+```
+
+The session you touched last continues on the right account with a short summary instead of the
+full transcript. Restart that account's window if it was already open.
+
+## Keyboard launchers
+
+- **PowerToys Run / Flow Launcher**: add a shell command alias, e.g. `cladx switch best`.
+- **AutoHotkey v2**:
+
+  ```ahk
+  ^!b::Run "cladx switch best", , "Hide"
+  ^!r::Run "cladx relay last --to auto", , "Hide"
+  ```
+
+The app has its own global shortcuts too (Settings → Shortcuts): Ctrl+Alt+1…9 for an account,
+Ctrl+Alt+0 for the best one, Ctrl+Alt+F for the floating bar.
+
+## Stream Deck, Rainmeter and other dashboards
+
+Poll `cladx list --json` (or `cladx best --json`) every few minutes. Each account looks like:
+
+```json
+{
+  "n": 2, "key": "pro", "name": "PRO", "main": false, "plan": "Pro", "note": "Client work",
+  "open": true, "signed_in": true,
+  "usage": [{"window": "5h", "used_pct": 42.0, "resets": "2026-12-04T18:00:00Z"},
+            {"window": "7d", "used_pct": 18.0, "resets": "2026-12-09T08:00:00Z"}],
+  "left_pct": 58.0, "best": false
+}
+```
+
+`list` and `best` ask Claude for fresh usage but respect the app's cool-down, so polling more often
+than every 3 minutes only returns the same numbers.
+
+## Start with Windows
+
+Settings → General → "Start with Windows" adds a per-user entry that opens the app quietly in the
+tray (`--tray`). No administrator rights are needed and it is removed when you untick it.

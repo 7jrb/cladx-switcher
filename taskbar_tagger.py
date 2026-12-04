@@ -1,0 +1,504 @@
+"""Windows taskbar identity (AppUserModelID) and colored icon helpers."""
+from __future__ import annotations
+
+import ctypes
+import hashlib
+import os
+import re
+import struct
+import subprocess
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
+
+import engine
+
+_TAGGER_CS = r'''
+using System;
+using System.Runtime.InteropServices;
+
+internal static class Program
+{
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct PropertyKey
+    {
+        public Guid FormatId;
+        public uint PropertyId;
+        public PropertyKey(Guid fmt, uint pid) { FormatId = fmt; PropertyId = pid; }
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct PropVariant
+    {
+        [FieldOffset(0)] public ushort Type;
+        [FieldOffset(8)] public IntPtr Value;
+        [FieldOffset(16)] public IntPtr Reserved;
+    }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int GetAt(uint index, out PropertyKey key);
+        [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+        [PreserveSig] int SetValue(ref PropertyKey key, ref PropVariant value);
+        [PreserveSig] int Commit();
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, out IPropertyStore store);
+
+    [DllImport("ole32.dll")]
+    private static extern int PropVariantClear(ref PropVariant value);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
+    private static readonly Guid FormatAppUserModel = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+
+    private static void SetProp(IPropertyStore store, uint propId, string text)
+    {
+        var key = new PropertyKey(FormatAppUserModel, propId);
+        var pv = new PropVariant { Type = 31, Value = Marshal.StringToCoTaskMemUni(text) };
+        int hr = store.SetValue(ref key, ref pv);
+        PropVariantClear(ref pv);
+        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+    }
+
+    private static int Main(string[] args)
+    {
+        if (args.Length < 4) return 2;
+        long hwndVal;
+        if (!long.TryParse(args[0], out hwndVal) || hwndVal == 0) return 2;
+        var hwnd = new IntPtr(hwndVal);
+        string aumid = args[1];
+        string displayName = args[2];
+        string iconPath = args[3];
+        string relaunchCmd = args.Length >= 5 ? args[4] : "";
+
+        try
+        {
+            var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+            IPropertyStore store;
+            if (SHGetPropertyStoreForWindow(hwnd, ref iid, out store) == 0 && store != null)
+            {
+                try
+                {
+                    SetProp(store, 5, aumid);
+                    if (!string.IsNullOrEmpty(displayName)) SetProp(store, 4, displayName);
+                    if (!string.IsNullOrEmpty(iconPath)) SetProp(store, 3, iconPath + ",0");
+                    if (!string.IsNullOrEmpty(relaunchCmd)) SetProp(store, 2, relaunchCmd);
+                    store.Commit();
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(store);
+                }
+            }
+            if (!string.IsNullOrEmpty(iconPath) && System.IO.File.Exists(iconPath))
+            {
+                IntPtr big = LoadImageW(IntPtr.Zero, iconPath, 1, GetSystemMetrics(11), GetSystemMetrics(12), 0x10);
+                IntPtr small = LoadImageW(IntPtr.Zero, iconPath, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0x10);
+                if (big != IntPtr.Zero) SendMessageW(hwnd, 0x80, (IntPtr)1, big);
+                if (small != IntPtr.Zero) SendMessageW(hwnd, 0x80, (IntPtr)0, small);
+            }
+            return 0;
+        }
+        catch
+        {
+            return 1;
+        }
+    }
+}
+'''
+
+_CSC_PATH = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
+
+CLAUDE_COLOR = "#D97757"   # Main keeps Claude's own terracotta icon
+
+# Account themes, in the order new accounts receive them. Each one is a Codex-made tile on
+# the studio emblem (assets/themes/<name>.png): the vault in the theme colour, the mark
+# in the contrasting one. The hex is the accent the cards use for that theme.
+THEMES: tuple[tuple[str, str], ...] = (
+    ("blue", "#2563EB"),
+    ("red", "#DC2626"),
+    ("purple", "#7C3AED"),
+    ("green", "#10B981"),
+    ("black", "#52525B"),
+    ("white", "#E4E4E7"),
+)
+
+PROFILE_PALETTE = [CLAUDE_COLOR] + [hx for _, hx in THEMES]
+
+
+def _normalize_color(hex_color: str | None) -> str:
+    if isinstance(hex_color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", hex_color.strip()):
+        return hex_color.strip().upper()
+    return THEMES[0][1]
+
+
+def default_color_for_name(name: str) -> str:
+    digest = hashlib.sha256(name.encode("utf-8")).digest()
+    return PROFILE_PALETTE[1 + (digest[0] % (len(PROFILE_PALETTE) - 1))]
+
+
+def _tagger_paths() -> tuple[Path, Path]:
+    return engine.RUNTIME_DIR / "WindowTagger.exe", engine.RUNTIME_DIR / "WindowTagger.cs"
+
+
+def ensure_tagger_exe() -> Path | None:
+    """Compile the tiny Win32 AUMID stamper once using Windows' built-in .NET compiler."""
+    tagger_exe, tagger_src = _tagger_paths()
+    if tagger_exe.is_file():
+        return tagger_exe
+    if not _CSC_PATH.is_file():
+        return None
+    engine.RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    tagger_src.write_text(_TAGGER_CS, encoding="utf-8")
+    try:
+        res = subprocess.run(
+            [
+                str(_CSC_PATH),
+                "/nologo",
+                "/target:winexe",
+                "/platform:x64",
+                "/optimize+",
+                f"/out:{tagger_exe}",
+                str(tagger_src),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            creationflags=engine.NO_WINDOW,
+        )
+        if res.returncode == 0 and tagger_exe.is_file():
+            return tagger_exe
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def _encode_png_ico(images: list[tuple[int, bytes]]) -> bytes:
+    """Build a valid multi-resolution PNG-backed .ico file."""
+    count = len(images)
+    header = struct.pack("<HHH", 0, 1, count)
+    offset = 6 + 16 * count
+    entries = []
+    payloads = []
+    for size, png_bytes in images:
+        dim = 0 if size >= 256 else size
+        entry = struct.pack(
+            "<BBBBHHII",
+            dim,
+            dim,
+            0,
+            0,
+            1,
+            32,
+            len(png_bytes),
+            offset,
+        )
+        entries.append(entry)
+        payloads.append(png_bytes)
+        offset += len(png_bytes)
+    return header + b"".join(entries) + b"".join(payloads)
+
+
+def _find_claude_asset_png() -> Path | None:
+    exe = engine.find_app_exe(app=engine.CLAUDE)
+    if exe is None:
+        return None
+    assets = exe.parent.parent / "assets"
+    for name in (
+        "Square44x44Logo.targetsize-256.png",
+        "Square150x150Logo.scale-200.png",
+        "StoreLogo.scale-200.png",
+        "Square44x44Logo.png",
+    ):
+        cand = assets / name
+        if cand.is_file():
+            return cand
+    return None
+
+
+THEME_DIR = Path(__file__).resolve().parent / "assets" / "themes"
+
+
+def theme_for_color(hex_color: str | None) -> str:
+    """The theme whose accent is closest to `hex_color` (older free-form colours map to one)."""
+    c = QColor(_normalize_color(hex_color))
+    best, best_d = THEMES[0][0], None
+    for name, hx in THEMES:
+        t = QColor(hx)
+        d = (c.red() - t.red()) ** 2 + (c.green() - t.green()) ** 2 + (c.blue() - t.blue()) ** 2
+        if best_d is None or d < best_d:
+            best, best_d = name, d
+    return best
+
+
+def theme_color(name: str) -> str:
+    return dict(THEMES).get(name, THEMES[0][1])
+
+
+def theme_png(name: str) -> Path | None:
+    path = THEME_DIR / f"{name}.png"
+    return path if path.is_file() else None
+
+
+def _downscale(img: QImage, size: int) -> QImage:
+    """Halve step by step before the last smooth scale, so 16-48px icons stay crisp."""
+    while img.width() >= size * 2:
+        img = img.scaled(img.width() // 2, img.height() // 2,
+                         Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return img.scaled(size, size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+
+
+def generate_profile_icon(name: str, color_hex: str | None, out_path: Path, theme: str | None = None) -> Path:
+    """Create a profile's .ico without modifying Claude's files.
+
+    With `theme` (and its art present) the icon is that themed Claude tile; otherwise a
+    coloured tile with the Claude mark (or the name's first letter).
+    """
+    art = theme_png(theme) if theme else None
+    source = QImage(str(art)) if art else QImage()
+    if not source.isNull():
+        from PySide6.QtCore import QBuffer, QIODevice
+
+        source = source.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        frames: list[tuple[int, bytes]] = []
+        for size in (16, 20, 24, 32, 40, 48, 64, 128, 256):
+            buf = QBuffer()
+            buf.open(QIODevice.OpenModeFlag.WriteOnly)
+            _downscale(source, size).save(buf, "PNG")
+            frames.append((size, bytes(buf.data())))
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(_encode_png_ico(frames))
+        return out_path
+    color = QColor(_normalize_color(color_hex))
+    base_png = _find_claude_asset_png()
+    base_img = QImage(str(base_png)) if base_png else QImage()
+    letter = (name.strip()[:1] or "C").upper()
+
+    frames: list[tuple[int, bytes]] = []
+    from PySide6.QtCore import QBuffer, QIODevice
+
+    for size in (16, 32, 48, 64):
+        canvas = QImage(size, size, QImage.Format.Format_ARGB32)
+        canvas.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(canvas)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+        margin = max(1, size // 16)
+        clip = QPainterPath()
+        clip.addRoundedRect(margin, margin, size - 2 * margin, size - 2 * margin, size * 0.24, size * 0.24)
+        painter.setClipPath(clip)
+
+        if not base_img.isNull():
+            painter.fillRect(0, 0, size, size, color)
+            inset = max(2, int(size * 0.14))
+            scaled = base_img.scaled(
+                size - 2 * inset,
+                size - 2 * inset,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            painter.drawImage(inset, inset, scaled)
+        else:
+            painter.fillRect(0, 0, size, size, color)
+            painter.setPen(QColor("#FFFFFF"))
+            font = painter.font()
+            font.setBold(True)
+            font.setPixelSize(max(9, int(size * 0.56)))
+            painter.setFont(font)
+            painter.drawText(canvas.rect(), Qt.AlignmentFlag.AlignCenter, letter)
+
+        # Crisp colored ring + corner badge to distinguish taskbar icons at a glance
+        painter.setClipping(False)
+        pen = painter.pen()
+        pen.setColor(color)
+        pen.setWidth(max(2, size // 12))
+        painter.setPen(pen)
+        painter.drawRoundedRect(
+            margin, margin, size - 2 * margin, size - 2 * margin, size * 0.24, size * 0.24
+        )
+        painter.end()
+
+        buf = QBuffer()
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        canvas.save(buf, "PNG")
+        frames.append((size, bytes(buf.data())))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(_encode_png_ico(frames))
+    return out_path
+
+
+def _safe_name(name: str, keep: str = "_-") -> str:
+    """ASCII file/ID-safe form of a profile name. Non-ASCII names (Arabic, emoji...) would all
+    collapse to "___", so they get a short hash and never share an icon or a taskbar group."""
+    safe = "".join(c if (c.isascii() and c.isalnum()) or c in keep else "_" for c in name)[:40] or "Profile"
+    if not name.isascii():
+        safe += "-" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:8]
+    return safe
+
+
+def aumid_for_profile(name: str) -> str:
+    return f"ClaudeAccountStudio.{_safe_name(name, '._-')}"
+
+
+def profile_icon_path(name: str) -> Path:
+    return engine.RUNTIME_DIR / "icons" / f"{_safe_name(name)}.ico"
+
+
+def _clear_dead_icons(hwnd: int) -> None:
+    """Hand a window back its class icon when the icon it was given no longer exists.
+
+    WindowTagger.exe (used until 2026-12) loaded icons in its own short-lived process and set
+    them with WM_SETICON; they died with it, leaving taskbar buttons with a broken icon.
+    """
+    import ctypes.wintypes as w
+
+    class ICONINFO(ctypes.Structure):
+        _fields_ = [("fIcon", w.BOOL), ("x", w.DWORD), ("y", w.DWORD), ("mask", w.HBITMAP), ("color", w.HBITMAP)]
+
+    user32 = ctypes.windll.user32
+    user32.SendMessageW.restype = ctypes.c_ssize_t
+    user32.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    user32.GetIconInfo.argtypes = [w.HICON, ctypes.POINTER(ICONINFO)]
+    gdi32 = ctypes.windll.gdi32
+    for kind in (0, 1, 2):                                   # ICON_SMALL, ICON_BIG, ICON_SMALL2
+        handle = user32.SendMessageW(hwnd, 0x7F, kind, 0)    # WM_GETICON
+        if not handle:
+            continue
+        info = ICONINFO()
+        if user32.GetIconInfo(handle, ctypes.byref(info)):
+            for bmp in (info.mask, info.color):
+                if bmp:
+                    gdi32.DeleteObject(bmp)
+        elif kind != 2:
+            user32.SendMessageW(hwnd, 0x80, kind, 0)         # WM_SETICON NULL -> class icon
+
+
+_ICON_HANDLES: dict[tuple[str, float, int], int] = {}
+
+
+def _load_icon(path: Path, size: int) -> int:
+    """HICON for `path` at `size` px, loaded once per file version and kept for the process life."""
+    key = (str(path), path.stat().st_mtime, size)
+    handle = _ICON_HANDLES.get(key)
+    if handle is None:
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int,
+                                      ctypes.c_int, ctypes.c_uint]
+        handle = user32.LoadImageW(None, str(path), 1, size, size, 0x10) or 0   # IMAGE_ICON, LR_LOADFROMFILE
+        _ICON_HANDLES[key] = handle
+    return handle
+
+
+def _set_window_icons(hwnd: int, icon_path: Path) -> None:
+    import ctypes.wintypes as w
+
+    user32 = ctypes.windll.user32
+    user32.SendMessageW.restype = ctypes.c_ssize_t
+    user32.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    for kind, metric_x in ((1, 11), (0, 49)):               # ICON_BIG/SM_CXICON, ICON_SMALL/SM_CXSMICON
+        size = user32.GetSystemMetricsForDpi(metric_x, user32.GetDpiForWindow(hwnd) or 96)             if hasattr(user32, "GetSystemMetricsForDpi") else user32.GetSystemMetrics(metric_x)
+        handle = _load_icon(icon_path, int(size))
+        if handle:
+            user32.SendMessageW(hwnd, 0x80, kind, handle)    # WM_SETICON
+
+
+def stamp_window_identity(
+    hwnd: int,
+    profile_name: str,
+    color_hex: str | None = None,
+    relaunch_cmd: str = "",
+) -> bool:
+    """Give a profile window its own taskbar group, colored icon and relaunch command.
+
+    Everything is done from this process. The icons are loaded here too and stay valid while
+    this process runs (the studio lives in the tray); icons handed over by a short-lived
+    helper die with it, which is what left blank taskbar buttons before.
+    """
+    if os.name != "nt" or not hwnd:
+        return False
+    icon_path = profile_icon_path(profile_name)
+    if not icon_path.is_file():
+        try:
+            generate_profile_icon(profile_name, color_hex, icon_path)
+        except Exception:
+            pass
+    try:
+        _clear_dead_icons(hwnd)
+        if icon_path.is_file():
+            _set_window_icons(hwnd, icon_path)
+    except (OSError, AttributeError):
+        pass
+    return stamp_own_window(
+        hwnd,
+        aumid_for_profile(profile_name),
+        f"Claude — {profile_name}",
+        str(icon_path) if icon_path.is_file() else "",
+        relaunch_cmd,
+    )
+
+
+def stamp_own_window(hwnd: int, aumid: str, display_name: str, icon_path: str, relaunch_cmd: str) -> bool:
+    """Set AppUserModel window properties on a window (any process), from this process.
+
+    Unlike WindowTagger.exe this leaves the window's icons alone: icons that a helper process
+    loads and hands over are destroyed when that process exits, which leaves the taskbar
+    button with a dead icon (Windows then falls back to pythonw.exe's icon).
+    """
+    if os.name != "nt" or not hwnd:
+        return False
+    import ctypes.wintypes as w
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16),
+                    ("d4", ctypes.c_ubyte * 8)]
+
+    class PROPERTYKEY(ctypes.Structure):
+        _fields_ = [("fmtid", GUID), ("pid", ctypes.c_uint32)]
+
+    class PROPVARIANT(ctypes.Structure):
+        _fields_ = [("vt", ctypes.c_uint16), ("r1", ctypes.c_uint16), ("r2", ctypes.c_uint16),
+                    ("r3", ctypes.c_uint16), ("ptr", ctypes.c_void_p), ("pad", ctypes.c_void_p)]
+
+    def guid(d1, d2, d3, *d4):
+        return GUID(d1, d2, d3, (ctypes.c_ubyte * 8)(*d4))
+
+    iid_store = guid(0x886D8EEB, 0x8CF2, 0x4446, 0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99)
+    fmt = guid(0x9F4C2855, 0x9F79, 0x4B39, 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3)
+    store = ctypes.c_void_p()
+    shell32 = ctypes.windll.shell32
+    shell32.SHGetPropertyStoreForWindow.argtypes = [w.HWND, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
+    if shell32.SHGetPropertyStoreForWindow(hwnd, ctypes.byref(iid_store), ctypes.byref(store)) != 0 or not store:
+        return False
+    vtbl = ctypes.cast(ctypes.cast(store, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+    proto = ctypes.WINFUNCTYPE
+    set_value = proto(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(PROPERTYKEY), ctypes.POINTER(PROPVARIANT))(vtbl[6])
+    commit = proto(ctypes.c_long, ctypes.c_void_p)(vtbl[7])
+    release = proto(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])
+    ok = True
+    try:
+        # relaunch info first, the ID last (the shell reads the set when the ID changes)
+        for pid, text in ((2, relaunch_cmd), (4, display_name), (3, f"{icon_path},0" if icon_path else ""), (5, aumid)):
+            if not text:
+                continue
+            buf = ctypes.create_unicode_buffer(text)   # SetValue copies the string
+            pv = PROPVARIANT(vt=31, ptr=ctypes.cast(buf, ctypes.c_void_p))
+            ok = set_value(store, ctypes.byref(PROPERTYKEY(fmt, pid)), ctypes.byref(pv)) == 0 and ok
+        commit(store)
+    finally:
+        release(store)
+    return ok

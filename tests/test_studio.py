@@ -1,0 +1,1090 @@
+"""Tests for Claude Account Studio (core safety, OAuth usage, session relay, UI)."""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sqlite3
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import engine
+import i18n
+import studio_core
+import taskbar_tagger
+import usage
+
+i18n.set_language("ar", persist=False)   # the expected strings are the Arabic source text
+
+
+class StudioCoreTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        self.patches = [
+            mock.patch.object(engine, "PROJECT_DIR", self.root),
+            mock.patch.object(engine, "RUNTIME_DIR", self.root / "data"),
+            mock.patch.object(engine, "STATE_FILE", self.root / "data" / "state.json"),
+            mock.patch.object(engine, "PROFILES_DIR", self.root / engine.CLAUDE.profiles_dirname),
+            mock.patch.object(studio_core, "STUDIO_META_FILE", self.root / "data" / "studio_meta.json"),
+            mock.patch.object(usage, "_CACHE_FILE", self.root / "data" / "usage_cache.json"),
+        ]
+        for p in self.patches:
+            p.start()
+        studio_core._LAST_OAUTH_FETCH.clear()
+        self.addCleanup(self._stop_patches)
+
+    def _stop_patches(self) -> None:
+        for p in reversed(self.patches):
+            p.stop()
+        self.temp_dir.cleanup()
+
+    def test_main_account_is_strictly_protected(self) -> None:
+        with self.assertRaises(ValueError):
+            studio_core.safe_delete_profile(studio_core.MAIN_KEY)
+        with self.assertRaises(ValueError):
+            studio_core.safe_rename_profile(studio_core.MAIN_KEY, "Other")
+        with self.assertRaises(ValueError):
+            studio_core.create_safe_profile(studio_core.MAIN_KEY)
+
+    def test_never_uses_risky_default_slot_stash(self) -> None:
+        core_src = (Path(__file__).resolve().parent.parent / "studio_core.py").read_text("utf-8")
+        ui_src = (Path(__file__).resolve().parent.parent / "studio_ui.py").read_text("utf-8")
+        self.assertNotIn("stash_default_slot", core_src)
+        self.assertNotIn("adopt_default_into", core_src)
+        self.assertNotIn("stash_default_slot", ui_src)
+        self.assertNotIn("adopt_default_into", ui_src)
+
+    def test_running_profile_cannot_be_deleted_or_renamed(self) -> None:
+        studio_core.create_safe_profile("Work", "#2563EB")
+        with mock.patch.object(engine, "running_profiles", return_value={"Work": [99999]}):
+            with self.assertRaises(RuntimeError):
+                studio_core.safe_delete_profile("Work")
+            with self.assertRaises(RuntimeError):
+                studio_core.safe_rename_profile("Work", "Work2")
+
+    def test_launch_with_callback_validates_protocol_and_isolates_profile(self) -> None:
+        studio_core.create_safe_profile("Work")
+        with self.assertRaises(ValueError):
+            studio_core.launch_with_callback("Work", "https://evil.example/")
+        with self.assertRaises(ValueError):
+            studio_core.launch_with_callback("Work", "claude://auth bad spaces")
+
+        fake_exe = self.root / "Claude_18.0_x64__pzs8sxrjxfjjc" / "app" / "claude.exe"
+        fake_exe.parent.mkdir(parents=True)
+        fake_exe.write_bytes(b"")
+
+        with (
+            mock.patch.object(engine, "find_app_exe", return_value=fake_exe),
+            mock.patch.object(studio_core.subprocess, "Popen") as popen,
+        ):
+            studio_core.launch_with_callback("Work", "https://claude.ai/magic-link?client=desktop_app#tok123:dGVzdEBleGFtcGxlLmNvbQ==")
+            self.assertEqual(popen.call_count, 1)
+            self.assertEqual(
+                popen.call_args[0][0][3],
+                "claude://claude.ai/magic-link?client=desktop_app#tok123:dGVzdEBleGFtcGxlLmNvbQ==",
+            )
+
+            popen.reset_mock()
+            studio_core.launch_with_callback("Work", "claude://oauth/callback?code=abc123")
+            popen.assert_called_once()
+            args, kwargs = popen.call_args
+            cmd = args[0]
+            self.assertEqual(cmd[0], str(fake_exe))
+            self.assertTrue(cmd[1].startswith("--user-data-dir="))
+            self.assertEqual(cmd[2], "--")
+            self.assertEqual(cmd[3], "claude://oauth/callback?code=abc123")
+            self.assertIn("Work", kwargs["env"]["LOCALAPPDATA"])
+
+    def test_detect_signed_in_hint_locked_without_oauth_is_false(self) -> None:
+        prof = studio_core.create_safe_profile("EmptyRunning")
+        with mock.patch.object(usage, "_read_session", return_value=("locked", None, None)):
+            self.assertFalse(studio_core.detect_signed_in_hint(prof))
+
+    def test_oauth_token_cache_v2_dpapi_round_trip(self) -> None:
+        prof = studio_core.create_safe_profile("Work")
+        blob_plain = json.dumps({"grant": {"token": "sk-ant-oat-test-123"}}).encode("utf-8")
+        protected = usage._dpapi_protect(blob_plain)
+        (prof / "Local State").write_text(
+            json.dumps({"os_crypt": {"encrypted_key": base64.b64encode(b"DPAPI" + usage._dpapi_protect(os.urandom(32))).decode()}}),
+            encoding="utf-8",
+        )
+        (prof / "config.json").write_text(
+            json.dumps({"oauth:tokenCacheV2": base64.b64encode(protected).decode()}),
+            encoding="utf-8",
+        )
+        tok = studio_core.read_oauth_token(prof)
+        self.assertEqual(tok, "sk-ant-oat-test-123")
+
+        with mock.patch.object(
+            studio_core,
+            "_oauth_get_json",
+            side_effect=[
+                ({"account": {"email": "work@example.com"}}, 200),
+                (
+                    {
+                        "five_hour": {"utilization": 42.0, "resets_at": "2099-01-01T00:00:00+00:00"},
+                        "seven_day": {"utilization": 15.0, "resets_at": "2099-01-05T00:00:00+00:00"},
+                    },
+                    200,
+                ),
+            ],
+        ):
+            ok, email, rows, err = studio_core.fetch_oauth_usage(prof)
+            self.assertTrue(ok)
+            self.assertEqual(email, "work@example.com")
+            self.assertEqual(err, "")
+            self.assertEqual(rows[0][:2], ("5h", 42.0))
+            self.assertEqual(rows[1][:2], ("7d", 15.0))
+
+        # Cooldown serves cached usage without hitting the network again, and 429 falls back gracefully
+        with mock.patch.object(studio_core, "_oauth_get_json", side_effect=AssertionError("should use cooldown")):
+            ok2, email2, rows2, err2 = studio_core.fetch_oauth_usage(prof)
+            self.assertTrue(ok2)
+            self.assertEqual(email2, "work@example.com")
+            self.assertEqual(rows2[0][:2], ("5h", 42.0))
+
+        with mock.patch.object(studio_core, "_oauth_get_json", side_effect=[(None, 429), (None, 429)]):
+            ok3, _, rows3, err3 = studio_core.fetch_oauth_usage(prof, bypass_cooldown=True)
+            self.assertTrue(ok3)
+            self.assertEqual(err3, "")
+            self.assertEqual(rows3[0][:2], ("5h", 42.0))
+
+    def test_timestamp_ms_formatting_and_archived_filtering(self) -> None:
+        txt, sort_val = studio_core.format_session_timestamp(1796314516292)
+        self.assertRegex(txt, r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+        self.assertGreater(sort_val, 1_700_000_000)
+
+        relaunch = studio_core._relaunch_cmd_for_profile("Work 2")
+        self.assertIn('--app=claude "Work 2"', relaunch)
+
+    def test_code_session_relay_is_add_only_and_deduplicates(self) -> None:
+        main_dir = self.root / "MainSlot"
+        work_dir = studio_core.create_safe_profile("Work")
+        main_sess_dir = main_dir / "claude-code-sessions" / "acct-1" / "org-1"
+        work_sess_dir = work_dir / "claude-code-sessions" / "acct-2" / "org-2"
+        main_sess_dir.mkdir(parents=True)
+        work_sess_dir.mkdir(parents=True)
+
+        (main_dir / "config.json").write_text('{"lastKnownAccountUuid":"acct-1"}', encoding="utf-8")
+        (work_dir / "config.json").write_text('{"lastKnownAccountUuid":"acct-2"}', encoding="utf-8")
+
+        (main_sess_dir / "local_1111.json").write_text(
+            json.dumps({"cliSessionId": "cli-1", "title": "Fix API", "cwd": "D:\\proj", "lastActivityAt": "2026-12-03T12:00:00Z"}),
+            encoding="utf-8",
+        )
+        (main_sess_dir / "local_2222.json").write_text(
+            json.dumps({"cliSessionId": "cli-2", "title": "Deleted in Work", "cwd": "D:\\proj", "lastActivityAt": "2026-12-03T11:00:00Z"}),
+            encoding="utf-8",
+        )
+        (work_sess_dir / "deleted_2222").write_bytes(b"")
+
+        with mock.patch.object(engine, "default_slot_dir", return_value=main_dir), mock.patch.object(
+            studio_core, "map_running_profiles", return_value=({}, [], {})
+        ), mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+            sessions = studio_core.list_code_sessions()
+            self.assertEqual(len(sessions), 2)
+            self.assertEqual(sessions[0].title, "Fix API")
+
+            res1 = studio_core.relay_code_session(sessions[0], "Work")
+            self.assertEqual(res1, "copied")
+            self.assertTrue((work_sess_dir / "local_1111.json").is_file())
+
+            res2 = studio_core.relay_code_session(sessions[0], "Work")
+            self.assertEqual(res2, "already_exists")
+
+            res_del = studio_core.relay_code_session(sessions[1], "Work")
+            self.assertEqual(res_del, "skipped_deleted")
+            self.assertFalse((work_sess_dir / "local_2222.json").exists())
+
+    def test_compact_relay_code_session_distills_bloat_and_preserves_main(self) -> None:
+        main_dir = self.root / "MainSlot"
+        main_sess_dir = main_dir / "claude-code-sessions" / "acct-a" / "org-a"
+        main_sess_dir.mkdir(parents=True)
+
+        work_prof = studio_core.create_safe_profile("Work", "#2563EB")
+        work_sess_dir = work_prof / "claude-code-sessions" / "acct-b" / "org-b"
+        work_sess_dir.mkdir(parents=True)
+        (work_prof / "config.json").write_text(json.dumps({"lastKnownAccountUuid": "acct-b"}), encoding="utf-8")
+
+        projects_root = self.root / "claude_projects"
+        proj_dir = projects_root / "C--Demo-Proj"
+        proj_dir.mkdir(parents=True)
+        raw_cli_id = "11111111-1111-4111-8111-111111111111"
+        raw_jsonl = proj_dir / f"{raw_cli_id}.jsonl"
+        bloat_dump = "BIG_TOOL_DUMP " * 400
+        records = [
+            {
+                "type": "system",
+                "subtype": "compact_boundary",
+                "parentUuid": None,
+                "uuid": "bnd-1",
+                "cwd": r"C:\Demo\Proj",
+                "sessionId": raw_cli_id,
+                "version": "2.1.334",
+            },
+            {
+                "type": "user",
+                "isCompactSummary": True,
+                "parentUuid": "old-0",
+                "uuid": "sum-1",
+                "cwd": r"C:\Demo\Proj",
+                "sessionId": raw_cli_id,
+                "message": {
+                    "role": "user",
+                    "content": (
+                        "This session is being continued from a previous conversation that ran out of context.\n"
+                        "<system-reminder><tools-used-before-summary>Read,Bash</tools-used-before-summary></system-reminder>\n"
+                        "Summary:\n1. Intent: Fix bug #1 safely.\n"
+                        f"If you need specific details from before compaction, read the full transcript at: {raw_jsonl}\n"
+                        "Continue the conversation from where it left off."
+                    ),
+                },
+            },
+            {
+                "type": "user",
+                "uuid": "u-tool",
+                "cwd": r"C:\Demo\Proj",
+                "sessionId": raw_cli_id,
+                "message": {"role": "user", "content": [{"type": "tool_result", "content": bloat_dump}]},
+            },
+            {
+                "type": "assistant",
+                "uuid": "a-final",
+                "cwd": r"C:\Demo\Proj",
+                "sessionId": raw_cli_id,
+                "message": {
+                    "role": "assistant",
+                    "model": "claude-opus-5-5",
+                    "content": [
+                        {"type": "thinking", "thinking": "SECRET_LONG_THINKING " * 100},
+                        {"type": "text", "text": "النتيجة النهائية جاهزة: أبدأ بالإصلاح؟"},
+                    ],
+                    "usage": {
+                        "input_tokens": 2,
+                        "cache_creation_input_tokens": 500,
+                        "cache_read_input_tokens": 209000,
+                    },
+                },
+            },
+        ]
+        raw_jsonl.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+        src_meta_file = main_sess_dir / "local_aaaa.json"
+        src_meta_file.write_text(
+            json.dumps(
+                {
+                    "sessionId": "local_aaaa",
+                    "cliSessionId": raw_cli_id,
+                    "title": "مشروع تجريبي",
+                    "cwd": r"C:\Demo\Proj",
+                    "lastActivityAt": 1796314516292,
+                    "model": "claude-opus-5-5",
+                    "effort": "high",
+                    "bridgeSessionIds": ["session_old"],
+                    "remoteMcpServersConfig": [{"name": "unused"}],
+                    "lastAssistantUuid": "a-final",
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        with (
+            mock.patch.object(studio_core, "_PROJECTS_ROOT", projects_root),
+            mock.patch.object(engine, "default_slot_dir", return_value=main_dir),
+            mock.patch.object(studio_core, "map_running_profiles", return_value=({}, [], {})),
+            mock.patch.object(studio_core, "find_profile_windows", return_value={}),
+        ):
+            sessions = studio_core.list_code_sessions(include_metrics=True)
+            self.assertEqual(len(sessions), 1)
+            self.assertEqual(sessions[0].raw_tokens, 209502)
+
+            res = studio_core.compact_relay_code_session(
+                sessions[0], "Work", model_override="claude-sonnet-5-5", effort_override="medium"
+            )
+            self.assertEqual(res["status"], "copied")
+            self.assertEqual(res["model"], "claude-sonnet-5-5")
+            self.assertEqual(res["effort"], "medium")
+            self.assertLess(res["distilled_est_tokens"], 500)
+
+            dest_meta = json.loads(Path(res["dest_file"]).read_text(encoding="utf-8"))
+            self.assertEqual(dest_meta["compactSourceCliId"], raw_cli_id)
+            self.assertEqual(dest_meta["bridgeSessionIds"], [])
+            self.assertNotIn("remoteMcpServersConfig", dest_meta)
+            self.assertNotEqual(dest_meta["cliSessionId"], raw_cli_id)
+
+            new_jsonl = Path(res["cli_jsonl"]).read_text(encoding="utf-8")
+            self.assertNotIn("BIG_TOOL_DUMP", new_jsonl)
+            self.assertNotIn("SECRET_LONG_THINKING", new_jsonl)
+            self.assertNotIn("read the full transcript at:", new_jsonl)
+            self.assertNotIn("<tools-used-before-summary>", new_jsonl)
+            self.assertIn("النتيجة النهائية جاهزة", new_jsonl)
+            self.assertIn('"accountUuid": "acct-b"', new_jsonl)
+
+            # Second attempt deduplicates cleanly even if Claude Desktop strips custom JSON keys
+            stripped = json.loads(Path(res["dest_file"]).read_text(encoding="utf-8"))
+            stripped.pop("compactSourceCliId", None)
+            stripped.pop("distilledEstTokens", None)
+            Path(res["dest_file"]).write_text(json.dumps(stripped), encoding="utf-8")
+            res2 = studio_core.compact_relay_code_session(sessions[0], "Work")
+            self.assertEqual(res2["status"], "already_exists")
+            all_after = studio_core.list_code_sessions(include_metrics=True)
+            work_sess = next(s for s in all_after if s.source_key == "Work")
+            self.assertTrue(work_sess.is_compact)
+            self.assertGreater(work_sess.raw_tokens, 0)
+            self.assertTrue(raw_jsonl.is_file())
+            self.assertTrue(src_meta_file.is_file())
+
+    def test_rename_and_delete_migrate_or_clean_metadata(self) -> None:
+        studio_core.create_safe_profile("OldName", "#10B981")
+        studio_core.set_profile_alias("OldName", "الشغل")
+        ico_old = studio_core._icon_cache_path("OldName")
+        ico_old.parent.mkdir(parents=True, exist_ok=True)
+        ico_old.write_bytes(b"icon")
+
+        with mock.patch.object(engine, "running_profiles", return_value={}):
+            studio_core.safe_rename_profile("OldName", "NewName")
+        self.assertEqual(studio_core.get_profile_color("NewName"), "#10B981")
+        self.assertEqual(studio_core.get_profile_alias("NewName"), "الشغل")
+        self.assertFalse(ico_old.exists())
+        meta = studio_core.load_studio_meta()
+        self.assertNotIn("OldName", meta.get("colors", {}))
+        self.assertNotIn("OldName", meta.get("aliases", {}))
+
+        with mock.patch.object(engine, "running_profiles", return_value={}):
+            studio_core.safe_delete_profile("NewName")
+        meta2 = studio_core.load_studio_meta()
+        self.assertNotIn("NewName", meta2.get("colors", {}))
+        self.assertNotIn("NewName", meta2.get("aliases", {}))
+
+    def test_bottleneck_and_pick_best_account(self) -> None:
+        s_weekly_capped = studio_core.AccountSnapshot(
+            key="capped@example.com",
+            display_name="capped",
+            is_main=False,
+            profile_dir=None,
+            userdata_dir=None,
+            color_hex="#EF4444",
+            signed_in=True,
+            rows=[("5h", 0.0, ""), ("7d", 99.0, "2026-12-05T00:00:00Z")],
+        )
+        s_ready = studio_core.AccountSnapshot(
+            key="ready@example.com",
+            display_name="ready",
+            is_main=False,
+            profile_dir=None,
+            userdata_dir=None,
+            color_hex="#2563EB",
+            signed_in=True,
+            rows=[("5h", 25.0, ""), ("7d", 15.0, "")],
+        )
+        worst, lbl, _ = studio_core.account_bottleneck(s_weekly_capped)
+        self.assertEqual((worst, lbl), (99.0, "7d"))
+        best = studio_core.pick_best_account([s_weekly_capped, s_ready])
+        self.assertIsNotNone(best)
+        self.assertEqual(best.key, "ready@example.com")
+
+    def test_focus_minimizes_others_when_enabled(self) -> None:
+        fake_user32 = mock.MagicMock()
+        fake_user32.IsWindow.return_value = True
+        fake_user32.IsIconic.return_value = False
+        windows = {studio_core.MAIN_KEY: [101], "Work": [202]}
+        with (
+            mock.patch.object(studio_core, "_USER32", fake_user32),
+            mock.patch.object(studio_core, "find_profile_windows", return_value=windows),
+            mock.patch.object(studio_core, "focus_hwnd", return_value=True),
+            mock.patch.object(studio_core, "_stamp_open_windows"),
+        ):
+            res = studio_core.focus_or_launch_account("Work", minimize_others=True)
+            self.assertEqual(res, "focused")
+            fake_user32.ShowWindow.assert_called_once_with(101, studio_core._SW_MINIMIZE)
+
+    def test_inspect_cli_session_metrics_scans_beyond_first_chunk(self) -> None:
+        projects_root = self.root / "projects"
+        proj_dir = projects_root / "C--Big"
+        proj_dir.mkdir(parents=True)
+        cid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        jl = proj_dir / f"{cid}.jsonl"
+        head = json.dumps(
+            {"type": "assistant", "message": {"usage": {"input_tokens": 3, "cache_read_input_tokens": 85000}}}
+        )
+        pad_rec = json.dumps({"type": "api-request-blob", "blob": "X" * 50000})
+        jl.write_text("\n".join([head] + [pad_rec] * 8) + "\n", encoding="utf-8")
+        with mock.patch.object(studio_core, "_PROJECTS_ROOT", projects_root):
+            size, tokens, found = studio_core.inspect_cli_session_metrics(cid, r"C:\Big")
+            self.assertEqual(found, jl)
+            self.assertGreater(size, 300000)
+            self.assertEqual(tokens, 85003)
+
+    def test_badge_numbers_are_stable_and_reuse_the_lowest_free(self) -> None:
+        self.assertEqual(studio_core.get_profile_badge(studio_core.MAIN_KEY), 1)
+        self.assertEqual(studio_core.get_profile_badge("A"), 2)
+        self.assertEqual(studio_core.get_profile_badge("B"), 3)
+        self.assertEqual(studio_core.get_profile_badge("A"), 2)          # kept, not recounted
+        studio_core._cleanup_profile_meta("A")
+        self.assertEqual(studio_core.get_profile_badge("C"), 2)          # freed number reused
+        self.assertEqual(studio_core.get_profile_badge("B"), 3)
+
+    def test_rename_keeps_the_badge_number(self) -> None:
+        studio_core.create_safe_profile("First")
+        studio_core.create_safe_profile("Second")
+        n = studio_core.get_profile_badge("Second")
+        with mock.patch.object(engine, "running_profiles", return_value={}):
+            studio_core.safe_rename_profile("Second", "Renamed")
+        self.assertEqual(studio_core.get_profile_badge("Renamed"), n)
+        self.assertNotIn("Second", studio_core.load_studio_meta().get("badges", {}))
+
+    def test_accounts_take_the_themes_in_order(self) -> None:
+        themes = [hx for _, hx in taskbar_tagger.THEMES]
+        self.assertEqual(studio_core.suggest_new_profile_color(), themes[0])
+        studio_core.create_safe_profile("A")
+        studio_core.create_safe_profile("B")
+        self.assertEqual(studio_core.get_profile_color("A"), themes[0])
+        self.assertEqual(studio_core.get_profile_color("B"), themes[1])
+        self.assertEqual(studio_core.get_profile_theme(studio_core.MAIN_KEY), "claude")
+        self.assertEqual(studio_core.get_profile_color(studio_core.MAIN_KEY), taskbar_tagger.CLAUDE_COLOR)
+        self.assertEqual(studio_core.suggest_new_profile_color(), themes[2])
+        for n in range(2, 2 + 2 * len(themes)):                           # wraps after the last theme
+            self.assertEqual(studio_core.theme_color_for_number(n), themes[(n - 2) % len(themes)])
+
+    def test_older_colours_snap_to_the_nearest_theme(self) -> None:
+        self.assertEqual(taskbar_tagger.theme_for_color("#EF4444"), "red")
+        self.assertEqual(taskbar_tagger.theme_for_color("#3B82F6"), "blue")
+        self.assertEqual(taskbar_tagger.theme_for_color("#8B5CF6"), "purple")
+        self.assertEqual(taskbar_tagger.theme_for_color("#FFFFFF"), "white")
+        self.assertEqual(taskbar_tagger.theme_for_color("#000000"), "black")
+        self.assertEqual(studio_core.set_profile_color("Work", "#EF4444"), taskbar_tagger.theme_color("red"))
+        self.assertEqual(studio_core.get_profile_theme("Work"), "red")
+
+    @unittest.skipUnless(all(taskbar_tagger.theme_png(n) for n, _ in taskbar_tagger.THEMES), "theme art missing")
+    def test_theme_icon_and_card_png(self) -> None:
+        for name, _ in taskbar_tagger.THEMES:
+            ico = self.root / f"{name}.ico"
+            taskbar_tagger.generate_profile_icon("Work", None, ico, theme=name)
+            data = ico.read_bytes()
+            self.assertEqual(data[:4], b"\x00\x00\x01\x00")
+            self.assertEqual(int.from_bytes(data[4:6], "little"), 9)       # 16..256 px frames
+        studio_core.set_profile_color("Work", taskbar_tagger.theme_color("green"))
+        self.assertEqual(studio_core.profile_icon_png("Work"), taskbar_tagger.theme_png("green"))
+
+    def test_icon_generation_and_tagger_compile(self) -> None:
+        ico = self.root / "test.ico"
+        taskbar_tagger.generate_profile_icon("Work", "#2563EB", ico)
+        self.assertTrue(ico.is_file())
+        data = ico.read_bytes()
+        self.assertGreater(len(data), 100)
+        self.assertEqual(data[:4], b"\x00\x00\x01\x00")
+
+        exe = taskbar_tagger.ensure_tagger_exe()
+        self.assertIsNotNone(exe)
+        self.assertTrue(exe.is_file())
+
+        studio_ico = studio_core.ensure_studio_app_ico()
+        self.assertTrue(studio_ico.is_file())
+        self.assertEqual(studio_ico.read_bytes()[:4], b"\x00\x00\x01\x00")
+
+    def test_pyside6_ui_instantiation_offscreen(self) -> None:
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        import time
+        from PySide6.QtWidgets import QApplication
+        import studio_ui
+        import studio_widgets
+        import svg_icons
+
+        app = QApplication.instance() or QApplication([])
+        self.assertFalse(svg_icons.svg_icon("refresh", "#E2E8F0", 16, 45).isNull())
+        self.assertFalse(studio_widgets.build_studio_app_icon().isNull())
+
+        main_dir = self.root / "MainSlot"
+        main_dir.mkdir(parents=True)
+        studio_core.create_safe_profile("Work", "#2563EB")
+
+        with mock.patch.object(engine, "default_slot_dir", return_value=main_dir), mock.patch.object(
+            studio_core, "map_running_profiles", return_value=({}, [], {})
+        ), mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+            win = studio_ui.StudioWindow(enable_tray=False)
+            win._startup_timer.stop()
+            win._quitting = True
+            deadline = time.monotonic() + 5.0
+            while win._refresh_thread is not None and time.monotonic() < deadline:
+                app.processEvents()
+                time.sleep(0.02)
+            self.assertGreaterEqual(len(win._snapshots), 2)
+            # Render cards with live-like quota arcs and recommended state
+            win._snapshots[1].signed_in = True
+            win._snapshots[1].running = True
+            win._snapshots[1].rows = [("5h", 12.0, ""), ("7d", 8.0, "")]
+            win._on_refresh_done(win._snapshots, True)
+            win.floating.update_accounts(win._snapshots)
+            win.floating.place_smartly()
+            self.assertEqual(win._focus_chk.isChecked(), True)
+            self.assertEqual(win._best_key, "Work")
+            chip, badge, _ = studio_ui._format_quota_chip(
+                studio_core.AccountSnapshot(
+                    key="x", display_name="x", is_main=False, profile_dir=None, userdata_dir=None,
+                    color_hex="#2563EB", signed_in=True, rows=[("5h", 0.0, ""), ("7d", 99.0, "")],
+                )
+            )
+            self.assertEqual(chip, "99% 7d")
+            self.assertIn("ممتلئ", badge)
+            # Hidden window: cards are deferred, then built on show (one per account on a grid)
+            self.assertTrue(win._cards_dirty)
+            self.assertEqual(win._cards, [])
+            win.show()
+            app.processEvents()
+            self.assertEqual(len(win._cards), len(win._snapshots))
+            # An unchanged poll must not rebuild the cards (RAM/CPU churn)
+            before = list(win._cards)
+            win._on_refresh_done(win._snapshots, False)
+            self.assertEqual(win._cards, before)
+            relay_dlg = studio_ui.SessionRelayDialog(win._snapshots, win)
+            relay_dlg.close()
+            add_dlg = studio_ui.AddAccountDialog(win)
+            add_dlg.close()
+            win.close()
+            app.processEvents()
+
+    def test_quick_window_pushes_accounts_to_qml(self) -> None:
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        os.environ.setdefault("QT_QUICK_BACKEND", "software")
+        import time
+        from PySide6.QtWidgets import QApplication
+        import studio_quick
+
+        app = QApplication.instance() or QApplication([])
+        main_dir = self.root / "MainSlot"
+        main_dir.mkdir(parents=True)
+        studio_core.create_safe_profile("Work", "#2563EB")
+        with mock.patch.object(engine, "default_slot_dir", return_value=main_dir), mock.patch.object(
+            studio_core, "map_running_profiles", return_value=({}, [], {})
+        ), mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+            win = studio_quick.StudioQuickWindow(enable_tray=False)
+            self.assertEqual([e.toString() for e in win._view.errors()], [])
+            win._startup_timer.stop()
+            win._quitting = True
+            deadline = time.monotonic() + 5.0
+            while win._refresh_thread is not None and time.monotonic() < deadline:
+                app.processEvents()
+                time.sleep(0.02)
+            win._snapshots[1].signed_in = True
+            win._snapshots[1].rows = [("5h", 12.0, ""), ("7d", 8.0, "")]
+            win._on_refresh_done(win._snapshots, True)
+            # hidden: the QML model is not rebuilt until the window is shown
+            self.assertTrue(win._cards_dirty)
+            win.show()
+            app.processEvents()
+            accounts = win.bridge.accounts
+            self.assertEqual([a["key"] for a in accounts], [s.key for s in win._snapshots])
+            work = next(a for a in accounts if a["key"] == "Work")
+            self.assertTrue(work["best"])
+            self.assertEqual([r["label"] for r in work["rings"]], ["5h", "7d"])
+            self.assertIn("الانتقال إلى", win.bridge.bestButton)
+            win._set_refreshing(True)
+            self.assertTrue(win.bridge.refreshing)
+            win._set_refreshing(False)
+            win.close()
+            app.processEvents()
+
+    def test_every_ui_string_has_an_english_translation(self) -> None:
+        import ast
+        import re
+        import i18n
+
+        root = Path(__file__).resolve().parents[1]
+        missing = []
+        for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py"):
+            tree = ast.parse((root / name).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and node.args                         and isinstance(node.args[0], ast.Constant):
+                    if node.args[0].value not in i18n.EN:
+                        missing.append((name, node.lineno, node.args[0].value))
+        for qml in (root / "qml").rglob("*.qml"):
+            for text in re.findall(r'root\.t\("([^"]+)"\)', qml.read_text(encoding="utf-8")):
+                if text not in i18n.EN:
+                    missing.append((qml.name, 0, text))
+        self.assertEqual(missing, [])
+
+    def test_language_switch_translates_and_formats(self) -> None:
+        import i18n
+
+        try:
+            i18n.set_language("en", persist=False)
+            self.assertEqual(i18n.tr("مفتوح • {0} نوافذ", 3), "Open • 3 windows")
+            self.assertEqual(i18n.tr("متاح ({0:.0f}% متبقي)", 38.6), "Available (39% left)")
+            self.assertFalse(i18n.is_rtl())
+            i18n.set_language("ar", persist=False)
+            self.assertEqual(i18n.tr("مفتوح • {0} نوافذ", 3), "مفتوح • 3 نوافذ")
+            self.assertTrue(i18n.is_rtl())
+        finally:
+            i18n.set_language("ar", persist=False)
+
+    def test_humanize_reset_ar_and_signature(self) -> None:
+        import studio_ui
+        import studio_widgets
+
+        with mock.patch.object(usage, "humanize_reset", return_value="in 1d 4h 27m"):
+            self.assertEqual(studio_widgets.humanize_reset_ar("x"), "بعد 1 ي  4 س  27 د")
+        with mock.patch.object(usage, "humanize_reset", return_value="now"):
+            self.assertEqual(studio_widgets.humanize_reset_ar("x"), "الآن")
+        snap = studio_core.AccountSnapshot(
+            key="a", display_name="a", is_main=False, profile_dir=None, userdata_dir=None,
+            color_hex="#2563EB", rows=[("5h", 10.0, "r")],
+        )
+        sig = studio_ui._snapshots_signature([snap])
+        snap.rows = [("5h", 10.04, "r")]
+        self.assertEqual(sig, studio_ui._snapshots_signature([snap]))
+        snap.running = True
+        self.assertNotEqual(sig, studio_ui._snapshots_signature([snap]))
+
+    def test_native_process_listing_matches_shape(self) -> None:
+        import winproc
+
+        rows = winproc.list_processes("python.exe")
+        if rows is None:
+            self.skipTest("native process API unavailable")
+        self.assertTrue(any(pid == os.getpid() for pid, _, _, _ in rows))
+        mine = next(r for r in rows if r[0] == os.getpid())
+        self.assertTrue(mine[2].lower().endswith("python.exe"))
+        self.assertIn("python", mine[3].lower())
+        with mock.patch.object(winproc, "list_processes", return_value=None), mock.patch.object(
+            studio_core.subprocess, "run", side_effect=OSError
+        ):
+            self.assertEqual(studio_core._all_claude_process_tree(), [])
+
+
+class InheritedEnvTests(unittest.TestCase):
+    def test_another_sessions_identity_is_never_forwarded(self):
+        profile_local = str(engine.PROJECT_DIR / "ClaudeProfiles" / "other@example.com" / ".localappdata")
+        env = {
+            "CLAUDE_CODE_USER_EMAIL": "other@example.com",
+            "CLAUDE_CODE_ACCOUNT_UUID": "uuid",
+            "CLAUDE_AGENT_SDK_VERSION": "1",
+            "CLAUDECODE": "1",
+            "CLAUDE_PID": "42",
+            "LOCALAPPDATA": profile_local,
+            "CODEX_HOME": str(engine.PROJECT_DIR / "CodexProfiles" / "x" / ".codex"),
+            "USERPROFILE": r"C:\Users\someone",
+            "CLAUDE_CONFIG_DIR": r"C:\keep\me",
+            "PATH": "p",
+        }
+        changed = studio_core.sanitize_inherited_env(env)
+        self.assertEqual(env["LOCALAPPDATA"], str(Path(r"C:\Users\someone") / "AppData" / "Local"))
+        self.assertNotIn("CODEX_HOME", env)
+        for gone in ("CLAUDE_CODE_USER_EMAIL", "CLAUDE_CODE_ACCOUNT_UUID", "CLAUDE_AGENT_SDK_VERSION",
+                     "CLAUDECODE", "CLAUDE_PID"):
+            self.assertNotIn(gone, env)
+        self.assertEqual(env["CLAUDE_CONFIG_DIR"], r"C:\keep\me")
+        self.assertEqual(env["PATH"], "p")
+        self.assertIn("LOCALAPPDATA", changed)
+
+    def test_a_clean_environment_is_left_alone(self):
+        env = {"LOCALAPPDATA": r"C:\Users\someone\AppData\Local", "PATH": "p"}
+        self.assertEqual(studio_core.sanitize_inherited_env(env), [])
+        self.assertEqual(env, {"LOCALAPPDATA": r"C:\Users\someone\AppData\Local", "PATH": "p"})
+
+
+class UsageBackoffTests(unittest.TestCase):
+    def setUp(self):
+        studio_core._LAST_OAUTH_FETCH.clear()
+        studio_core._OAUTH_BACKOFF.clear()
+        studio_core._OAUTH_EMAIL.clear()
+        self.addCleanup(studio_core._LAST_OAUTH_FETCH.clear)
+        self.addCleanup(studio_core._OAUTH_BACKOFF.clear)
+        self.addCleanup(studio_core._OAUTH_EMAIL.clear)
+
+    def test_profile_is_asked_once_per_token_not_on_every_refresh(self):
+        calls = []
+        ok = {"five_hour": {"utilization": 10, "resets_at": ""}}
+
+        def fake_get(url, token, timeout=10.0):
+            calls.append(url)
+            if url == studio_core._OAUTH_PROFILE_URL:
+                return {"account": {"email": "a@x"}}, 200
+            return ok, 200
+
+        with mock.patch.object(studio_core, "read_oauth_token", return_value="tok"), \
+             mock.patch.object(studio_core, "_oauth_get_json", side_effect=fake_get):
+            first = studio_core.fetch_oauth_usage(Path("acct"), bypass_cooldown=True)
+            second = studio_core.fetch_oauth_usage(Path("acct"), bypass_cooldown=True)
+        self.assertEqual(first[1], "a@x")
+        self.assertEqual(second[1], "a@x")
+        self.assertEqual(calls.count(studio_core._OAUTH_PROFILE_URL), 1)
+        self.assertEqual(calls.count(studio_core._OAUTH_USAGE_URL), 2)
+        with mock.patch.object(studio_core, "read_oauth_token", return_value="new-token"), \
+             mock.patch.object(studio_core, "_oauth_get_json", side_effect=fake_get):
+            studio_core.fetch_oauth_usage(Path("acct"), bypass_cooldown=True)
+        self.assertEqual(calls.count(studio_core._OAUTH_PROFILE_URL), 2)   # a new sign-in is named again
+
+    def test_signed_out_account_is_not_asked_again_right_away(self):
+        calls = []
+
+        def fake_get(url, token, timeout=10.0):
+            calls.append(url)
+            return None, 401
+
+        with mock.patch.object(studio_core, "read_oauth_token", return_value="tok"), \
+             mock.patch.object(studio_core, "_oauth_get_json", side_effect=fake_get):
+            first = studio_core.fetch_oauth_usage(Path("acct"))
+            second = studio_core.fetch_oauth_usage(Path("acct"), bypass_cooldown=True)
+        self.assertFalse(first[0])
+        self.assertTrue(first[3])
+        self.assertEqual(len(calls), 1)            # the usage endpoint is skipped after a 401 profile
+        self.assertEqual(second[3], first[3])      # second call served from the backoff, no request
+
+    def test_failures_back_off_longer_each_time_and_success_clears_it(self):
+        with mock.patch.object(studio_core.time, "monotonic", return_value=1000.0):
+            studio_core._note_failure("k", "", "e")
+            first = studio_core._OAUTH_BACKOFF["k"][0]
+            studio_core._note_failure("k", "", "e")
+            second = studio_core._OAUTH_BACKOFF["k"][0]
+        self.assertEqual(first, 1000.0 + 180.0)
+        self.assertEqual(second, 1000.0 + 360.0)
+        ok = {"five_hour": {"utilization": 10, "resets_at": ""}}
+        with mock.patch.object(studio_core, "read_oauth_token", return_value="tok"), \
+             mock.patch.object(studio_core, "_oauth_get_json", side_effect=[({}, 200), (ok, 200)]), \
+             mock.patch.object(studio_core.time, "monotonic", return_value=5000.0):
+            res = studio_core.fetch_oauth_usage(Path("k"))
+        self.assertTrue(res[0])
+        self.assertNotIn("k", studio_core._OAUTH_BACKOFF)
+
+
+class RelayDistillTests(unittest.TestCase):
+    SUMMARY = "\n".join([
+        "1. Primary Request and Intent:", "   build the thing",
+        "2. Key Technical Concepts:", "   " + "concept " * 300,
+        "3. Files and Code Sections:", "   " + "code " * 2000,
+        "4. Errors and fixes:", "   " + "error " * 400,
+        "7. Pending Tasks:", "   PENDING_MARK",
+        "8. Current Work:", "   CURRENT_MARK",
+        "9. Optional Next Step:", "   NEXT_MARK",
+    ])
+
+    def test_long_summary_keeps_its_ending(self):
+        out = studio_core._trim_compact_summary(self.SUMMARY, 6000)
+        self.assertLessEqual(len(out), 6000)
+        for mark in ("build the thing", "PENDING_MARK", "CURRENT_MARK", "NEXT_MARK"):
+            self.assertIn(mark, out)
+        self.assertIn("[trimmed]", out)
+        self.assertEqual(studio_core._trim_compact_summary("short", 6000), "short")
+
+    def test_limit_notices_and_edits_are_handled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "s.jsonl"
+            recs = [
+                {"type": "user", "message": {"role": "user", "content": "please fix the bug"}},
+                {"type": "assistant", "message": {"model": "claude-opus-5-5", "content": [
+                    {"type": "text", "text": "Fixing it now in the core module, then running the tests."},
+                    {"type": "tool_use", "name": "Edit", "input": {"file_path": "C:/p/core.py"}},
+                ]}},
+                {"type": "assistant", "message": {"model": "claude-opus-5-5", "content": [
+                    {"type": "text", "text": "Done: the bug is fixed and all tests pass."}]}},
+                {"type": "assistant", "isApiErrorMessage": True, "error": "rate_limit", "message": {
+                    "model": "<synthetic>", "content": [{"type": "text", "text": "You've hit your 5-hour limit"}]}},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in recs), encoding="utf-8")
+            out = studio_core.extract_distilled_transcript(path)
+        self.assertEqual(out["final_assistant_text"], "Done: the bug is fixed and all tests pass.")
+        self.assertNotIn("5-hour limit", out["seed_user_text"])
+        self.assertIn("C:/p/core.py", out["seed_user_text"])
+
+
+class LoginExpiryTests(unittest.TestCase):
+    def test_the_earlier_of_token_and_cookie_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ud = Path(tmp)
+            (ud / "Network").mkdir()
+            (ud / "config.json").write_text("{}", encoding="utf-8")
+            cookie_unix = 1_800_000_000
+            con = sqlite3.connect(str(ud / "Network" / "Cookies"))
+            con.execute("CREATE TABLE cookies (host_key TEXT, name TEXT, expires_utc INTEGER, encrypted_value BLOB)")
+            con.execute("INSERT INTO cookies VALUES ('.claude.ai', 'sessionKey', ?, x'00')",
+                        ((cookie_unix + 11_644_473_600) * 1_000_000,))
+            con.execute("INSERT INTO cookies VALUES ('.claude.ai', 'other', 1, x'00')")
+            con.commit()
+            con.close()
+            studio_core._LOGIN_CACHE.clear()
+            with mock.patch.object(studio_core, "_read_oauth_entry",
+                                   return_value={"token": "t", "refreshExpiresAt": (cookie_unix + 5000) * 1000}):
+                self.assertAlmostEqual(studio_core.login_expiry(ud), cookie_unix, delta=1)
+            studio_core._LOGIN_CACHE.clear()
+            with mock.patch.object(studio_core, "_read_oauth_entry",
+                                   return_value={"token": "t", "refreshExpiresAt": (cookie_unix - 5000) * 1000}):
+                self.assertAlmostEqual(studio_core.login_expiry(ud), cookie_unix - 5000, delta=1)
+            studio_core._LOGIN_CACHE.clear()
+        self.assertEqual(studio_core.login_expiry(None), 0.0)
+
+    def test_status_text_warns_under_ten_days(self):
+        import studio_quick
+        now = 1_000_000.0
+        self.assertEqual(studio_quick.login_status(0), ("", False))
+        self.assertFalse(studio_quick.login_status(now + 20 * 86400, now)[1])
+        self.assertTrue(studio_quick.login_status(now + 5 * 86400, now)[1])
+        self.assertTrue(studio_quick.login_status(now - 1, now)[1])
+
+
+class GracefulCloseTests(unittest.TestCase):
+    def test_close_asks_first_and_forces_only_what_is_left(self):
+        alive = {11: True, 12: True}
+        posted, killed = [], []
+
+        def fake_post(hwnd, msg, w, l):
+            posted.append((hwnd, msg))
+            alive[11] = False                       # the main process exits on WM_CLOSE
+
+        with mock.patch.object(studio_core, "_account_pids", return_value=[11, 12]), \
+             mock.patch.object(studio_core, "find_profile_windows", return_value={"Work": [501]}), \
+             mock.patch.object(studio_core._USER32, "PostMessageW", side_effect=fake_post), \
+             mock.patch.object(studio_core, "_pid_alive", side_effect=lambda p: alive[p]), \
+             mock.patch.object(studio_core.engine, "_kill_pids", side_effect=lambda p: killed.extend(p)), \
+             mock.patch.object(studio_core.time, "sleep"):
+            n = studio_core.close_account("Work", grace=0.0)
+        self.assertEqual(posted, [(501, 0x0010)])
+        self.assertEqual(killed, [12])
+        self.assertEqual(n, 2)
+
+    def test_force_close_waits_for_the_sign_in_to_be_saved(self):
+        order = []
+        with mock.patch.object(studio_core, "_account_pids", return_value=[12]), \
+             mock.patch.object(studio_core, "find_profile_windows", return_value={}), \
+             mock.patch.object(studio_core, "_pid_alive", return_value=True), \
+             mock.patch.object(studio_core, "_account_userdata_dir", return_value=Path("ud")), \
+             mock.patch.object(studio_core, "_wait_until_sign_in_saved",
+                               side_effect=lambda d: order.append(("wait", d))), \
+             mock.patch.object(studio_core.engine, "_kill_pids", side_effect=lambda p: order.append(("kill", p))), \
+             mock.patch.object(studio_core.time, "sleep"):
+            studio_core.close_account("Work", grace=0.0)
+        self.assertEqual(order, [("wait", Path("ud")), ("kill", [12])])
+
+    def test_sign_in_files_must_be_still_before_a_force_close(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ud = Path(tmp)
+            (ud / "Network").mkdir()
+            cfg = ud / "config.json"
+            cfg.write_text("{}", encoding="utf-8")
+            old = time.time() - 60
+            os.utime(cfg, (old, old))
+            self.assertTrue(studio_core._wait_until_sign_in_saved(ud, limit=0.0))
+            cfg.write_text("{}", encoding="utf-8")                 # just written: not safe yet
+            self.assertFalse(studio_core._wait_until_sign_in_saved(ud, limit=0.0))
+            os.utime(cfg, (old, old))
+            (ud / "Network" / "Cookies-journal").write_bytes(b"")  # a cookie write is open
+            self.assertFalse(studio_core._wait_until_sign_in_saved(ud, limit=0.0))
+
+    def test_nothing_running_does_nothing(self):
+        with mock.patch.object(studio_core, "_account_pids", return_value=[]), \
+             mock.patch.object(studio_core.engine, "_kill_pids") as kill:
+            self.assertEqual(studio_core.close_account("Work"), 0)
+        kill.assert_not_called()
+
+
+class UsageHistoryTests(unittest.TestCase):
+    def test_daily_use_follows_the_weekly_percentage(self):
+        import usage_history
+        from datetime import datetime
+
+        day1 = datetime(2026, 12, 1, 10).timestamp()
+        day2 = datetime(2026, 12, 2, 10).timestamp()
+        data: dict = {}
+        usage_history.update(data, "Work", [("5h", 20.0, ""), ("7d", 10.0, "")], day1)   # first reading: baseline
+        usage_history.update(data, "Work", [("5h", 55.0, ""), ("7d", 14.5, "")], day1 + 3600)
+        usage_history.update(data, "Work", [("5h", 5.0, ""), ("7d", 18.0, "")], day2)
+        usage_history.update(data, "Work", [("5h", 9.0, ""), ("7d", 3.0, "")], day2 + 60)  # weekly reset
+        days = data["Work"]["days"]
+        self.assertAlmostEqual(days["2026-12-01"]["used"], 4.5)
+        self.assertEqual(days["2026-12-01"]["peak5"], 55.0)
+        self.assertAlmostEqual(days["2026-12-02"]["used"], 3.5 + 3.0)
+        series = usage_history.daily_series(data, "Work", 3, today=datetime(2026, 12, 3).date())
+        self.assertEqual([round(u, 1) for _, u, _ in series], [4.5, 6.5, 0.0])
+        self.assertEqual(usage_history.daily_series({}, "None", 2)[0][1], 0.0)
+
+    def test_old_days_are_pruned(self):
+        import usage_history
+        from datetime import datetime, timedelta
+
+        now = datetime(2026, 12, 4, 12)
+        data = {"Work": {"days": {(now - timedelta(days=200)).date().isoformat(): {"used": 1, "peak5": 1}}}}
+        usage_history.update(data, "Work", [("7d", 1.0, "")], now.timestamp())
+        self.assertEqual(list(data["Work"]["days"]), ["2026-12-04"])
+
+
+class GlobalHotkeyTests(unittest.TestCase):
+    def test_bindings_are_unique_and_avoid_claude_quick_entry(self):
+        import global_hotkeys
+
+        keys = [vk for _, vk, _ in global_hotkeys.BINDINGS]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertNotIn(0x20, keys)            # Ctrl+Alt+Space belongs to Claude's quick entry
+        self.assertEqual(global_hotkeys.BINDINGS[0][0], 0)
+
+
+class EditedRelayTests(unittest.TestCase):
+    def test_the_reviewed_summary_is_what_the_new_session_starts_from(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            src_jsonl = tmp / "proj" / "src.jsonl"
+            src_jsonl.parent.mkdir()
+            src_jsonl.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}}), encoding="utf-8")
+            src_meta = tmp / "local_src.json"
+            src_meta.write_text(json.dumps({"title": "Fix", "cliSessionId": "cli-1"}), encoding="utf-8")
+            dest = tmp / "dest"
+            dest.mkdir()
+            sess = studio_core.CodeSessionEntry(
+                source_key="__main__", source_name="Main", account_uuid="a", org_uuid="o",
+                filename="local_src.json", file_path=src_meta, cli_session_id="cli-1", title="Fix", cwd="C:/p",
+                last_activity="", raw_tokens=90000)
+            distilled = studio_core.extract_distilled_transcript(src_jsonl)
+            distilled["seed_user_text"] = "EDITED SUMMARY"
+            with mock.patch.object(studio_core, "_resolve_target_session_dir", return_value=("acct", "org", dest)),                  mock.patch.object(studio_core, "inspect_cli_session_metrics", return_value=(1, 90000, src_jsonl)),                  mock.patch.object(studio_core, "load_studio_meta", return_value={}),                  mock.patch.object(studio_core, "_mutate_studio_meta"):
+                res = studio_core.compact_relay_code_session(sess, "Work", distilled=distilled)
+            self.assertEqual(res["status"], "copied")
+            written = Path(res["cli_jsonl"]).read_text(encoding="utf-8")
+            self.assertIn("EDITED SUMMARY", written)
+            self.assertEqual(res["distilled_est_tokens"], studio_core.estimate_relay_tokens("EDITED SUMMARY",
+                             distilled["final_assistant_text"]))
+
+
+class LocaleTests(unittest.TestCase):
+    def test_every_translation_keeps_placeholders_and_line_breaks(self):
+        import re
+
+        ph = re.compile(r"\{\d+(?::[^}]*)?\}")
+        english = set(i18n.EN.values())
+        for path in sorted(i18n.LOCALE_DIR.glob("[a-z]*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIn(path.stem, i18n.LANGS, path.name)
+            for key, value in data.items():
+                self.assertIn(key, english, f"{path.name}: unknown key {key!r}")
+                self.assertEqual(sorted(ph.findall(key)), sorted(ph.findall(value)), f"{path.name}: {key!r}")
+                self.assertEqual(key.count("\n"), value.count("\n"), f"{path.name}: {key!r}")
+
+    def test_missing_translation_falls_back_to_english(self):
+        try:
+            i18n.set_language("de", persist=False)
+            self.assertEqual(i18n.tr("مفتوح • {0} نوافذ", 3), "Offen • 3 Fenster")
+            with mock.patch.dict(i18n._catalogs, {"de": {}}):
+                self.assertEqual(i18n.tr("مفتوح"), "Open")
+            self.assertFalse(i18n.is_rtl())
+        finally:
+            i18n.set_language("ar", persist=False)
+
+    def test_new_installs_follow_windows_or_english(self):
+        with mock.patch("PySide6.QtCore.QLocale.uiLanguages", return_value=["ja-JP", "en-US"]):
+            self.assertEqual(i18n.system_language(), "ja")
+        with mock.patch("PySide6.QtCore.QLocale.uiLanguages", return_value=["sv-SE"]):
+            self.assertEqual(i18n.system_language(), "en")
+
+
+class LimitWatchTests(unittest.TestCase):
+    def _notice(self, **extra):
+        rec = {"type": "assistant", "isApiErrorMessage": True,
+               "message": {"model": "<synthetic>", "content": [{"type": "text", "text": "You've hit your 5-hour limit"}]}}
+        rec.update(extra)
+        return rec
+
+    def test_only_real_quota_stops_count(self):
+        import limit_watch
+
+        self.assertTrue(limit_watch._is_limit_notice(self._notice(error="rate_limit")))
+        self.assertTrue(limit_watch._is_limit_notice(self._notice()))
+        self.assertFalse(limit_watch._is_limit_notice(self._notice(error="authentication_failed")))
+        self.assertFalse(limit_watch._is_limit_notice({"type": "assistant", "message": {"model": "claude-opus-5-5",
+                                                       "content": "the rate limit is fine"}}))
+
+    def test_scan_reports_each_stop_once(self):
+        import limit_watch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "abc.jsonl").write_text(json.dumps({"type": "user", "message": {"content": "go"}}) + "\n"
+                                           + json.dumps(self._notice(error="rate_limit")) + "\n", encoding="utf-8")
+            (proj / "ok.jsonl").write_text(json.dumps({"type": "assistant", "message": {"content": "done"}}), encoding="utf-8")
+            seen: set = set()
+            self.assertEqual(limit_watch.scan(seen, root=Path(tmp)), ["abc"])
+            self.assertEqual(limit_watch.scan(seen, root=Path(tmp)), [])
+            self.assertEqual(limit_watch.scan(set(), now=time.time() + 3600, root=Path(tmp)), [])   # too old
+
+    def test_stops_from_before_the_app_opened_stay_quiet(self):
+        import limit_watch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "old.jsonl").write_text(json.dumps(self._notice(error="rate_limit")) + "\n", encoding="utf-8")
+            seen: set = set()
+            limit_watch.prime(seen, root=Path(tmp))
+            self.assertIn(limit_watch.PRIMED, seen)
+            self.assertEqual(limit_watch.scan(seen, root=Path(tmp)), [])            # already there: no notice
+            (proj / "new.jsonl").write_text(json.dumps(self._notice(error="rate_limit")) + "\n", encoding="utf-8")
+            self.assertEqual(limit_watch.scan(seen, root=Path(tmp)), ["new"])       # a stop after opening: told
+
+
+class UpdateTests(unittest.TestCase):
+    def test_version_compare(self):
+        import updates
+
+        self.assertTrue(updates.is_newer("v1.2.0", "1.0.0"))
+        self.assertFalse(updates.is_newer("v1.0.0", "1.0.0"))
+        self.assertFalse(updates.is_newer("0.9", "1.0.0"))
+        with mock.patch.object(updates, "UPDATE_REPO", ""):
+            self.assertFalse(updates.check_due(0))
+            self.assertIsNone(updates.latest_release())
+
+
+class RichRelayTests(unittest.TestCase):
+    def _write(self, tmp, recs):
+        path = Path(tmp) / "s.jsonl"
+        path.write_text("\n".join(json.dumps(r) for r in recs), encoding="utf-8")
+        return path
+
+    def test_uncompacted_session_keeps_first_request_and_task_list(self):
+        recs = [{"type": "user", "message": {"role": "user", "content": f"request number {i} " + "x" * 300}} for i in range(60)]
+        recs.append({"type": "assistant", "message": {"model": "m", "content": [
+            {"type": "text", "text": "Working through the list now, step by step as planned."},
+            {"type": "tool_use", "name": "TodoWrite", "input": {"todos": [
+                {"content": "Build the API", "status": "completed"},
+                {"content": "Write the tests", "status": "in_progress"},
+                {"content": "Ship it", "status": "pending"}]}}]}})
+        recs.append({"type": "assistant", "message": {"model": "m", "content": [{"type": "text", "text": "Tests half done."}]}})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, recs)
+            light = studio_core.extract_distilled_transcript(path, detail="light")
+            full = studio_core.extract_distilled_transcript(path, detail="full")
+        seed = light["seed_user_text"]
+        self.assertIn("request number 0 ", seed)             # the original intent survives the budget
+        self.assertIn("request number 59 ", seed)
+        self.assertIn("earlier requests omitted", seed)
+        self.assertIn("- [x] Build the API", seed)
+        self.assertIn("- [>] Write the tests", seed)
+        self.assertIn("- [ ] Ship it", seed)
+        self.assertIn("## How to resume", seed)
+        self.assertFalse(light["has_compact_summary"])
+        self.assertGreater(full["distilled_est_tokens"], light["distilled_est_tokens"])
+        self.assertEqual(full["user_turns"], 60)
+
+    def test_history_and_undo_remove_only_the_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "local_copy.json"
+            copy.write_text("{}", encoding="utf-8")
+            original = Path(tmp) / "local_original.json"
+            original.write_text("{}", encoding="utf-8")
+            meta = {"relay_log": [{"title": "T", "ts": 5.0, "mode": "raw", "dest_file": str(copy)}]}
+
+            def mutate(fn):
+                fn(meta)
+                return meta
+
+            with mock.patch.object(studio_core, "load_studio_meta", return_value=meta), \
+                 mock.patch.object(studio_core, "_mutate_studio_meta", side_effect=mutate):
+                hist = studio_core.relay_history()
+                self.assertTrue(hist[0]["exists"])
+                self.assertTrue(studio_core.undo_relay(hist[0]))
+            self.assertFalse(copy.exists())
+            self.assertTrue(original.exists())
+            self.assertEqual(meta["relay_log"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
