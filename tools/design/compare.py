@@ -26,7 +26,7 @@ def render(scene: Path, w: int, h: int, out: Path) -> None:
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
     view = QQuickView()
     view.engine().addImportPath(str(ROOT / "qml"))
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "app"))
     import qml_icons
     qml_icons.install(view.engine())
     view.setColor(QColor("#0B090B"))

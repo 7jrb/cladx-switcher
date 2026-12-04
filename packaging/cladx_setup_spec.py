@@ -20,7 +20,7 @@ datas = [
 excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
             "PySide6.QtMultimedia", "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.QtPdf"]
 
-a = Analysis([str(ROOT / "installer" / "setup_app.py")], pathex=[str(ROOT), str(ROOT / "installer")],  # noqa: F821
+a = Analysis([str(ROOT / "installer" / "setup_app.py")], pathex=[str(ROOT / "app"), str(ROOT / "installer")],  # noqa: F821
              datas=datas, hiddenimports=["install_core", "updates", "PySide6.QtQuick", "PySide6.QtQml",
                                          "PySide6.QtNetwork"],
              excludes=excludes, noarchive=False)

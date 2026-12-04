@@ -15,13 +15,14 @@ import ctypes
 import os
 import shutil
 import subprocess
-import sys
 import time
 import zipfile
 from ctypes import wintypes
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
+
+import paths
 
 APP_NAME = "Cladx Switcher"
 APP_EXE = "CladxSwitcher.exe"
@@ -248,7 +249,7 @@ def register(target: Path, version: str, size_bytes: int) -> None:
                             ("DisplayIcon", f"{exe},0"), ("InstallLocation", str(target)),
                             ("UninstallString", f'"{exe}" --uninstall'),
                             ("QuietUninstallString", f'"{exe}" --uninstall --quiet'),
-                            ("URLInfoAbout", "https://github.com/TevadYt/cladx-switcher")):
+                            ("URLInfoAbout", "https://github.com/TevadYt/cladx-switcher-releases")):
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
         winreg.SetValueEx(key, "EstimatedSize", 0, winreg.REG_DWORD, size_bytes // 1024)
         for flag in ("NoModify", "NoRepair"):
@@ -329,7 +330,7 @@ def schedule_folder_removal(target: Path, keep_accounts: bool) -> None:
 
 def payload_path() -> Path:
     """The release zip bundled into Setup.exe (PyInstaller unpacks it to sys._MEIPASS)."""
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    base = paths.RESOURCES
     found = sorted(base.glob("CladxSwitcher-*-win64.zip"))
     if not found:
         raise RuntimeError("The installer package is damaged: no app files inside.")

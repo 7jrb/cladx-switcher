@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import (
@@ -18,11 +17,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
+import paths
 import usage
 import i18n
 from i18n import tr
 
-ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+ASSETS_DIR = paths.RESOURCES / "assets"
 
 TOKENS = {
     # Obsidian Ember

@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "app"))
 if "--hidpi" not in sys.argv:          # default: 1 QML px = 1 image px; --hidpi keeps the real screen scale
     os.environ["QT_ENABLE_HIGHDPI_SCALING"] = "0"
 

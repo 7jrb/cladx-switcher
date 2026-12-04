@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
 
+import paths
+
 
 @dataclass(frozen=True)
 class App:
@@ -90,10 +92,10 @@ _exe_cache: dict[str, Path | None] = {}
 
 
 def _app_dir() -> Path:
-    """Directory holding state files. Frozen exe: next to .exe. Source: next to engine.py."""
+    """Directory holding state files. Frozen exe: next to .exe. Source: the repository root."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
+    return paths.ROOT
 
 
 PROJECT_DIR = _app_dir()

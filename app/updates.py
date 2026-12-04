@@ -12,8 +12,8 @@ import time
 import urllib.request
 
 STUDIO_VERSION = "1.0.0"
-# "owner/repo" of the published project; empty until the repository exists, which turns the check off.
-UPDATE_REPO = ""
+# Public "owner/repo" whose releases carry the Setup (the source repository is private); empty turns the check off.
+UPDATE_REPO = "TevadYt/cladx-switcher-releases"
 _CHECK_EVERY = 24 * 3600
 
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -65,8 +65,9 @@ def is_newer(latest: str, current: str = STUDIO_VERSION) -> bool:
     return _parse(latest) > _parse(current)
 
 
-def latest_release(repo: str = UPDATE_REPO, timeout: float = 8.0) -> tuple[str, str] | None:
+def latest_release(repo: str | None = None, timeout: float = 8.0) -> tuple[str, str] | None:
     """(tag, page url) of the newest release, or None."""
+    repo = UPDATE_REPO if repo is None else repo
     if not repo:
         return None
     req = urllib.request.Request(

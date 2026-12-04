@@ -46,6 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as _xml_escape
 
 import engine
+import paths
 import studio_core
 
 PREF_KEY = "warmup"
@@ -497,7 +498,7 @@ def cladx_launch() -> tuple[str, str, str]:
     if getattr(sys, "frozen", False):
         folder = Path(sys.executable).resolve().parent
         return str(folder / "cladx.exe"), "", str(folder)
-    here = Path(__file__).resolve().parent
+    here = paths.ROOT
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     target = pythonw if pythonw.is_file() else Path(sys.executable)
     return str(target), f'"{here / "cladx.py"}"', str(here)

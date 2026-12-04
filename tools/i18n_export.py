@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "app"))
 import i18n  # noqa: E402
 
 SOURCES = ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py",
@@ -25,7 +25,7 @@ SOURCES = ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.
 def used_english() -> list[str]:
     found: list[str] = []
     for name in SOURCES:
-        tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "app" / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and node.args \
                     and isinstance(node.args[0], ast.Constant):

@@ -90,7 +90,7 @@ _EXTRA_ICONS = {
 def _icon_paths(name: str) -> str:
     if name in _EXTRA_ICONS:
         return _EXTRA_ICONS[name]
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
     import svg_icons
 
     return svg_icons._PATHS[name]

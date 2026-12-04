@@ -15,7 +15,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QUICK_BACKEND", "software")      # same renderer as the app: works on every GPU
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "app"))
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot  # noqa: E402
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon  # noqa: E402

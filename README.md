@@ -8,12 +8,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.0-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/TevadYt/cladx-switcher-releases/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.0-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
   <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
+  <!-- source-only --><img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white"><!-- /source-only -->
   <img alt="10 languages" src="https://img.shields.io/badge/Languages-10-E07A5F?style=for-the-badge">
   <img alt="MIT" src="https://img.shields.io/badge/License-MIT-D8B98A?style=for-the-badge">
 </p>
@@ -23,7 +23,8 @@
   <a href="#install">Install</a> ·
   <a href="#command-line">Command line</a> ·
   <a href="#privacy-and-safety">Privacy</a> ·
-  <a href="#faq">FAQ</a>
+  <a href="#faq">FAQ</a><!-- source-only --> ·
+  <a href="#project-layout">Layout</a><!-- /source-only -->
 </p>
 
 <p align="center">
@@ -91,11 +92,12 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.0.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.0.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher-releases/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
 
+<!-- source-only -->
 **From source** (Windows 10 or 11, [Claude Desktop](https://claude.ai/download), [Python 3.10+](https://www.python.org/downloads/windows/)):
 
 ```powershell
@@ -104,6 +106,8 @@ cd cladx-switcher
 python -m pip install -r requirements.txt
 .\start_studio.bat
 ```
+
+<!-- /source-only -->
 
 A short guide opens on first run. **Add account** creates an isolated profile; sign in once in its
 window and it stays signed in. A Start-menu shortcut is added for you.
@@ -143,12 +147,34 @@ No. Main is never modified, and each added account stays signed in like a normal
 Most of it is <i>cache read</i>: context re-sent each turn, far cheaper than new input. Each kind has its own column.
 </details>
 
+<!-- source-only -->
 <details>
 <summary><b>How do I build an .exe or run the tests?</b></summary>
 
 `python tools\build_exe.py` writes `dist\CladxSwitcher\` (app + `cladx.exe`).
 `python -m unittest discover -s tests` runs the tests.
 </details>
+<!-- /source-only -->
+
+<!-- source-only -->
+## Project layout
+
+```text
+app/          all the Python code: accounts, usage, relay, windows, dialogs, command line
+qml/          the main window (QML, Obsidian Ember look)
+assets/       emblem, tray and card art, taskbar themes
+locales/      translations (English is built in, Arabic is the source)
+installer/    the branded Setup window
+packaging/    PyInstaller specs, winget and Scoop templates
+tools/        build, release, translation and design helpers
+tests/        unit tests
+docs/         README images and integration recipes
+
+studio.pyw    starts the app           start_studio.bat   the same, by double-click
+cladx.py      the command line         cladx.cmd          the same, from any terminal
+```
+
+<!-- /source-only -->
 
 ## License
 

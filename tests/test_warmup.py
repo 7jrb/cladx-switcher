@@ -5,6 +5,7 @@ its own temporary data folder.
 """
 from __future__ import annotations
 
+import sys
 import io
 import json
 import os
@@ -15,6 +16,8 @@ from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import engine
 import studio_core

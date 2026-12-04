@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Callable
 
 import engine
+import paths
 import taskbar_tagger
 import usage
 import winproc
@@ -1151,7 +1152,7 @@ def pick_best_account(snapshots: list[AccountSnapshot]) -> AccountSnapshot | Non
 def ensure_studio_app_ico() -> Path:
     """Create data/icons/_studio_app.ico from Codex-generated emblem if available."""
     icon_path = _icon_cache_path("_studio_app")
-    emblem = Path(__file__).resolve().parent / "assets" / "studio_emblem.png"
+    emblem = paths.RESOURCES / "assets" / "studio_emblem.png"
     if emblem.is_file():
         need_rebuild = not icon_path.is_file() or emblem.stat().st_mtime > icon_path.stat().st_mtime
         if need_rebuild:
@@ -1248,7 +1249,7 @@ def studio_launch() -> tuple[str, str, str]:
     if getattr(sys, "frozen", False):
         exe = Path(sys.executable).resolve()
         return str(exe), "", str(exe.parent)
-    studio_dir = Path(__file__).resolve().parent
+    studio_dir = paths.ROOT
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     target = str(pythonw if pythonw.is_file() else Path(sys.executable))
     return target, f'"{studio_dir / "studio.pyw"}"', str(studio_dir)

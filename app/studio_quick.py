@@ -7,13 +7,13 @@ slots coming back out.
 """
 from __future__ import annotations
 
-from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, Qt, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QCursor, QKeySequence, QShortcut
 from PySide6.QtQuick import QQuickView, QQuickWindow, QSGRendererInterface
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
+import paths
 import qml_icons
 import studio_core
 import studio_ui
@@ -22,8 +22,8 @@ import svg_icons
 import i18n
 from i18n import tr
 
-QML_DIR = Path(__file__).resolve().parent / "qml"
-ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+QML_DIR = paths.RESOURCES / "qml"
+ASSETS_DIR = paths.RESOURCES / "assets"
 
 
 def _state_text(snap: studio_core.AccountSnapshot) -> str:

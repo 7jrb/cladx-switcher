@@ -14,7 +14,8 @@ Adding a language: copy locales/de.json, translate the values, add the code to L
 from __future__ import annotations
 
 import json
-from pathlib import Path
+
+import paths
 
 LANGS = ("en", "ar", "zh", "es", "pt", "ru", "ja", "de", "fr", "ko")
 LANG_NAMES = {
@@ -24,7 +25,7 @@ LANG_NAMES = {
 SHORT = {"en": "EN", "ar": "ع", "zh": "中", "es": "ES", "pt": "PT", "ru": "RU", "ja": "日", "de": "DE", "fr": "FR", "ko": "한"}
 RTL = ("ar",)
 _QT_CATALOG = {"zh": "zh_CN", "pt": "pt_BR"}
-LOCALE_DIR = Path(__file__).resolve().parent / "locales"
+LOCALE_DIR = paths.RESOURCES / "locales"
 
 _lang: str | None = None
 _catalogs: dict[str, dict[str, str]] = {}

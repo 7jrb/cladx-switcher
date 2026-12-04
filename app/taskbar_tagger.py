@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
 
 import engine
+import paths
 
 _TAGGER_CS = r'''
 using System;
@@ -228,7 +229,7 @@ def _find_claude_asset_png() -> Path | None:
     return None
 
 
-THEME_DIR = Path(__file__).resolve().parent / "assets" / "themes"
+THEME_DIR = paths.RESOURCES / "assets" / "themes"
 
 
 def theme_for_color(hex_color: str | None) -> str:

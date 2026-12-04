@@ -6,14 +6,15 @@ shader effects), and each tinted size is cached by Qt's pixmap cache.
 from __future__ import annotations
 
 from functools import lru_cache
-from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QSize, Qt
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtQuick import QQuickImageProvider
 from PySide6.QtSvg import QSvgRenderer
 
-ICON_DIR = Path(__file__).resolve().parent / "qml" / "Studio" / "icons"
+import paths
+
+ICON_DIR = paths.RESOURCES / "qml" / "Studio" / "icons"
 
 
 @lru_cache(maxsize=64)

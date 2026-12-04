@@ -1,6 +1,7 @@
 """Tests for Claude Account Studio (core safety, OAuth usage, session relay, UI)."""
 from __future__ import annotations
 
+import sys
 import base64
 import json
 import os
@@ -10,6 +11,8 @@ import time
 import unittest
 from pathlib import Path
 from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import engine
 import i18n
@@ -51,8 +54,8 @@ class StudioCoreTests(unittest.TestCase):
             studio_core.create_safe_profile(studio_core.MAIN_KEY)
 
     def test_never_uses_risky_default_slot_stash(self) -> None:
-        core_src = (Path(__file__).resolve().parent.parent / "studio_core.py").read_text("utf-8")
-        ui_src = (Path(__file__).resolve().parent.parent / "studio_ui.py").read_text("utf-8")
+        core_src = (Path(__file__).resolve().parent.parent / "app" / "studio_core.py").read_text("utf-8")
+        ui_src = (Path(__file__).resolve().parent.parent / "app" / "studio_ui.py").read_text("utf-8")
         self.assertNotIn("stash_default_slot", core_src)
         self.assertNotIn("adopt_default_into", core_src)
         self.assertNotIn("stash_default_slot", ui_src)
@@ -592,7 +595,7 @@ class StudioCoreTests(unittest.TestCase):
         import re
         import i18n
 
-        root = Path(__file__).resolve().parents[1]
+        root = Path(__file__).resolve().parents[1] / "app"
         missing = []
         for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py"):
             tree = ast.parse((root / name).read_text(encoding="utf-8"))

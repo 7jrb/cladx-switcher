@@ -27,9 +27,9 @@ hidden = ["studio_features", "studio_extras", "studio_dialogs", "updates", "glob
 excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
             "PySide6.QtMultimedia", "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.QtPdf"]
 
-app_a = Analysis([str(ROOT / "studio.pyw")], pathex=[str(ROOT)], datas=datas,           # noqa: F821
+app_a = Analysis([str(ROOT / "studio.pyw")], pathex=[str(ROOT / "app")], datas=datas,           # noqa: F821
                  hiddenimports=hidden, excludes=excludes, noarchive=False)
-cli_a = Analysis([str(ROOT / "cladx.py")], pathex=[str(ROOT)], hiddenimports=["studio_features"],  # noqa: F821
+cli_a = Analysis([str(ROOT / "cladx.py")], pathex=[str(ROOT / "app")], hiddenimports=["studio_features"],  # noqa: F821
                  excludes=excludes, noarchive=False)
 
 # Qt modules the app never loads (WebEngine alone is ~200 MB). Dropped from both programs.
