@@ -436,5 +436,8 @@
   "Uninstall {0}": "卸载 {0}",
   "Uninstall is only available in the installed version.": "仅已安装的版本支持卸载。",
   "The app and its shortcuts will be removed from this PC.": "将从此电脑删除应用及其快捷方式。",
-  "Also delete my accounts and settings": "同时删除我的账号和设置"
+  "Also delete my accounts and settings": "同时删除我的账号和设置",
+  "About": "关于",
+  "Ideas or problems? Reach me here.": "有想法或问题？在这里联系我。",
+  "Copied {0}": "已复制 {0}"
 }

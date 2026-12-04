@@ -436,5 +436,8 @@
   "Uninstall {0}": "Удалить {0}",
   "Uninstall is only available in the installed version.": "Удаление доступно только в установленной версии.",
   "The app and its shortcuts will be removed from this PC.": "Приложение и его ярлыки будут удалены с этого ПК.",
-  "Also delete my accounts and settings": "Также удалить мои аккаунты и настройки"
+  "Also delete my accounts and settings": "Также удалить мои аккаунты и настройки",
+  "About": "О программе",
+  "Ideas or problems? Reach me here.": "Идеи или проблемы? Напишите мне.",
+  "Copied {0}": "{0} скопировано"
 }

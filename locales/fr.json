@@ -436,5 +436,8 @@
   "Uninstall {0}": "Désinstaller {0}",
   "Uninstall is only available in the installed version.": "La désinstallation n’est disponible que dans la version installée.",
   "The app and its shortcuts will be removed from this PC.": "L’application et ses raccourcis seront supprimés de ce PC.",
-  "Also delete my accounts and settings": "Supprimer aussi mes comptes et mes réglages"
+  "Also delete my accounts and settings": "Supprimer aussi mes comptes et mes réglages",
+  "About": "À propos",
+  "Ideas or problems? Reach me here.": "Une idée ou un problème ? Écris-moi ici.",
+  "Copied {0}": "{0} copié"
 }

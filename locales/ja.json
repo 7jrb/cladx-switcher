@@ -436,5 +436,8 @@
   "Uninstall {0}": "{0} をアンインストール",
   "Uninstall is only available in the installed version.": "アンインストールはインストール版でのみ使用できます。",
   "The app and its shortcuts will be removed from this PC.": "このPCからアプリとショートカットを削除します。",
-  "Also delete my accounts and settings": "アカウントと設定も削除する"
+  "Also delete my accounts and settings": "アカウントと設定も削除する",
+  "About": "このアプリについて",
+  "Ideas or problems? Reach me here.": "ご意見や不具合はこちらから連絡してください。",
+  "Copied {0}": "{0} をコピーしました"
 }

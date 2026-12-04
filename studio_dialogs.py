@@ -40,6 +40,10 @@ DEFAULT_USAGE_INTERVAL_MIN = 3
 INK, MUTED, FAINT = "#F6EEDF", "#8F877D", "#5E5750"
 EMBER, EMBER_HOT, CHAMPAGNE = "#E97851", "#F09A80", "#D8B98A"
 
+GITHUB_URL = "https://github.com/TevadYt/cladx-switcher"
+DISCORD_NAME = "@7jrb"
+DISCORD_URL = "https://discord.com/users/160827069205446658"
+
 
 def usage_interval_min() -> int:
     value = studio_core.get_studio_pref("usage_interval_min", DEFAULT_USAGE_INTERVAL_MIN)
@@ -77,7 +81,7 @@ def _muted(text: str) -> QLabel:
 class SettingsDialog(motion_fx.FxDialog, QDialog):
     """Every preference in one place, in tabs. Changes apply at once; there is nothing to save."""
 
-    def __init__(self, win, parent: QWidget | None = None):
+    def __init__(self, win, parent: QWidget | None = None, *, about: bool = False):
         super().__init__(parent or win)
         import studio_features as feats
 
@@ -296,6 +300,13 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         grid.addLayout(xrow, row, 0, 1, 2); row += 1
         grid.setRowStretch(row, 1)
 
+        self._build_about()
+        if about:                                  # no slide-in: the window is not on screen yet
+            self.tabs.blockSignals(True)
+            self.tabs.setCurrentIndex(self.tabs.count() - 1)
+            self.tabs.blockSignals(False)
+            self._tab_fx._last = self.tabs.currentIndex()
+
         bottom = QHBoxLayout()
         bottom.addStretch(1)
         done = QPushButton(tr('تم'))
@@ -306,6 +317,75 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         bottom.addWidget(done)
         layout.addLayout(bottom)
         done.setFocus()
+
+    # --- about --- #
+    def _build_about(self) -> None:
+        import svg_icons
+        import updates
+        from studio_widgets import load_asset_pixmap
+
+        grid, page = self._page(tr('حول'))
+        box = QVBoxLayout()
+        box.setSpacing(6)
+        box.addStretch(1)
+        mark = QLabel()
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pix = load_asset_pixmap("studio_emblem.png", 84)
+        if pix is not None:
+            mark.setPixmap(pix)
+        box.addWidget(mark)
+        name = QLabel(f'<span style="color:#F4E6D2; font-weight:700;">Cladx</span>'
+                      f'&nbsp;<span style="color:{CHAMPAGNE}; font-weight:300;">Switcher</span>')
+        name.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        name.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        name.setStyleSheet("font-size:24px; letter-spacing:0.4px;")
+        box.addWidget(name)
+        ver = QLabel(f"v{updates.STUDIO_VERSION}")
+        ver.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ver.setStyleSheet(f"color:{MUTED}; font-size:12px;")
+        box.addWidget(ver)
+        by = QLabel("Made by Tevad")
+        by.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        by.setStyleSheet(f"color:{INK}; font-size:14px; font-weight:600; padding-top:10px;")
+        box.addWidget(by)
+        hint = _muted(tr('للاقتراحات أو المشاكل، تواصل معي.'))
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        box.addWidget(hint)
+        links = QHBoxLayout()
+        links.setSpacing(10)
+        links.addStretch(1)
+        for icon, text, slot in (("github", "GitHub", self._on_github), ("chat", "Discord", self._on_discord)):
+            btn = QPushButton("  " + text)                     # brand names: icon first, in every language
+            btn.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+            btn.setIcon(svg_icons.svg_icon(icon, INK, 16))
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setMinimumWidth(130)
+            btn.clicked.connect(slot)
+            links.addWidget(btn)
+            if icon == "chat":
+                btn.setToolTip(DISCORD_NAME)
+                self._discord_btn = btn
+        links.addStretch(1)
+        box.addSpacing(8)
+        box.addLayout(links)
+        box.addStretch(2)
+        grid.addLayout(box, 0, 0, 1, 2)
+        grid.setRowStretch(0, 1)
+
+    def _on_github(self) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        QDesktopServices.openUrl(QUrl(GITHUB_URL))
+
+    def _on_discord(self) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices, QGuiApplication
+
+        QGuiApplication.clipboard().setText(DISCORD_NAME)
+        btn = self._discord_btn
+        QToolTip.showText(btn.mapToGlobal(QPoint(btn.width() // 2, -6)), tr('تم نسخ {0}', DISCORD_NAME), btn)
+        QDesktopServices.openUrl(QUrl(DISCORD_URL))
 
     # --- helpers --- #
     def _page(self, title: str) -> tuple[QGridLayout, QWidget]:

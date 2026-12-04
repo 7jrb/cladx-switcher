@@ -189,5 +189,14 @@ Rectangle {
             Icon { name: "shield"; size: 13; color: "#8A8074"; anchors.verticalCenter: parent.verticalCenter }
             Text { text: root.t("الرئيسي محمي  •  كل حساب معزول"); color: "#8A8074"; font.pixelSize: 12 }
         }
+        Text {                                      // signature: opens Settings → About
+            id: signature
+            anchors.centerIn: parent
+            text: "made by Tevad"; font.pixelSize: 11; font.letterSpacing: 0.3
+            color: sigArea.containsMouse ? Theme.champagne : "#5E5750"
+            Behavior on color { ColorAnimation { duration: 160 } }
+            MouseArea { id: sigArea; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor; onClicked: studio.openAbout() }
+        }
     }
 }

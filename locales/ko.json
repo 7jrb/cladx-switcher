@@ -436,5 +436,8 @@
   "Uninstall {0}": "{0} 제거",
   "Uninstall is only available in the installed version.": "제거는 설치된 버전에서만 사용할 수 있습니다.",
   "The app and its shortcuts will be removed from this PC.": "이 PC에서 앱과 바로 가기가 제거됩니다.",
-  "Also delete my accounts and settings": "내 계정과 설정도 삭제"
+  "Also delete my accounts and settings": "내 계정과 설정도 삭제",
+  "About": "정보",
+  "Ideas or problems? Reach me here.": "아이디어나 문제가 있나요? 여기로 연락하세요.",
+  "Copied {0}": "{0} 복사됨"
 }

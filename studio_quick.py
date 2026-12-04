@@ -211,6 +211,10 @@ class StudioBridge(QObject):
         self.set(auto_min=bool(value))
 
     @Slot()
+    def openAbout(self) -> None:
+        self._win._on_open_about()
+
+    @Slot()
     def toolsMenu(self) -> None:
         self._win._show_tools_menu()
 

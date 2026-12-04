@@ -2624,10 +2624,13 @@ class StudioWindow(QMainWindow):
         dlg.exec()
         self.refresh_accounts(fetch_usage=False)
 
-    def _on_open_settings(self) -> None:
+    def _on_open_settings(self, *_signal_args, about: bool = False) -> None:
         import studio_dialogs
 
-        studio_dialogs.SettingsDialog(self).exec()
+        studio_dialogs.SettingsDialog(self, about=about).exec()
+
+    def _on_open_about(self) -> None:
+        self._on_open_settings(about=True)
 
     def _on_open_history(self) -> None:
         import studio_dialogs
