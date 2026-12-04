@@ -3,14 +3,13 @@
 </p>
 
 <p align="center">
-  <b>Run several Claude Desktop accounts side by side on Windows, see every account's limits at a glance,<br>
-  and move a Claude Code session to another account when one runs out.</b>
+  <b>Every Claude Desktop account open at once, every limit at a glance,<br>
+  and your Claude Code session moves on when one runs out.</b>
 </p>
 
 <p align="center">
   <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
-  <img alt="Qt for Python" src="https://img.shields.io/badge/UI-PySide6%20%2F%20QML-41CD52?style=for-the-badge&logo=qt&logoColor=white">
   <img alt="10 languages" src="https://img.shields.io/badge/Languages-10-E07A5F?style=for-the-badge">
   <img alt="MIT" src="https://img.shields.io/badge/License-MIT-D8B98A?style=for-the-badge">
 </p>
@@ -18,152 +17,77 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#install">Install</a> ·
-  <a href="#first-run">First run</a> ·
   <a href="#command-line">Command line</a> ·
   <a href="#privacy-and-safety">Privacy</a> ·
-  <a href="#faq">FAQ</a> ·
-  <a href="#build-from-source">Build</a>
+  <a href="#faq">FAQ</a>
 </p>
-
----
 
 <p align="center">
   <img src="docs/images/motion.gif" alt="The Cladx Switcher dashboard: account cards with live 5-hour and weekly usage rings" width="820">
 </p>
 
-## Why
-
-Claude Desktop runs one account at a time. If you have a personal Pro plan, a Max plan and a Team
-seat, you sign out and in again, lose your place, and never quite know which account still has room.
-
-Cladx Switcher gives every account its own isolated copy of Claude Desktop, all open at once, and a
-dashboard that shows how much of each account's 5-hour and weekly limit is left. When one account hits
-its limit in the middle of a Claude Code session, the session moves to the account with the most room
-and continues where it stopped.
-
-Your current Claude Desktop sign-in stays the **Main** account. It is never modified.
+Claude Desktop runs one account at a time. Cladx Switcher gives each of your accounts its own
+isolated window, all open together, and shows how much of every limit is left.
+Your current sign-in stays the **Main** account and is never touched.
 
 ## Features
 
-<table>
-<tr>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-glance.svg" width="100%" alt="01 Every account at a glance">
 
-### Every account at a glance
-Each account is a card with live **5-hour** and **weekly** usage rings, its plan, its sign-in state
-and when it resets. A banner always names the account with the most room, one click away.
+<p align="center">Live 5-hour and weekly rings for every account, and the one with the most room is always named.</p>
+<p align="center"><img src="docs/images/hero.jpg" width="760" alt="Dashboard with six accounts"></p>
 
-</td>
-<td width="50%"><img src="docs/images/hero.jpg" alt="Dashboard with six accounts"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/images/relay.jpg" alt="Moving a session from PRO to ULTRA"></td>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-relay.svg" width="100%" alt="02 Move a session to another account">
 
-### Move a session to another account
-Pick a Claude Code session and the account to continue in. By default it travels as a compact
-summary of the work (often around 95% fewer tokens than the full conversation); a full copy is one
-click away. The original stays untouched, and every move can be undone.
+<p align="center">Continue a Claude Code session in another account, as a compact summary (about 95% fewer tokens) or a full copy. The original stays, and every move can be undone.</p>
+<p align="center"><img src="docs/images/relay.jpg" width="760" alt="Moving a session from PRO to ULTRA"></p>
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-autopilot.svg" width="100%" alt="03 Autopilot when a limit hits">
 
-### Autopilot when a limit hits
-When a session stops on a usage limit, a small card in the corner offers to continue it on the best
-account, or does it by itself after a short countdown. You choose: ask, automatic, or off.
+<p align="center">A session stops on a limit? It moves to the best account: ask first, automatic, or off.</p>
+<p align="center"><img src="docs/images/autopilot.jpg" width="760" alt="Autopilot card: PRO hit its limit"></p>
 
-</td>
-<td width="50%"><img src="docs/images/autopilot.jpg" alt="Autopilot card: PRO hit its limit"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/images/forecast.jpg" alt="Usage history and forecast"></td>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-forecast.svg" width="100%" alt="04 History, resets and forecast">
 
-### History, resets and forecast
-Daily usage per account for the last two weeks, when each window resets, and whether the week will
-last at the current pace.
+<p align="center">Two weeks of daily usage, every reset time, and whether the week will last at this pace.</p>
+<p align="center"><img src="docs/images/forecast.jpg" width="760" alt="Usage history and forecast"></p>
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-search.svg" width="100%" alt="05 Search every account at once">
 
-### Search every account at once
-Find a conversation by a word in it, across all accounts, then open its account or move it.
+<p align="center">Find any conversation by a word in it, across all accounts, then open or move it.</p>
+<p align="center"><img src="docs/images/search.jpg" width="760" alt="Searching conversations across accounts"></p>
 
-</td>
-<td width="50%"><img src="docs/images/search.jpg" alt="Searching conversations across accounts"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/images/work-modes.jpg" alt="Work modes"></td>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-modes.svg" width="100%" alt="06 Work modes and project binding">
 
-### Work modes and project binding
-Open a named group of accounts in one click ("Client work", "Heavy refactor"), and bind a project
-folder to the account that should continue its sessions.
+<p align="center">Open a group of accounts in one click, and tie a project folder to the account that continues it.</p>
+<p align="center"><img src="docs/images/work-modes.jpg" width="760" alt="Work modes"></p>
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-pin.svg" width="100%" alt="07 PIN lock and settings backup">
 
-### PIN lock and settings backup
-Lock the app with a PIN, and export or import your settings (the PIN itself is never exported).
+<p align="center">Lock the app with a PIN. Export and import your settings; the PIN never leaves.</p>
+<p align="center"><img src="docs/images/pin.jpg" width="760" alt="PIN lock"></p>
 
-</td>
-<td width="50%"><img src="docs/images/pin.jpg" alt="PIN lock"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/images/floating-bar.jpg" alt="Floating bar"></td>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-floating.svg" width="100%" alt="08 Floating bar, tray and hotkeys">
 
-### Floating bar, tray and hotkeys
-An always-on-top pill bar to switch accounts, a tray icon whose ring shows the best account's
-remaining quota, and global hotkeys: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> to
-bring an account up, <kbd>0</kbd> for the best one, <kbd>R</kbd> to move your current session.
+<p align="center">An always-on-top bar, a tray ring for the best account, and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> to jump to any account.</p>
+<p align="center"><img src="docs/images/floating-bar.jpg" width="760" alt="Floating bar"></p>
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-tokens.svg" width="100%" alt="09 Token usage for every account">
 
-### Token usage for every account
-How many tokens each account has used in Claude Code (input, output, cache write, cache read) for
-today, the last 7 or 30 days, or all time, with each account's share and the total for all of them.
-Read from the session transcripts on your PC; nothing is sent anywhere.
+<p align="center">Tokens per account and in total, for today, 7 days, 30 days or all time. Counted on your PC only.</p>
+<p align="center"><img src="docs/images/tokens.jpg" width="760" alt="Token usage across all accounts"></p>
 
-</td>
-<td width="50%"><img src="docs/images/tokens.jpg" alt="Token usage across all accounts"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/images/warmup.jpg" alt="Scheduled warm-up at 05:00"></td>
-<td width="50%" valign="top">
+<img src="docs/images/sections/section-warmup.svg" width="100%" alt="10 Warm-up while you sleep">
 
-### Start the 5-hour window while you sleep
-At a time you choose, each selected account sends one tiny message, so its 5-hour window is already
-running when you sit down and renews sooner. Runs from Windows Task Scheduler and can wake the PC.
-Off by default; the main account joins only if you tick it.
+<p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
+<p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-</td>
-</tr>
-</table>
-
-### And also
-
-| | |
-|---|---|
-| **Setup sync** | Copy MCP servers and Desktop extensions from one account to the others. Add-only, with a backup. |
-| **Reminders** | Near-limit alerts at the level you set, a note when an account is available again, a reminder three days before a sign-in expires, and a weekly summary. |
-| **Window themes** | Each account gets its own colour on the taskbar and in its title bar, so you always know which one you are in. |
-| **10 languages** | English, العربية (right-to-left), 中文, Español, Português, Русский, 日本語, Deutsch, Français, 한국어. |
-| **Motion** | Cards, rings, dialogs and menus animate; everything turns instant when Windows "Animation effects" is off. |
+**Also:** setup sync between accounts · near-limit and sign-in reminders · a colour per account on
+the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Requirements:** Windows 10 or 11, [Claude Desktop](https://claude.ai/download) installed, and
-[Python 3.10+](https://www.python.org/downloads/windows/).
+Windows 10 or 11, [Claude Desktop](https://claude.ai/download) and [Python 3.10+](https://www.python.org/downloads/windows/).
 
 ```powershell
 git clone https://github.com/TevadYt/cladx-switcher.git
@@ -172,118 +96,52 @@ python -m pip install -r requirements.txt
 .\start_studio.bat
 ```
 
-The app puts a **Cladx Switcher** shortcut in the Start menu on first run. To start it with Windows,
-turn on *Start with Windows* in Settings; it then waits in the tray.
-
-A standalone `.exe` build (no Python needed) is described in [Build from source](#build-from-source).
-
-## First run
-
-1. A three-step guide opens: language, adding accounts, and how much automation you want.
-2. **Add account** creates a new isolated profile and opens its Claude Desktop window. Sign in there
-   once. Each profile keeps its own sign-in; nothing is shared between accounts.
-3. The dashboard fills in each account's usage within a few seconds. Click a card to bring that
-   account's window to the front, or launch it.
+A short guide opens on first run. **Add account** creates an isolated profile; sign in once in its
+window and it stays signed in. A Start-menu shortcut is added for you.
 
 ## Command line
 
-`cladx` (or `cladx.cmd` from the project folder) controls the app from any terminal:
-
 ```text
-cladx list [--json]                      accounts and their usage
-cladx best [--json]                      the account with the most room right now
-cladx switch <n|name|best>               bring an account up
-cladx sessions [-n 15] [--json]          recent Claude Code sessions
-cladx relay <last|n|text> --to <n|name|best|auto>
-cladx tokens [--period today|7d|30d|all] [--json]
+cladx list | best | switch <n|name|best>
+cladx sessions | relay <last|n> --to <n|name|best|auto>
+cladx tokens [--period today|7d|30d|all]
 cladx warmup now|schedule|unschedule|status
-cladx statusline                         one line for Claude Code's status line
+cladx statusline                  # one line for Claude Code's status line
 ```
 
-Show the best account inside Claude Code's own status line:
-
-```json
-{ "statusLine": { "type": "command", "command": "cladx statusline" } }
-```
-
-More recipes (PowerToys, AutoHotkey, JSON fields) are in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
-
-## How it works
-
-- Every extra account is a separate Claude Desktop **user-data folder**, started with its own
-  profile, so sign-ins, settings and conversations never mix. The Main account's own folder is only
-  read, never written.
-- Usage comes from each account's own claude.ai session, asked for by that account's profile only.
-- A moved session is written as a new Claude Code session in the target account; the original is
-  left as it was.
-- All settings, history and caches live in the local `data/` folder next to the app.
+Every command takes `--json`. Recipes for PowerToys, AutoHotkey and the status line:
+[docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 
 ## Privacy and safety
 
-- **Local only.** No telemetry, no analytics, no server of ours. The only network calls are the
-  usage requests each account makes to claude.ai for itself, and the messages you choose to send.
-- **No credentials leave the machine.** Sign-in data is read in memory where a feature needs it and
-  is never printed, logged or exported.
-- **Main is protected.** The app never writes to your original Claude Desktop profile.
-- **Use it within the rules.** Each account must be yours, and Anthropic's
-  [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) and
-  [Usage Policy](https://www.anthropic.com/legal/aup) still apply to how you use them. Features like
-  autopilot and scheduled warm-up are tools; whether and how you use them is up to you.
+- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself.
+- **Credentials stay put.** Sign-in data is never printed, logged or exported.
+- **Main is protected.** Your original Claude Desktop profile is only read, never written.
+- **Your accounts, their rules.** Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
+  and [Usage Policy](https://www.anthropic.com/legal/aup) still apply.
 
 ## FAQ
 
 <details>
-<summary><b>Will this sign me out of Claude Desktop?</b></summary>
+<summary><b>Will it sign me out of Claude Desktop?</b></summary>
 
-No. Main is never modified, and every other account signs in once in its own window and stays signed
-in like any Claude Desktop install.
+No. Main is never modified, and each added account stays signed in like a normal install.
 </details>
 
 <details>
-<summary><b>Why does "Total" in Token usage look so large?</b></summary>
+<summary><b>Why is the token total so large?</b></summary>
 
-Most of it is <i>cache read</i>: context that Claude Code re-sends on every turn and that costs far less
-than new input. The columns show each kind separately.
+Most of it is <i>cache read</i>: context re-sent each turn, far cheaper than new input. Each kind has its own column.
 </details>
 
 <details>
-<summary><b>Are regular chats counted in Token usage?</b></summary>
+<summary><b>How do I build an .exe or run the tests?</b></summary>
 
-No. Only Claude Code sessions store token numbers on disk. Sessions you start from a terminal belong
-to no account profile and are listed apart.
+`python tools\build_exe.py` writes `dist\CladxSwitcher\` (app + `cladx.exe`).
+`python -m unittest discover -s tests` runs the tests.
 </details>
-
-<details>
-<summary><b>Can I turn the animations off?</b></summary>
-
-Yes: Settings → General → <i>Interface motion and effects</i>. They also turn off by themselves when
-Windows "Animation effects" is off.
-</details>
-
-## Build from source
-
-```powershell
-python -m pip install -r requirements.txt pyinstaller
-python tools\build_exe.py
-```
-
-This writes `dist\CladxSwitcher\` with `CladxSwitcher.exe` (the app) and `cladx.exe` (the command
-line), plus a zip and its SHA-256. Winget and Scoop templates are in [packaging/](packaging/).
-
-Run the tests:
-
-```powershell
-python -m unittest discover -s tests
-```
-
-### Translations
-
-UI strings are written once in the source and translated in `locales/<code>.json`.
-`python tools\i18n_export.py --check` lists anything missing per language.
 
 ## License
 
-[MIT](LICENSE).
-
-Cladx Switcher is an independent project. It is not affiliated with, endorsed by, or sponsored by
-Anthropic. "Claude" and "Claude Desktop" are trademarks of Anthropic, PBC.
+[MIT](LICENSE). An independent project, not affiliated with or endorsed by Anthropic.
+"Claude" is a trademark of Anthropic, PBC.
