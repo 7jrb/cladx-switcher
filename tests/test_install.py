@@ -97,5 +97,20 @@ class InstallTests(unittest.TestCase):
             self.assertEqual((self.target / "data").exists(), keep)
 
 
+
+class CloseBeforeDeleteTests(unittest.TestCase):
+    def test_every_open_isolated_account_is_closed_and_main_never(self):
+        import engine
+        import studio_core
+
+        running = {"PRO": [11], "MAX": [12], "idle": [], studio_core.MAIN_KEY: [13]}
+        with (mock.patch.object(engine, "running_profiles", return_value=running),
+              mock.patch.object(engine, "set_app"),
+              mock.patch.object(studio_core, "close_account", side_effect=[RuntimeError("stuck"), 1]) as close):
+            closed = studio_core.close_isolated_accounts()
+        self.assertEqual([c.args[0] for c in close.call_args_list], ["PRO", "MAX"])
+        self.assertEqual(closed, ["MAX"])                    # PRO failed, MAX still got closed
+
+
 if __name__ == "__main__":
     unittest.main()

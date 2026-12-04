@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -377,6 +378,11 @@ def _cleanup_profile_meta(key: str) -> None:
         if isinstance(bound, dict):
             for path in [p for p, k in bound.items() if k == key]:
                 del bound[path]
+        warm = _warmup_prefs(meta)
+        if warm is not None:
+            warm["accounts"] = [k for k in warm.get("accounts") or [] if k != key]
+            if isinstance(warm.get("times"), dict):
+                warm["times"].pop(key, None)
 
     _mutate_studio_meta(_apply)
     _unlink_icon_cache(key)
@@ -704,7 +710,75 @@ _BACKOFF_BASE_SECONDS = 180.0
 _BACKOFF_MAX_SECONDS = 1800.0
 _OAUTH_BACKOFF: dict[str, tuple[float, int, str, str]] = {}   # key -> (retry_at, failures, email, error)
 _EMAIL_TTL_SECONDS = 6 * 3600.0
-_OAUTH_EMAIL: dict[str, tuple[float, str, str]] = {}           # key -> (fetched_at, token, email)
+_OAUTH_EMAIL: dict[str, tuple[float, str, str]] = {}           # key -> (fetched_at, token fingerprint, email)
+
+# The cool-down and back-off above live in memory, so every `cladx list` / `best` process would
+# start from zero and ask again. enable_shared_usage_cache() (called by the app and by cladx, never
+# by tests) mirrors them in data/usage_shared.json so all processes share one rhythm. Stored per
+# account: when it was read, the rows, the e-mail, a back-off deadline and a short SHA-256
+# fingerprint of the token (to notice a new sign-in). Never the token itself.
+_SHARED_CACHE: Path | None = None
+_SHARED_LOCK = threading.Lock()
+
+
+def enable_shared_usage_cache(reuse_seconds: float | None = None) -> None:
+    global _SHARED_CACHE, _USAGE_COOLDOWN_SECONDS
+    _SHARED_CACHE = engine.RUNTIME_DIR / "usage_shared.json"
+    if reuse_seconds:
+        _USAGE_COOLDOWN_SECONDS = float(reuse_seconds)
+
+
+def _token_fp(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
+
+
+def _shared_read() -> dict:
+    if _SHARED_CACHE is None:
+        return {}
+    try:
+        data = json.loads(_SHARED_CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _shared_update(cache_key: str, **fields) -> None:
+    if _SHARED_CACHE is None:
+        return
+    with _SHARED_LOCK:
+        data = _shared_read()
+        entry = data.get(cache_key) if isinstance(data.get(cache_key), dict) else {}
+        entry.update(fields)
+        data[cache_key] = entry
+        try:
+            _SHARED_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = _SHARED_CACHE.with_name(f"{_SHARED_CACHE.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, _SHARED_CACHE)
+        except OSError:
+            pass                                  # sharing is a courtesy; the read itself worked
+
+
+def _load_shared_state(cache_key: str, now: float) -> None:
+    """Seed this process's memory from the shared file (wall-clock times -> monotonic)."""
+    entry = _shared_read().get(cache_key)
+    if not isinstance(entry, dict):
+        return
+    wall = time.time()
+    with _OAUTH_LOCK:
+        at = entry.get("at")
+        rows = entry.get("rows")
+        if cache_key not in _LAST_OAUTH_FETCH and isinstance(at, (int, float)) and isinstance(rows, list):
+            clean = [(str(r[0]), float(r[1]), str(r[2])) for r in rows
+                     if isinstance(r, list) and len(r) == 3 and isinstance(r[1], (int, float))]
+            _LAST_OAUTH_FETCH[cache_key] = (now - max(0.0, wall - at), True, str(entry.get("email") or ""), clean, "")
+        retry = entry.get("retry_at")
+        if cache_key not in _OAUTH_BACKOFF and isinstance(retry, (int, float)) and retry > wall:
+            _OAUTH_BACKOFF[cache_key] = (now + (retry - wall), int(entry.get("fails") or 1),
+                                         str(entry.get("email") or ""), str(entry.get("error") or ""))
+        email_at, fp = entry.get("email_at"), entry.get("token")
+        if cache_key not in _OAUTH_EMAIL and isinstance(email_at, (int, float)) and isinstance(fp, str)                 and entry.get("email"):
+            _OAUTH_EMAIL[cache_key] = (now - max(0.0, wall - email_at), fp, str(entry["email"]))
 _OAUTH_PLAN: dict[str, str] = {}                                # key -> plan label from the same profile call
 
 
@@ -736,6 +810,7 @@ def _note_failure(cache_key: str, email: str, error: str, *, signed_out: bool = 
         delay = _BACKOFF_MAX_SECONDS if signed_out else min(
             _BACKOFF_MAX_SECONDS, _BACKOFF_BASE_SECONDS * 2 ** (fails - 1))
         _OAUTH_BACKOFF[cache_key] = (time.monotonic() + delay, fails, email, error)
+    _shared_update(cache_key, retry_at=time.time() + delay, fails=fails, email=email, error=error)
 
 
 def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> tuple[bool, str, list[tuple[str, float, str]], str]:
@@ -746,6 +821,7 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> t
     """
     cache_key = str(userdata_dir)
     now = time.monotonic()
+    _load_shared_state(cache_key, now)
     with _OAUTH_LOCK:
         cached = _LAST_OAUTH_FETCH.get(cache_key)
         backoff = _OAUTH_BACKOFF.get(cache_key)
@@ -759,13 +835,14 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> t
     tok = read_oauth_token(userdata_dir)
     if not tok:
         return False, "", [], ""
+    fp = _token_fp(tok)
 
     # The profile call only names the account, so it runs once per token and then every few
     # hours, not on every refresh: half the requests for the same numbers.
     with _OAUTH_LOCK:
         known = _OAUTH_EMAIL.get(cache_key)
     email, prof_code = "", 200
-    if known is not None and known[1] == tok and (now - known[0]) < _EMAIL_TTL_SECONDS:
+    if known is not None and known[1] == fp and (now - known[0]) < _EMAIL_TTL_SECONDS:
         email = known[2]
     else:
         prof, prof_code = _oauth_get_json(_OAUTH_PROFILE_URL, tok)
@@ -774,7 +851,8 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> t
             if isinstance(acct, dict) and isinstance(acct.get("email"), str):
                 email = acct["email"]
                 with _OAUTH_LOCK:
-                    _OAUTH_EMAIL[cache_key] = (now, tok, email)
+                    _OAUTH_EMAIL[cache_key] = (now, fp, email)
+                _shared_update(cache_key, email=email, email_at=time.time(), token=fp)
             plan = plan_from_profile(prof)
             if plan:
                 with _OAUTH_LOCK:
@@ -813,6 +891,8 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> t
     with _OAUTH_LOCK:
         _LAST_OAUTH_FETCH[cache_key] = (now, True, email, list(rows), "")
         _OAUTH_BACKOFF.pop(cache_key, None)
+    _shared_update(cache_key, at=time.time(), rows=[list(r) for r in rows], email=email,
+                   retry_at=0, fails=0, error="")
     return True, email, rows, ""
 
 
@@ -1443,6 +1523,22 @@ def close_account(key: str, *, grace: float = 4.0) -> int:
     return len(pids)
 
 
+def close_isolated_accounts() -> list[str]:
+    """Close every open isolated account the safe way (close_account each); the main account is
+    never touched. Used before deleting the accounts folder, so no profile is cut off mid-write."""
+    engine.set_app(engine.CLAUDE, persist=False)
+    closed = []
+    for key, pids in engine.running_profiles().items():
+        if key == MAIN_KEY or not pids:
+            continue
+        try:
+            close_account(key)
+            closed.append(key)
+        except Exception:                     # one stubborn window must not stop the others
+            pass
+    return closed
+
+
 def _account_userdata_dir(key: str) -> Path | None:
     if key == MAIN_KEY:
         return engine.default_slot_dir(engine.CLAUDE)
@@ -1489,8 +1585,21 @@ def _rekey_account_links(old: str, new: str) -> None:
             for path, key in list(bound.items()):
                 if key == old:
                     bound[path] = new
+        warm = _warmup_prefs(meta)
+        if warm is not None:
+            warm["accounts"] = [new if k == old else k for k in warm.get("accounts") or [] if isinstance(k, str)]
+            times = warm.get("times")
+            if isinstance(times, dict) and old in times:
+                times[new] = times.pop(old)
 
     _mutate_studio_meta(_apply)
+
+
+def _warmup_prefs(meta: dict) -> dict | None:
+    """The saved warm-up schedule (prefs "warmup") inside studio meta, when there is one."""
+    prefs = meta.get("prefs")
+    warm = prefs.get("warmup") if isinstance(prefs, dict) else None
+    return warm if isinstance(warm, dict) else None
 
 
 def safe_rename_profile(old: str, new: str) -> None:

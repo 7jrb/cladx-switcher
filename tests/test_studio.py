@@ -736,6 +736,56 @@ class UsageBackoffTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)            # the usage endpoint is skipped after a 401 profile
         self.assertEqual(second[3], first[3])      # second call served from the backoff, no request
 
+    def _forget_process_memory(self):          # what a new `cladx` process starts with
+        studio_core._LAST_OAUTH_FETCH.clear()
+        studio_core._OAUTH_BACKOFF.clear()
+        studio_core._OAUTH_EMAIL.clear()
+
+    def _shared(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.object(studio_core, "_SHARED_CACHE", Path(tmp.name) / "usage_shared.json")
+        patch.start()
+        self.addCleanup(patch.stop)
+        return Path(tmp.name) / "usage_shared.json"
+
+    def test_separate_processes_share_the_cooldown_and_never_store_the_token(self):
+        shared = self._shared()
+        calls = []
+        ok = {"five_hour": {"utilization": 10, "resets_at": ""}}
+
+        def fake_get(url, token, timeout=10.0):
+            calls.append(url)
+            return ({"account": {"email": "a@x"}}, 200) if url == studio_core._OAUTH_PROFILE_URL else (ok, 200)
+
+        with (mock.patch.object(studio_core, "read_oauth_token", return_value="secret-token-value"),
+              mock.patch.object(studio_core, "_oauth_get_json", side_effect=fake_get)):
+            first = studio_core.fetch_oauth_usage(Path("acct"))
+            self._forget_process_memory()
+            second = studio_core.fetch_oauth_usage(Path("acct"))
+            self._forget_process_memory()
+            third = studio_core.fetch_oauth_usage(Path("acct"), bypass_cooldown=True)
+        self.assertEqual(len(calls), 3)            # profile + usage, then one usage for the forced refresh
+        self.assertEqual((second[0], second[1], second[2]), (first[0], first[1], first[2]))
+        self.assertEqual(third[1], "a@x")          # the name is reused too: no second profile call
+        self.assertNotIn("secret-token-value", shared.read_text(encoding="utf-8"))
+
+    def test_a_signed_out_account_backs_off_across_processes(self):
+        self._shared()
+        calls = []
+        def signed_out(*_a, **_k):
+            calls.append(1)
+            return None, 401
+
+        with (mock.patch.object(studio_core, "read_oauth_token", return_value="tok"),
+              mock.patch.object(studio_core, "_oauth_get_json", side_effect=signed_out)):
+            studio_core.fetch_oauth_usage(Path("acct"))
+            self._forget_process_memory()
+            again = studio_core.fetch_oauth_usage(Path("acct"), bypass_cooldown=True)
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(again[0])
+        self.assertTrue(again[3])
+
     def test_failures_back_off_longer_each_time_and_success_clears_it(self):
         with mock.patch.object(studio_core.time, "monotonic", return_value=1000.0):
             studio_core._note_failure("k", "", "e")

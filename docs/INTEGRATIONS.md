@@ -65,8 +65,9 @@ Poll `cladx list --json` (or `cladx best --json`) every few minutes. Each accoun
 }
 ```
 
-`list` and `best` ask Claude for fresh usage but respect the app's cool-down, so polling more often
-than every 3 minutes only returns the same numbers.
+`list` and `best` ask Claude for fresh usage only when the last reading (by the app or another
+`cladx` run) is over 3 minutes old, and an account that failed or is signed out is left alone for
+its back-off time. Polling more often only returns the same numbers.
 
 ## Start with Windows
 

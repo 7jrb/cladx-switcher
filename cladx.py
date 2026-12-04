@@ -207,9 +207,11 @@ def cmd_warmup_now(args) -> None:
             print("Nothing to do: warm-up is off, or this time slot already ran.")
             return
     else:
-        refs = warmup.parse_account_refs(args.accounts) or warmup.load_settings()["accounts"]
+        typed = warmup.parse_account_refs(args.accounts)
         settings = warmup.load_settings()
-        results = warmup.warm_up(refs, args.message or settings["message"], args.timeout, model=settings["model"])
+        refs = typed or settings["accounts"]
+        results = warmup.warm_up(refs, args.message or settings["message"], args.timeout, model=settings["model"],
+                                 strict=bool(typed))       # a saved, since-removed account is skipped
         if not results:
             sys.exit("No account selected. Use --accounts n|name,...|all (the main account only by name/number).")
     _print_warm_results(results, args.json)
@@ -297,7 +299,7 @@ def cmd_warmup_status(args) -> None:
           f"  wake: {'yes' if settings['wake'] else 'no'}  message: {settings['message']}  model: {settings['model']}")
     print("Accounts: " + ", ".join(_warm_account_names(settings["accounts"], snaps)))
     if settings["per_account"]:
-        for snap in warmup.select_accounts(snaps, settings["accounts"]):
+        for snap in warmup.select_accounts(snaps, settings["accounts"], strict=False):
             at = warmup.time_for(settings, snap.key)
             print(f"  {snap.display_name:<18} {at}  (renews {warmup.renews_at(at)})")
     print(f"Next run: {nxt:%a %Y-%m-%d %H:%M}" if nxt else "Next run: —")
@@ -375,6 +377,8 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")    # session titles can be any script
         except (AttributeError, ValueError):
             pass
+    # list / best / switch best reuse any reading under 3 minutes old, from this or the app's process
+    studio_core.enable_shared_usage_cache(reuse_seconds=180)
     parser = argparse.ArgumentParser(prog="cladx", description="Cladx Switcher from the terminal.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("list", help="accounts and usage")

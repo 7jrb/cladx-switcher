@@ -136,11 +136,13 @@ class BackupAndPinTests(_MetaCase):
         feats.save_work_mode("Work", ["MAX"])
         studio_core.set_studio_pref("autopilot", "auto")
         feats.set_pin("2468")
+        studio_core.set_studio_pref("warmup_last", {"slot": "2026-12-04 05:00", "slots": ["2026-12-04 05:00"]})
         out = self.root / "backup.json"
         self.assertGreaterEqual(feats.export_settings(out), 2)
         text = out.read_text(encoding="utf-8")
         self.assertNotIn('"pin"', text)
         self.assertNotIn("hash", text)
+        self.assertNotIn("warmup_last", text)              # this PC's run record stays on this PC
         feats.delete_work_mode("Work")
         feats.import_settings(out)
         self.assertEqual(feats.work_modes(), {"Work": ["MAX"]})

@@ -200,9 +200,11 @@ def last_run() -> dict:
 
 
 # --- accounts ------------------------------------------------------------------ #
-def select_accounts(snaps: list, refs: list[str]) -> list:
+def select_accounts(snaps: list, refs: list[str], *, strict: bool = True) -> list:
     """Snapshots for `refs` (keys, ALL, "all", list numbers or names). The main account only when
-    named or numbered on its own: ALL never includes it."""
+    named or numbered on its own: ALL never includes it. With strict=False a ref that matches no
+    account (a saved key whose account was since renamed or removed) is skipped instead of raising,
+    so one stale entry never stops the others."""
     picked: list = []
 
     def add(s) -> None:
@@ -235,6 +237,8 @@ def select_accounts(snaps: list, refs: list[str]) -> list:
             found = [s for s in snaps if low in s.display_name.casefold()]
             hit = found[0] if len(found) == 1 else None
         if hit is None:
+            if not strict:
+                continue
             raise ValueError(f"No account matches '{ref}'. Run: cladx list")
         add(hit)
     return picked
@@ -410,7 +414,8 @@ def warm_one(snap, *, message: str = DEFAULT_MESSAGE, model: str = DEFAULT_MODEL
 
 def warm_up(keys: list[str], message: str = DEFAULT_MESSAGE, timeout: float = DEFAULT_TIMEOUT, *,
             model: str = DEFAULT_MODEL, snaps: list | None = None, runner=subprocess.run,
-            retry_delay: float = 0.0, sleep=time.sleep, record: bool = True) -> list[WarmResult]:
+            retry_delay: float = 0.0, sleep=time.sleep, record: bool = True,
+            strict: bool = True) -> list[WarmResult]:
     """Send `message` once from each account in `keys` (refs as in select_accounts).
 
     Results carry ok / code / a short safe detail, never secrets. With `retry_delay` > 0, failures
@@ -418,7 +423,7 @@ def warm_up(keys: list[str], message: str = DEFAULT_MESSAGE, timeout: float = DE
     """
     if snaps is None:
         snaps = studio_core.list_account_snapshots(fetch_usage=False, use_disk_cache=False)
-    targets = select_accounts(snaps, keys)
+    targets = select_accounts(snaps, keys, strict=strict)
     if not targets:
         return []
 
@@ -543,7 +548,8 @@ def is_due(now: datetime | None = None, settings: dict | None = None) -> bool:
 def slot_accounts(settings: dict, slot: str, snaps: list) -> list[str]:
     """Keys of the saved accounts whose warm-up time is the time of `slot`."""
     hhmm = slot.split()[1] if " " in slot else slot
-    return [s.key for s in select_accounts(snaps, settings["accounts"]) if time_for(settings, s.key) == hhmm]
+    return [s.key for s in select_accounts(snaps, settings["accounts"], strict=False)
+            if time_for(settings, s.key) == hhmm]
 
 
 def run_scheduled(now: datetime | None = None, *, require_slot: bool = False, **kw) -> list[WarmResult] | None:

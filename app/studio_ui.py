@@ -2723,6 +2723,8 @@ def _run_uninstall(quiet: bool = False) -> int:
         probe.waitForBytesWritten(250)
         probe.disconnectFromServer()
         time.sleep(1.5)
+    if not keep:                                 # an open account would be half-deleted
+        studio_core.close_isolated_accounts()
     install_core.uninstall(target, keep_accounts=keep)
     install_core.schedule_folder_removal(target, keep)
     return 0
@@ -2731,6 +2733,7 @@ def _run_uninstall(quiet: bool = False) -> int:
 def main() -> int:
     studio_core.sanitize_inherited_env()   # before anything reads paths or launches Claude
     engine.initialize_runtime()
+    studio_core.enable_shared_usage_cache()   # one request rhythm shared with `cladx` commands
     _claim_taskbar_identity()
     app = QApplication(sys.argv)
     app.setWindowIcon(studio_widgets.build_studio_app_icon())

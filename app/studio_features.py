@@ -307,7 +307,9 @@ def search_sessions(sessions, query: str, *, deep: bool = False, progress=None, 
 
 # --- settings backup --------------------------------------------------------- #
 _BACKUP_BUCKETS = ("aliases", "colors", "badges", "notes", "plans", "work_modes", "project_accounts", "prefs")
-_PRIVATE_PREFS = ("pin",)
+# never in a backup: the PIN, and this PC's own run records (another PC's warm-up claims would
+# otherwise mark tonight's slots as already done here)
+_PRIVATE_PREFS = ("pin", "warmup_last", "update_last_check")
 
 
 def export_settings(path: Path) -> int:

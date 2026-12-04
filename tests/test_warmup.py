@@ -240,6 +240,23 @@ class ScheduleTests(_Case):
         self.assertEqual(warmup.renews_at("23:00"), "04:00")
         self.assertEqual(warmup.spread_times("23:30", 3), ["23:30", "00:30", "01:30"])
 
+    def test_a_removed_or_renamed_account_never_stops_the_others(self):
+        warmup.save_settings(self._settings(accounts=["PRO", "GoneAfterRename"]))
+        res = warmup.run_if_due(datetime(2026, 12, 4, 5, 2), snaps=self.snaps, runner=fake_cli(), retry_delay=0)
+        self.assertEqual([r.key for r in res], ["PRO"])
+        with self.assertRaises(ValueError):                      # typed by hand: still an error
+            warmup.select_accounts(self.snaps, ["GoneAfterRename"])
+
+    def test_rename_and_delete_keep_the_warmup_selection_in_step(self):
+        warmup.save_settings(self._settings(accounts=["PRO", "MAX"], per_account=True,
+                                            times={"PRO": "05:00", "MAX": "06:00"}))
+        studio_core._rekey_account_links("PRO", "WORK")
+        s = warmup.load_settings()
+        self.assertEqual((s["accounts"], s["times"]), (["WORK", "MAX"], {"WORK": "05:00", "MAX": "06:00"}))
+        studio_core._cleanup_profile_meta("MAX")
+        s = warmup.load_settings()
+        self.assertEqual((s["accounts"], s["times"]), (["WORK"], {"WORK": "05:00"}))
+
     def test_disabled_schedule_never_runs(self):
         warmup.save_settings(self._settings(enabled=False))
         self.assertIsNone(warmup.run_scheduled(datetime(2026, 12, 4, 5, 0), snaps=self.snaps,

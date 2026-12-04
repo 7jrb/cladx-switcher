@@ -576,6 +576,13 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         refresh = getattr(self._win, "refresh_accounts", None)
         if callable(refresh):
             refresh(fetch_usage=False)
+        try:                                  # the Windows task must match the imported warm-up
+            import warmup
+
+            warmup.apply_schedule(warmup.load_settings())
+        except Exception as exc:
+            studio_ui.warn(self, tr('التسخين المجدول'), tr('خطأ: {0}', str(exc)))
+            return
         studio_ui.notify(self, tr('تم'), tr('استُوردت الإعدادات.'))
 
 
