@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TevadYt/cladx-switcher-releases/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.1-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.1-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a></p>
@@ -46,7 +46,7 @@
 
 ## التثبيت
 
-حمّل **`CladxSwitcher-Setup-1.0.1.exe`** من [آخر إصدار](https://github.com/TevadYt/cladx-switcher-releases/releases/latest) وشغّله.
+حمّل **`CladxSwitcher-Setup-1.0.1.exe`** من [آخر إصدار](https://github.com/TevadYt/cladx-switcher/releases/latest) وشغّله.
 يثبّت لحسابك فقط (بدون صلاحيات مدير)، ويضيف اختصاراً في قائمة ابدأ، ويتحدّث في مكانه بدون أن يلمس حساباتك.
 قد يظهر ويندوز رسالة «Windows protected your PC» لأن البرنامج جديد وغير موقّع: اختر **More info ← Run anyway**.
 

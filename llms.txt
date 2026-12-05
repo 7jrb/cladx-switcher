@@ -19,7 +19,7 @@ It is an independent project, not affiliated with Anthropic. Everything runs loc
 
 ## Links
 
-- [Download the Windows installer](https://github.com/TevadYt/cladx-switcher-releases/releases/latest): `CladxSwitcher-Setup-<version>.exe`, per-user, no admin rights.
+- [Download the Windows installer](https://github.com/TevadYt/cladx-switcher/releases/latest): `CladxSwitcher-Setup-<version>.exe`, per-user, no admin rights.
 - [Source code](https://github.com/TevadYt/cladx-switcher)
 - [README](https://github.com/TevadYt/cladx-switcher/blob/main/README.md)
 - [Arabic README](https://github.com/TevadYt/cladx-switcher/blob/main/README.ar.md)

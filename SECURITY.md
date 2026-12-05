@@ -11,4 +11,4 @@ repository instead, so it stays private until a fix is out.
 ## Supported versions
 
 Only the latest release gets fixes. Download it from the
-[releases page](https://github.com/TevadYt/cladx-switcher-releases/releases/latest).
+[releases page](https://github.com/TevadYt/cladx-switcher/releases/latest).

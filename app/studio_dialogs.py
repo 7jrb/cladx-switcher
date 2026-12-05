@@ -40,7 +40,7 @@ DEFAULT_USAGE_INTERVAL_MIN = 3
 INK, MUTED, FAINT = "#F6EEDF", "#8F877D", "#5E5750"
 EMBER, EMBER_HOT, CHAMPAGNE = "#E97851", "#F09A80", "#D8B98A"
 
-GITHUB_URL = "https://github.com/TevadYt/cladx-switcher-releases"
+GITHUB_URL = "https://github.com/TevadYt/cladx-switcher"
 DISCORD_NAME = "@7jrb"
 DISCORD_URL = "https://discord.com/users/160827069205446658"
 

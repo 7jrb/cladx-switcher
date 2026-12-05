@@ -249,7 +249,7 @@ def register(target: Path, version: str, size_bytes: int) -> None:
                             ("DisplayIcon", f"{exe},0"), ("InstallLocation", str(target)),
                             ("UninstallString", f'"{exe}" --uninstall'),
                             ("QuietUninstallString", f'"{exe}" --uninstall --quiet'),
-                            ("URLInfoAbout", "https://github.com/TevadYt/cladx-switcher-releases")):
+                            ("URLInfoAbout", "https://github.com/TevadYt/cladx-switcher")):
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
         winreg.SetValueEx(key, "EstimatedSize", 0, winreg.REG_DWORD, size_bytes // 1024)
         for flag in ("NoModify", "NoRepair"):
