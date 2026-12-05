@@ -9,6 +9,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -333,6 +334,24 @@ class StudioCoreTests(unittest.TestCase):
             Path(res["dest_file"]).write_text(json.dumps(stripped), encoding="utf-8")
             res2 = studio_core.compact_relay_code_session(sessions[0], "Work")
             self.assertEqual(res2["status"], "already_exists")
+            self.assertEqual(res2["dest_file"], res["dest_file"])
+            self.assertTrue(res2["title"].startswith("مشروع تجريبي"))
+            self.assertFalse(res2["existing_archived"])
+            self.assertFalse(res2["existing_stale"])        # the source has not moved on since the copy
+
+            # The source keeps going and the old copy gets archived: the answer says both, and
+            # force writes a fresh copy beside it instead of refusing.
+            Path(res["dest_file"]).parent.joinpath("archived-sessions.idx").write_text(
+                json.dumps({"v": 1, "archived": [Path(res["dest_file"]).stem]}), encoding="utf-8")
+            later = replace(sessions[0], sort_ts=time.time() + 3600)
+            res3 = studio_core.compact_relay_code_session(later, "Work")
+            self.assertEqual(res3["status"], "already_exists")
+            self.assertTrue(res3["existing_archived"])
+            self.assertTrue(res3["existing_stale"])
+            res4 = studio_core.compact_relay_code_session(later, "Work", force=True)
+            self.assertEqual(res4["status"], "copied")
+            self.assertNotEqual(res4["dest_file"], res["dest_file"])
+            self.assertTrue(Path(res["dest_file"]).is_file())  # the old copy is left alone
             all_after = studio_core.list_code_sessions(include_metrics=True)
             work_sess = next(s for s in all_after if s.source_key == "Work")
             self.assertTrue(work_sess.is_compact)

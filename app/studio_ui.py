@@ -1021,18 +1021,38 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             distilled = dict(self._distilled, seed_user_text=seed)
             mode = "compact"
 
-        def work():
+        target_name = target.display_name if target else target_key
+
+        def work(force: bool = False):
             if mode == "compact":
                 res = studio_core.compact_relay_code_session(
                     sess, target_key, model_override=model_ov, effort_override=effort_ov,
-                    distilled=distilled, detail=detail)
-                return res["status"], int(res.get("raw_tokens") or 0), int(res.get("distilled_est_tokens") or 0)
-            return studio_core.relay_code_session(sess, target_key), 0, 0
+                    distilled=distilled, detail=detail, force=force)
+                return res["status"], int(res.get("raw_tokens") or 0), int(res.get("distilled_est_tokens") or 0), res
+            return studio_core.relay_code_session(sess, target_key), 0, 0, {}
 
         def done(result) -> None:
-            status, before, after = result
-            if status == "already_exists":
+            status, before, after, res = result
+            if status == "already_exists" and mode != "compact":
                 notify(self, tr('موجودة مسبقاً'), tr('هذه الجلسة منقولة مسبقاً إلى الحساب.'))
+                return
+            if status == "already_exists":
+                # Say WHICH copy is there: it is often an older snapshot under the source's old
+                # auto-title, so "already moved" alone sent people looking for a session they could not find.
+                text = tr('يوجد في {0} نسخة سابقة من هذه الجلسة باسم «{1}» ({2}).',
+                          target_name, str(res.get("title") or sess.title), str(res.get("existing_created") or ""))
+                if res.get("existing_archived"):
+                    text += "\n" + tr('هذه النسخة مؤرشفة، لذلك لا تظهر في قائمة الجلسات.')
+                if res.get("existing_stale"):
+                    text += "\n" + tr('الجلسة الأصلية استمرت بعدها، فالنسخة قديمة.')
+                text += "\n\n" + tr('نقلها من جديد بملخص محدّث؟')
+                box = build_brand_box(self, "question", tr('موجودة مسبقاً'), text, QMessageBox.StandardButton.NoButton)
+                again = box.addButton(tr('نقل من جديد'), QMessageBox.ButtonRole.AcceptRole)
+                box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
+                box.setDefaultButton(again)
+                box.exec()
+                if box.clickedButton() is again:
+                    self._run(lambda: work(force=True), done)
                 return
             if status != "copied":
                 notify(self, tr('تم التخطي'), tr('هذه الجلسة محذوفة في الحساب الهدف.'))

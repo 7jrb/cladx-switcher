@@ -2168,6 +2168,18 @@ def _existing_compact_relay(session: CodeSessionEntry, dest_org_dir: Path) -> tu
     return None
 
 
+def _relay_copy_archived(dest_org_dir: Path, item: Path, data: dict) -> bool:
+    """True when Claude hides this copy: archived in the session itself or in the folder's index."""
+    if data.get("isArchived") is True:
+        return True
+    try:
+        idx = json.loads((dest_org_dir / "archived-sessions.idx").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    archived = idx.get("archived") if isinstance(idx, dict) else None
+    return isinstance(archived, list) and item.stem in archived
+
+
 def relay_target_ready(snap: AccountSnapshot) -> bool:
     """True once the account has opened its Code tab (relayed sessions need its folder)."""
     try:
@@ -2236,8 +2248,12 @@ def compact_relay_code_session(
     title_suffix: str = " (خفيف)",
     distilled: dict | None = None,
     detail: str = DEFAULT_RELAY_DETAIL,
+    force: bool = False,
 ) -> dict[str, object]:
     """Create a fresh ultra-lightweight distilled Code session for `target_key`.
+
+    An earlier compact copy in the target makes this return status "already_exists" (with that
+    copy's title and date) unless `force`, which writes a new, up-to-date copy beside it.
 
     Never modifies the source session, avoids replaying bloated tool_result history
     into the target account's prompt cache, and optionally tunes model/effort.
@@ -2245,13 +2261,19 @@ def compact_relay_code_session(
     """
     dest_acct, dest_org, dest_org_dir = _resolve_target_session_dir(session, target_key)
 
-    existing = _existing_compact_relay(session, dest_org_dir)
+    existing = None if force else _existing_compact_relay(session, dest_org_dir)
     if existing is not None:
         item, data = existing
+        created_text, created_ts = format_session_timestamp(data.get("createdAt"))
         return {
             "status": "already_exists",
             "dest_file": str(item),
             "title": str(data.get("title") or session.title),
+            "existing_created": created_text,
+            # The source kept going after this copy was made: the copy is an old snapshot,
+            # often under the source's old auto-title, so the user does not recognise it.
+            "existing_stale": bool(created_ts and session.sort_ts and session.sort_ts > created_ts + 60),
+            "existing_archived": _relay_copy_archived(dest_org_dir, item, data),
             "raw_tokens": session.raw_tokens,
             "distilled_est_tokens": 0,
         }

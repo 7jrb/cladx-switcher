@@ -107,10 +107,16 @@ def window_out(win: QWidget, then, sink: int = 10, ms: int = CLOSE_MS) -> None:
     group.addAnimation(_prop(win, b"pos", start, start + QPoint(0, sink), ms,
                              QEasingCurve.Type.InCubic, parent=group))
 
-    def finish():
+    def close_now():
         then()
         win.move(start)                  # a reopened dialog comes back where it was
         win.setWindowOpacity(1.0)
+
+    def finish():
+        # Never end a dialog's exec() from inside the finished signal of an animation that deletes
+        # itself (DeleteWhenStopped): with PySide6 6.12 the app then dies with an access violation
+        # a moment later, which looked like "clicking OK/X closes the whole studio".
+        QTimer.singleShot(0, close_now)
 
     group.finished.connect(finish)
     _keep(win, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)

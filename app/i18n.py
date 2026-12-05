@@ -385,6 +385,12 @@ EN.update({
     'الموديل: {0} · الجهد: {1}': 'Model: {0} · Effort: {1}',
     'تم النقل': 'Moved',
     'هذه الجلسة منقولة مسبقاً إلى الحساب.': 'This session was already moved to that account.',
+    'يوجد في {0} نسخة سابقة من هذه الجلسة باسم «{1}» ({2}).':
+        '{0} already has an earlier copy of this session, named “{1}” ({2}).',
+    'هذه النسخة مؤرشفة، لذلك لا تظهر في قائمة الجلسات.': 'That copy is archived, so it does not show in the session list.',
+    'الجلسة الأصلية استمرت بعدها، فالنسخة قديمة.': 'The original session kept going after that, so the copy is out of date.',
+    'نقلها من جديد بملخص محدّث؟': 'Move it again with an up-to-date summary?',
+    'نقل من جديد': 'Move again',
     'نُسخت الجلسة إلى الحساب.': 'The session was copied to the account.',
     'هذه الجلسة موجودة في الحساب.': 'This session already exists in that account.',
     'هذه الجلسة محذوفة في الحساب الهدف.': 'This session was deleted in the target account.',

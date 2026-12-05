@@ -2,6 +2,8 @@
   <img src="docs/images/banner.jpg" alt="Cladx Switcher — Every Claude account. One switcher." width="100%">
 </p>
 
+<h1 align="center">Cladx Switcher</h1>
+
 <p align="center">
   <b>Every Claude Desktop account open at once, every limit at a glance,<br>
   and your Claude Code session moves on when one runs out.</b>
@@ -24,65 +26,71 @@
   <a href="#command-line">Command line</a> ·
   <a href="#privacy-and-safety">Privacy</a> ·
   <a href="#faq">FAQ</a><!-- source-only --> ·
-  <a href="#project-layout">Layout</a><!-- /source-only -->
+  <a href="#project-layout">Layout</a><!-- /source-only --> ·
+  <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
   <img src="docs/images/motion.gif" alt="The Cladx Switcher dashboard: account cards with live 5-hour and weekly usage rings" width="820">
 </p>
 
+**Cladx Switcher is a free, open-source Windows app for people who use more than one Claude account.**
 Claude Desktop runs one account at a time. Cladx Switcher gives each of your accounts its own
-isolated window, all open together, and shows how much of every limit is left.
+isolated window, all open together, and shows how much of every 5-hour and weekly usage limit is left.
+When one account hits its limit, your Claude Code session continues in another.
 Your current sign-in stays the **Main** account and is never touched.
+
+**Who it is for:** anyone with several Claude Pro, Max or Team accounts (work and personal, or one
+per client), and Claude Code users who keep running into "usage limit reached" mid-task.
 
 ## Features
 
-<img src="docs/images/sections/section-glance.svg" width="100%" alt="01 Every account at a glance">
+<h3><img src="docs/images/sections/section-glance.svg" width="100%" alt="01 · See every Claude account's 5-hour and weekly usage limits at a glance"></h3>
 
 <p align="center">Live 5-hour and weekly rings for every account, and the one with the most room is always named.</p>
 <p align="center"><img src="docs/images/hero.jpg" width="760" alt="Dashboard with six accounts"></p>
 
-<img src="docs/images/sections/section-relay.svg" width="100%" alt="02 Move a session to another account">
+<h3><img src="docs/images/sections/section-relay.svg" width="100%" alt="02 · Move a Claude Code session to another account"></h3>
 
 <p align="center">Continue a Claude Code session in another account, as a compact summary (about 95% fewer tokens) or a full copy. The original stays, and every move can be undone.</p>
 <p align="center"><img src="docs/images/relay.jpg" width="760" alt="Moving a session from PRO to ULTRA"></p>
 
-<img src="docs/images/sections/section-autopilot.svg" width="100%" alt="03 Autopilot when a limit hits">
+<h3><img src="docs/images/sections/section-autopilot.svg" width="100%" alt="03 · Autopilot: continue automatically when a usage limit is reached"></h3>
 
 <p align="center">A session stops on a limit? It moves to the best account: ask first, automatic, or off.</p>
 <p align="center"><img src="docs/images/autopilot.jpg" width="760" alt="Autopilot card: PRO hit its limit"></p>
 
-<img src="docs/images/sections/section-forecast.svg" width="100%" alt="04 History, resets and forecast">
+<h3><img src="docs/images/sections/section-forecast.svg" width="100%" alt="04 · Usage history, reset times and weekly forecast"></h3>
 
 <p align="center">Two weeks of daily usage, every reset time, and whether the week will last at this pace.</p>
 <p align="center"><img src="docs/images/forecast.jpg" width="760" alt="Usage history and forecast"></p>
 
-<img src="docs/images/sections/section-search.svg" width="100%" alt="05 Search every account at once">
+<h3><img src="docs/images/sections/section-search.svg" width="100%" alt="05 · Search conversations across every Claude account"></h3>
 
 <p align="center">Find any conversation by a word in it, across all accounts, then open or move it.</p>
 <p align="center"><img src="docs/images/search.jpg" width="760" alt="Searching conversations across accounts"></p>
 
-<img src="docs/images/sections/section-modes.svg" width="100%" alt="06 Work modes and project binding">
+<h3><img src="docs/images/sections/section-modes.svg" width="100%" alt="06 · Work modes and project-to-account binding"></h3>
 
 <p align="center">Open a group of accounts in one click, and tie a project folder to the account that continues it.</p>
 <p align="center"><img src="docs/images/work-modes.jpg" width="760" alt="Work modes"></p>
 
-<img src="docs/images/sections/section-pin.svg" width="100%" alt="07 PIN lock and settings backup">
+<h3><img src="docs/images/sections/section-pin.svg" width="100%" alt="07 · PIN lock and settings backup"></h3>
 
 <p align="center">Lock the app with a PIN. Export and import your settings; the PIN never leaves.</p>
 <p align="center"><img src="docs/images/pin.jpg" width="760" alt="PIN lock"></p>
 
-<img src="docs/images/sections/section-floating.svg" width="100%" alt="08 Floating bar, tray and hotkeys">
+<h3><img src="docs/images/sections/section-floating.svg" width="100%" alt="08 · Floating bar, tray icon and global hotkeys"></h3>
 
 <p align="center">An always-on-top bar, a tray ring for the best account, and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> to jump to any account.</p>
 <p align="center"><img src="docs/images/floating-bar.jpg" width="760" alt="Floating bar"></p>
 
-<img src="docs/images/sections/section-tokens.svg" width="100%" alt="09 Token usage for every account">
+<h3><img src="docs/images/sections/section-tokens.svg" width="100%" alt="09 · Token usage per account: today, 7 days, 30 days, all time"></h3>
 
 <p align="center">Tokens per account and in total, for today, 7 days, 30 days or all time. Counted on your PC only.</p>
 <p align="center"><img src="docs/images/tokens.jpg" width="760" alt="Token usage across all accounts"></p>
 
-<img src="docs/images/sections/section-warmup.svg" width="100%" alt="10 Warm-up while you sleep">
+<h3><img src="docs/images/sections/section-warmup.svg" width="100%" alt="10 · Warm-up: start the 5-hour window before you wake up"></h3>
 
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
@@ -139,6 +147,48 @@ Every command takes `--json`. Recipes for PowerToys, AutoHotkey and the status l
 <summary><b>Will it sign me out of Claude Desktop?</b></summary>
 
 No. Main is never modified, and each added account stays signed in like a normal install.
+</details>
+
+<details>
+<summary><b>How do I use multiple Claude accounts at the same time on Windows?</b></summary>
+
+Install Cladx Switcher, press <b>Add account</b> and sign in once in the new window. Each account
+gets its own isolated Claude Desktop profile, so all of them stay open and signed in side by side.
+</details>
+
+<details>
+<summary><b>What happens when Claude says "usage limit reached"?</b></summary>
+
+Cladx Switcher shows which of your accounts has the most room left. For Claude Code it can move the
+session there, as a compact summary (about 95% fewer tokens) or a full copy, and Autopilot can do
+it for you. The original session is kept, and every move can be undone.
+</details>
+
+<details>
+<summary><b>Can I see when my Claude limit resets?</b></summary>
+
+Yes. Every account shows its 5-hour and weekly usage, the exact reset times, two weeks of history,
+and whether the week will last at your current pace.
+</details>
+
+<details>
+<summary><b>Does it work with Claude Code?</b></summary>
+
+Yes. It lists your Claude Code sessions, moves them between accounts, counts their tokens, and
+adds a <code>cladx statusline</code> command for Claude Code's status line.
+</details>
+
+<details>
+<summary><b>Is it safe? Does it send my data anywhere?</b></summary>
+
+Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to
+claude.ai for itself. Sign-in data is never logged or exported, and the source code is open.
+</details>
+
+<details>
+<summary><b>Is it free? Does it work on macOS or Linux?</b></summary>
+
+It is free and MIT-licensed. It runs on Windows 10 and 11 only.
 </details>
 
 <details>
