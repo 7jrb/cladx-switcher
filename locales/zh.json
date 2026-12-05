@@ -463,5 +463,8 @@
   "Equivalent cost at API prices": "按 API 价格的等价费用",
   "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "同样的 token 按 API 价格计算的费用，每种按各自价格。用于比较账户，并非账单。",
   "Equivalent cost": "等价费用",
-  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "“缓存读取”是以约 5% 输入价格复用的上下文，所以总数增长很快。等价费用按各自价格加权每种 token。"
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "“缓存读取”是以约 5% 输入价格复用的上下文，所以总数增长很快。等价费用按各自价格加权每种 token。",
+  "Limit reached": "已达上限",
+  "Move & continue": "转移并继续",
+  "Not now": "以后再说"
 }

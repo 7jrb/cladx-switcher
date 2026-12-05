@@ -282,6 +282,9 @@ def _account_icon(snap, size: int = 18) -> QIcon:
     return QIcon(pix)
 
 
+LIMIT_SNOOZE_SECONDS = 30 * 60          # after Cancel, the same session does not ask again for this long
+
+
 # --- Background Workers ---------------------------------------------------- #
 class RefreshWorker(QObject):
     finished = Signal(list, bool)
@@ -1551,6 +1554,8 @@ class StudioWindow(QMainWindow):
         self._reminded: set[tuple] = set()       # (key, day) sign-in reminders already shown
         self._autopilot_busy = False             # one automatic move at a time
         self._toast = None                       # the autopilot card on screen, if any
+        self._toast_cli = ""                     # ...and the session it is about
+        self._limit_snoozed: dict[str, float] = {}   # session -> when the user said Cancel to it
         self._locked = False                     # PIN lock engaged (set again whenever the studio hides)
 
         self._spin_timer = QTimer(self)
@@ -1922,6 +1927,10 @@ class StudioWindow(QMainWindow):
         """
         import studio_features
 
+        now = time.time()
+        hits = [h for h in hits if now - self._limit_snoozed.get(h[0], 0.0) > LIMIT_SNOOZE_SECONDS]
+        if not hits or (self._toast is not None and self._toast_cli == hits[0][0]):
+            return                                   # told to leave it alone, or already on screen
         cli, title, source_key = hits[0]
         source = next((s for s in self._snapshots if s.key == source_key), None)
         mode = studio_features.autopilot_mode()
@@ -1979,7 +1988,7 @@ class StudioWindow(QMainWindow):
                              ("open", best.key) if best is not None else None)
 
     # --- autopilot --- #
-    def _offer_autopilot(self, sess, target, *, countdown: bool) -> None:
+    def _offer_autopilot(self, sess, target, *, countdown: bool, stopped: bool = True) -> None:
         import studio_extras
         import studio_features
 
@@ -1988,16 +1997,16 @@ class StudioWindow(QMainWindow):
         source = next((s for s in self._snapshots if s.key == sess.source_key), None)
         src_name = source.display_name if source else sess.source_name
         seconds = studio_features.autopilot_countdown() if countdown else 0
-        if countdown:
-            text = tr('«{0}» توقفت في {1}. ستُنقل إلى {2} وتُفتح هناك خلال {3} ثوانٍ.',
-                      sess.title, src_name, target.display_name, seconds)
-        else:
-            text = tr('«{0}» توقفت في {1}. انقلها إلى {2} وأكمل من حيث وقفت؟', sess.title, src_name, target.display_name)
-        toast = studio_extras.AutopilotToast(tr('{0} وصل إلى حده', src_name), text,
-                                             tr('انقلها الآن'), seconds=seconds)
+        title = tr('وصل للحد') if stopped else tr('نقل الجلسة')
+        toast = studio_extras.AutopilotToast(
+            title, sess.title, src_name, target.display_name,
+            tr('انقلها الآن') if countdown else tr('انقل وأكمل'),
+            seconds=seconds, dismiss=tr('ليس الآن'))
         toast.accepted.connect(lambda: self._run_autopilot(sess, target.key))
+        toast.dismissed.connect(lambda: self._limit_snoozed.__setitem__(sess.cli_session_id, time.time()))
         toast.destroyed.connect(lambda *_: setattr(self, "_toast", None))
         self._toast = toast
+        self._toast_cli = sess.cli_session_id
         toast.popup()
 
     def _run_autopilot(self, sess, target_key: str) -> None:
@@ -2050,7 +2059,7 @@ class StudioWindow(QMainWindow):
         if target is None:
             self._on_open_relay(session_cli=sess.cli_session_id)
             return
-        self._offer_autopilot(sess, target, countdown=False)
+        self._offer_autopilot(sess, target, countdown=False, stopped=False)
 
     # --- reminders & report --- #
     def _remind_sign_ins(self, snapshots: list[studio_core.AccountSnapshot]) -> None:

@@ -6,6 +6,7 @@ looked at, and only their last few kilobytes are read. No network, no tokens.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import time
@@ -90,8 +91,30 @@ def scan(seen: set[str], now: float | None = None, root: Path | None = None) -> 
             marker = f"{cli}@{int(mtime)}"
             if marker in seen:
                 continue
+            seen.add(marker)
             rec = last_record(Path(e.path))
-            if rec is not None and rec.get("type") == "assistant" and _is_limit_notice(rec):
-                seen.add(marker)
-                hits.append(cli)
+            if rec is None or rec.get("type") != "assistant" or not _is_limit_notice(rec):
+                continue
+            # One stop is one notice. The file's time alone is not enough: Claude keeps writing other
+            # records after a stop (so the time moves on), and a fork or copy starts with the old stop.
+            stamp = _notice_time(rec)
+            if stamp is not None and now - stamp > RECENT_SECONDS:
+                continue                                    # an old stop, only touched or copied now
+            key = f"notice:{rec.get('uuid')}" if rec.get("uuid") else ""
+            if key and key in seen:
+                continue
+            if key:
+                seen.add(key)
+            hits.append(cli)
     return hits
+
+
+def _notice_time(rec: dict) -> float | None:
+    """When Claude wrote the notice (its own timestamp), or None if it has none."""
+    raw = str(rec.get("timestamp") or "")
+    if not raw:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None

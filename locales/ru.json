@@ -463,5 +463,8 @@
   "Equivalent cost at API prices": "Эквивалентная стоимость по ценам API",
   "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "Сколько стоили бы те же токены по ценам API, каждый вид по своей цене. Для сравнения аккаунтов, это не счёт.",
   "Equivalent cost": "Эквивалентная стоимость",
-  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "«Чтение кэша» — повторно используемый контекст примерно за 5% цены ввода, поэтому сумма растёт быстро. Эквивалентная стоимость взвешивает каждый вид по его цене."
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "«Чтение кэша» — повторно используемый контекст примерно за 5% цены ввода, поэтому сумма растёт быстро. Эквивалентная стоимость взвешивает каждый вид по его цене.",
+  "Limit reached": "Лимит исчерпан",
+  "Move & continue": "Перенести и продолжить",
+  "Not now": "Не сейчас"
 }

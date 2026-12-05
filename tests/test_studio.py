@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import base64
+import datetime
 import json
 import os
 import sqlite3
@@ -1091,6 +1092,40 @@ class LimitWatchTests(unittest.TestCase):
             self.assertEqual(limit_watch.scan(seen, root=Path(tmp)), [])            # already there: no notice
             (proj / "new.jsonl").write_text(json.dumps(self._notice(error="rate_limit")) + "\n", encoding="utf-8")
             self.assertEqual(limit_watch.scan(seen, root=Path(tmp)), ["new"])       # a stop after opening: told
+
+    def test_a_stop_is_told_once_even_when_the_file_changes_or_is_copied(self):
+        import limit_watch
+
+        now = time.time()
+        stamp = datetime.datetime.fromtimestamp(now - 60, datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+        stop = json.dumps(self._notice(error="rate_limit", uuid="u-1", timestamp=stamp)) + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            f = proj / "abc.jsonl"
+            f.write_text(stop, encoding="utf-8")
+            seen: set = set()
+            self.assertEqual(limit_watch.scan(seen, now=now, root=Path(tmp)), ["abc"])
+            # Claude writes another (non-message) record later: the file time moves, the stop is the same
+            with f.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"type": "system", "subtype": "stop_hook"}) + "\n")
+            os.utime(f, (now + 5, now + 5))
+            self.assertEqual(limit_watch.scan(seen, now=now + 5, root=Path(tmp)), [])
+            # a fork copies the transcript, stop included
+            (proj / "fork.jsonl").write_text(stop, encoding="utf-8")
+            self.assertEqual(limit_watch.scan(seen, now=now + 6, root=Path(tmp)), [])
+
+    def test_an_old_stop_touched_later_stays_quiet(self):
+        import limit_watch
+
+        old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=11)).isoformat()
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "late.jsonl").write_text(
+                json.dumps(self._notice(error="rate_limit", uuid="u-2", timestamp=old)) + "\n", encoding="utf-8")
+            seen: set = {limit_watch.PRIMED}
+            self.assertEqual(limit_watch.scan(seen, root=Path(tmp)), [])
 
 
 class UpdateTests(unittest.TestCase):

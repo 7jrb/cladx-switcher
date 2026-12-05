@@ -463,5 +463,8 @@
   "Equivalent cost at API prices": "API 価格での相当コスト",
   "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "同じトークンを API 価格で支払った場合の金額（種類ごとの価格で計算）。アカウントの比較用で、請求額ではありません。",
   "Equivalent cost": "相当コスト",
-  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "「キャッシュ読み取り」は入力価格の約 5% で再利用されるコンテキストのため、合計がすぐに大きくなります。相当コストは種類ごとに価格で重み付けします。"
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "「キャッシュ読み取り」は入力価格の約 5% で再利用されるコンテキストのため、合計がすぐに大きくなります。相当コストは種類ごとに価格で重み付けします。",
+  "Limit reached": "上限に達しました",
+  "Move & continue": "移して続ける",
+  "Not now": "後で"
 }

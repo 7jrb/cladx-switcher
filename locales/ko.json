@@ -463,5 +463,8 @@
   "Equivalent cost at API prices": "API 가격 기준 환산 비용",
   "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "같은 토큰을 API 가격으로 냈을 때의 비용(종류별 가격 적용). 계정 비교용이며 청구서가 아닙니다.",
   "Equivalent cost": "환산 비용",
-  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "‘캐시 읽기’는 입력 가격의 약 5%로 재사용되는 컨텍스트라 합계가 빠르게 커집니다. 환산 비용은 종류별 가격으로 가중합니다."
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "‘캐시 읽기’는 입력 가격의 약 5%로 재사용되는 컨텍스트라 합계가 빠르게 커집니다. 환산 비용은 종류별 가격으로 가중합니다.",
+  "Limit reached": "한도 도달",
+  "Move & continue": "옮기고 계속",
+  "Not now": "나중에"
 }

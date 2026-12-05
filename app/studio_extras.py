@@ -1,6 +1,6 @@
 """Windows for the second wave of features (logic in studio_features.py):
 
-    AutopilotToast          corner card: "moving X to ULTRA in 10 s" with Move now / Cancel
+    AutopilotToast          frosted corner card: source -> target, Move / Not now (optional countdown)
     tray_ring_icon          tray icon with a ring showing the best account's remaining quota
     SyncSetupDialog         copy MCP servers + Desktop extensions from one account to others
     WorkModesDialog         named groups of accounts opened together
@@ -70,14 +70,36 @@ def _title(text: str, size: int = 15) -> QLabel:
 
 
 # --- autopilot toast ---------------------------------------------------------- #
+def _elide(text: str, limit: int) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _blurred(pix: QPixmap) -> QPixmap:
+    """A soft blur: shrink hard, then grow back smoothly (twice), the cheap way to frost glass."""
+    w, h = pix.width(), pix.height()
+    out = pix
+    for factor in (14, 6):
+        out = out.scaled(max(1, w // factor), max(1, h // factor), Qt.AspectRatioMode.IgnoreAspectRatio,
+                         Qt.TransformationMode.SmoothTransformation)
+        out = out.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return out
+
+
 class AutopilotToast(QWidget):
-    """A small card in the screen corner. With `seconds` it counts down and then accepts by itself;
-    without, it waits for the user. Emits `accepted` or `dismissed`, once."""
+    """A frosted-glass card in the screen corner: who stopped, where it goes, one session line, two
+    buttons. With `seconds` it counts down and then accepts by itself; without, it waits.
+    Emits `accepted` or `dismissed`, once."""
 
     accepted = Signal()
     dismissed = Signal()
 
-    def __init__(self, title: str, text: str, action: str, *, seconds: int = 0, art: str = "relay_orb.png"):
+    SHADOW = 14             # room around the card for its shadow
+    RADIUS = 18
+    WIDTH = 400
+
+    def __init__(self, title: str, session: str, source: str, target: str, action: str, *,
+                 seconds: int = 0, dismiss: str = "", art: str = "relay_orb.png"):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -87,82 +109,185 @@ class AutopilotToast(QWidget):
         self._done = False
         self._total = max(0, int(seconds)) * 1000
         self._left = self._total
+        self._backdrop: QPixmap | None = None
+        self._in_anim = None
+        self._out_anim = None
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(10, 10, 10, 10)
-        card = QFrame()
-        card.setObjectName("ToastCard")
-        card.setStyleSheet(
-            "#ToastCard { background-color: #151214; border: 1px solid rgba(233,120,81,0.55);"
-            " border-radius: 16px; }")
-        outer.addWidget(card)
-        row = QHBoxLayout(card)
-        row.setContentsMargins(14, 12, 14, 12)
-        row.setSpacing(12)
-        art_lbl = QLabel()
-        pix = studio_widgets.load_asset_pixmap(art, 46)
+        m = self.SHADOW
+        col = QVBoxLayout(self)
+        col.setContentsMargins(m + 16, m + 14, m + 16, m + 14)
+        col.setSpacing(10)
+
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        orb = QLabel()
+        pix = studio_widgets.load_asset_pixmap(art, 30)
         if pix is not None:
-            art_lbl.setPixmap(pix)
-        art_lbl.setFixedSize(48, 48)
-        row.addWidget(art_lbl, 0, Qt.AlignmentFlag.AlignTop)
-        col = QVBoxLayout()
-        col.setSpacing(6)
-        col.addWidget(_title(title, 13))
-        self.body = _muted(text)
+            orb.setPixmap(pix)
+        orb.setFixedSize(32, 32)
+        head.addWidget(orb)
+        self.title = QLabel(title)
+        self.title.setStyleSheet(f"color:{INK}; font-size:15px; font-weight:700; background:transparent;")
+        head.addWidget(self.title, 1)
+        self.close_btn = QPushButton("✕")
+        self.close_btn.setObjectName("ToastClose")
+        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_btn.setFixedSize(26, 26)
+        self.close_btn.setToolTip(dismiss or tr('إلغاء'))
+        self.close_btn.clicked.connect(self._dismiss)
+        head.addWidget(self.close_btn, 0, Qt.AlignmentFlag.AlignTop)
+        col.addLayout(head)
+
+        route = QHBoxLayout()
+        route.setSpacing(8)
+        route.addWidget(self._chip(source, DANGER, strong=False))
+        arrow = QLabel("←" if i18n.is_rtl() else "→")
+        arrow.setStyleSheet(f"color:{CHAMPAGNE}; font-size:16px; font-weight:700; background:transparent;")
+        route.addWidget(arrow)
+        route.addWidget(self._chip(target, OK, strong=True))
+        route.addStretch(1)
+        col.addLayout(route)
+
+        self.body = QLabel(_elide(session, 52))
+        self.body.setToolTip(session)
+        self.body.setAlignment((Qt.AlignmentFlag.AlignRight if i18n.is_rtl() else Qt.AlignmentFlag.AlignLeft)
+                               | Qt.AlignmentFlag.AlignAbsolute | Qt.AlignmentFlag.AlignVCenter)
+        self.body.setStyleSheet(f"color:{MUTED}; font-size:12px; background:transparent;")
         col.addWidget(self.body)
+
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(4)
+        self.bar.setFixedHeight(3)
         self.bar.setRange(0, max(1, self._total))
         self.bar.setValue(self._total)
         self.bar.setStyleSheet(
-            "QProgressBar { background: rgba(244,230,210,0.10); border: none; border-radius: 2px; }"
-            f"QProgressBar::chunk {{ background: {EMBER}; border-radius: 2px; }}")
+            "QProgressBar { background: rgba(244,230,210,0.10); border: none; border-radius: 1px; }"
+            f"QProgressBar::chunk {{ background: {EMBER}; border-radius: 1px; }}")
         self.bar.setVisible(self._total > 0)
         col.addWidget(self.bar)
+
         buttons = QHBoxLayout()
-        self.go = _button(action, primary=True)
+        buttons.setSpacing(8)
+        self.go = _button(action.replace("&", "&&"), primary=True)     # a lone & would turn into a shortcut
         self.go.clicked.connect(self._accept)
-        self.cancel = _button(tr('إلغاء'))
+        self.cancel = QPushButton((dismiss or tr('إلغاء')).replace("&", "&&"))
+        self.cancel.setObjectName("ToastGhost")
+        self.cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel.clicked.connect(self._dismiss)
         buttons.addWidget(self.go)
         buttons.addWidget(self.cancel)
         buttons.addStretch(1)
         col.addLayout(buttons)
-        row.addLayout(col, 1)
-        self.setFixedWidth(420)
+
+        self.setStyleSheet(
+            "#ToastGhost { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);"
+            f" border-radius: 14px; padding: 7px 18px; color: {INK}; font-weight: 600; }}"
+            "#ToastGhost:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.24); }"
+            f"#ToastClose {{ background: transparent; border: none; border-radius: 13px; color: {MUTED};"
+            " font-size: 12px; padding: 0; }"
+            f"#ToastClose:hover {{ background: rgba(255,255,255,0.10); color: {INK}; }}")
+        self.setFixedWidth(self.WIDTH + 2 * m)
 
         self._clock = QElapsedTimer()
         self._timer = QTimer(self)
         self._timer.setInterval(16)
         self._timer.timeout.connect(self._tick)
 
+    @staticmethod
+    def _chip(name: str, dot: str, *, strong: bool) -> QLabel:
+        from html import escape
+
+        lbl = QLabel(f"<span style='color:{dot}'>●</span>&nbsp;<b>{escape(_elide(name, 22))}</b>")
+        lbl.setToolTip(name)
+        if strong:
+            css = (f"color:{INK}; background: rgba(233,120,81,0.16); border: 1px solid rgba(233,120,81,0.60);")
+        else:
+            css = (f"color:{MUTED}; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);")
+        lbl.setStyleSheet(css + " border-radius: 12px; padding: 4px 11px; font-size: 12px;")
+        return lbl
+
+    # --- glass ---------------------------------------------------------------- #
+    def _grab_backdrop(self) -> None:
+        """What is on screen behind the card, blurred. Taken once before it shows (the card is small
+        and short-lived, so a still frame reads as glass)."""
+        screen = QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
+        if screen is None:
+            return
+        origin = screen.geometry().topLeft()
+        g = self.geometry()
+        try:
+            shot = screen.grabWindow(0, g.x() - origin.x(), g.y() - origin.y(), g.width(), g.height())
+        except Exception:
+            shot = None
+        if shot is not None and not shot.isNull():
+            self._backdrop = _blurred(shot)
+
+    def paintEvent(self, event) -> None:
+        from PySide6.QtGui import QLinearGradient, QPainterPath
+
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        m = self.SHADOW
+        card = QRectF(self.rect()).adjusted(m, m, -m, -m)
+        for i in range(m, 0, -2):                               # soft shadow
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(0, 0, 0, int(28 * (1 - i / m)) + 4))
+            p.drawRoundedRect(card.adjusted(-i, -i + 3, i, i + 3), self.RADIUS + i, self.RADIUS + i)
+        path = QPainterPath()
+        path.addRoundedRect(card, self.RADIUS, self.RADIUS)
+        p.save()
+        p.setClipPath(path)
+        if self._backdrop is not None:
+            p.drawPixmap(0, 0, self._backdrop)
+            p.fillPath(path, QColor(16, 13, 14, 178))           # smoked tint over the frosted desktop
+        else:
+            p.fillPath(path, QColor(21, 18, 20, 240))
+        sheen = QLinearGradient(card.topLeft(), card.bottomLeft())
+        sheen.setColorAt(0.0, QColor(255, 255, 255, 22))
+        sheen.setColorAt(0.35, QColor(255, 255, 255, 4))
+        sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
+        p.fillPath(path, sheen)
+        glow = QLinearGradient(card.topLeft(), card.topLeft() + QPoint(0, 40))
+        glow.setColorAt(0.0, QColor(233, 120, 81, 40))
+        glow.setColorAt(1.0, QColor(233, 120, 81, 0))
+        p.fillPath(path, glow)
+        p.restore()
+        rim = QLinearGradient(card.topLeft(), card.bottomLeft())
+        rim.setColorAt(0.0, QColor(240, 160, 120, 170))
+        rim.setColorAt(0.5, QColor(244, 230, 210, 46))
+        rim.setColorAt(1.0, QColor(244, 230, 210, 26))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(rim, 1.0))
+        p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), self.RADIUS, self.RADIUS)
+        p.end()
+
+    # --- show / leave ----------------------------------------------------------- #
     def popup(self) -> None:
         self.adjustSize()
         screen = QApplication.primaryScreen()
         if screen is not None:
             area = screen.availableGeometry()
-            self.move(QPoint(area.right() - self.width() - 12, area.bottom() - self.height() - 12))
+            self.move(QPoint(area.right() - self.width() + self.SHADOW - 8,
+                             area.bottom() - self.height() + self.SHADOW - 8))
         home = self.pos()
+        self._grab_backdrop()
         self.show()
         self.raise_()
         if motion_fx.on():
-            # glides in from the screen edge with a small overshoot, then settles
+            # fades in with a short rise; no sideways slide, so the frosted backdrop stays lined up
             self.setWindowOpacity(0.0)
             group = QParallelAnimationGroup(self)
             fade = QPropertyAnimation(self, b"windowOpacity", group)
-            fade.setDuration(220)
+            fade.setDuration(200)
             fade.setStartValue(0.0)
             fade.setEndValue(1.0)
-            slide = QPropertyAnimation(self, b"pos", group)
-            slide.setDuration(520)
-            slide.setStartValue(home + QPoint(self.width() // 2 + 40, 0))
-            slide.setEndValue(home)
-            curve = QEasingCurve(QEasingCurve.Type.OutBack)
-            curve.setOvershoot(1.1)
-            slide.setEasingCurve(curve)
+            rise = QPropertyAnimation(self, b"pos", group)
+            rise.setDuration(320)
+            rise.setStartValue(home + QPoint(0, 14))
+            rise.setEndValue(home)
+            rise.setEasingCurve(QEasingCurve.Type.OutCubic)
             group.addAnimation(fade)
-            group.addAnimation(slide)
+            group.addAnimation(rise)
             self._in_anim = group
             group.start()
         if self._total:
@@ -180,25 +305,22 @@ class AutopilotToast(QWidget):
             self._accept()
 
     def _leave(self) -> None:
-        """Slide back out towards the edge, then close."""
+        """Answer the click at once (buttons off), then fade out and close."""
+        for b in (self.go, self.cancel, self.close_btn):
+            b.setEnabled(False)
+        if self._in_anim is not None:
+            self._in_anim.stop()
         if not motion_fx.on() or not self.isVisible():
             self.close()
             return
-        group = QParallelAnimationGroup(self)
-        fade = QPropertyAnimation(self, b"windowOpacity", group)
-        fade.setDuration(200)
+        fade = QPropertyAnimation(self, b"windowOpacity", self)
+        fade.setDuration(160)
         fade.setStartValue(self.windowOpacity())
         fade.setEndValue(0.0)
-        slide = QPropertyAnimation(self, b"pos", group)
-        slide.setDuration(240)
-        slide.setStartValue(self.pos())
-        slide.setEndValue(self.pos() + QPoint(self.width() // 3, 0))
-        slide.setEasingCurve(QEasingCurve.Type.InCubic)
-        group.addAnimation(fade)
-        group.addAnimation(slide)
-        group.finished.connect(self.close)
-        self._out_anim = group
-        group.start()
+        fade.finished.connect(self.close)
+        self._out_anim = fade
+        fade.start()
+        QTimer.singleShot(400, self.close)                      # closes even if the animation stalls
 
     def _accept(self) -> None:
         if not self._done:

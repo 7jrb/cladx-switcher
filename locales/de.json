@@ -463,5 +463,8 @@
   "Equivalent cost at API prices": "Gleichwertige Kosten zu API-Preisen",
   "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "Was dieselben Tokens zu API-Preisen kosten würden, jede Art zu ihrem Preis. Zum Vergleich der Konten, keine Rechnung.",
   "Equivalent cost": "Gleichwertige Kosten",
-  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "„Cache-Lesen“ ist wiederverwendeter Kontext zu etwa 5 % des Eingabepreises, deshalb wächst die Summe schnell. Die gleichwertigen Kosten gewichten jede Art nach ihrem Preis."
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "„Cache-Lesen“ ist wiederverwendeter Kontext zu etwa 5 % des Eingabepreises, deshalb wächst die Summe schnell. Die gleichwertigen Kosten gewichten jede Art nach ihrem Preis.",
+  "Limit reached": "Limit erreicht",
+  "Move & continue": "Verschieben & weiter",
+  "Not now": "Nicht jetzt"
 }
