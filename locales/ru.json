@@ -451,5 +451,17 @@
   "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "Начинает с времени выше и ставит час между аккаунтами, чтобы лимит каждого аккаунта обновлялся в разное время.",
   "Default time:": "Время по умолчанию:",
   "Window starts {0}, renews {1}": "Окно начинается в {0}, обновляется в {1}",
-  "renews {0}": "обновится в {0}"
+  "renews {0}": "обновится в {0}",
+  "“{0}” is now in: {1}.": "«{0}» теперь в: {1}.",
+  "{0} sessions are now in: {1}.": "Сеансов: {0}, теперь в: {1}.",
+  "Shared session library": "Общая библиотека сеансов",
+  "They show when the account is opened or restarted.": "Они появятся, когда аккаунт откроют или перезапустят.",
+  "in use now in {0}": "сейчас используется в {0}",
+  "This session is running now. Do not open it in another account until it finishes.": "Этот сеанс сейчас идёт. Не открывайте его в другом аккаунте, пока он не закончится.",
+  "Every Code session shows in every account at no token cost: the conversation itself is stored once on your PC. Main is never written to, and a session you delete or archive in an account does not come back there.": "Каждый сеанс Code виден во всех аккаунтах без расхода токенов: сам разговор хранится на ПК один раз. В основной аккаунт ничего не записывается, а сеанс, удалённый или архивированный в аккаунте, туда не вернётся.",
+  "Show every session in every account": "Показывать каждый сеанс во всех аккаунтах",
+  "Equivalent cost at API prices": "Эквивалентная стоимость по ценам API",
+  "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "Сколько стоили бы те же токены по ценам API, каждый вид по своей цене. Для сравнения аккаунтов, это не счёт.",
+  "Equivalent cost": "Эквивалентная стоимость",
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "«Чтение кэша» — повторно используемый контекст примерно за 5% цены ввода, поэтому сумма растёт быстро. Эквивалентная стоимость взвешивает каждый вид по его цене."
 }

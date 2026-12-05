@@ -6,8 +6,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRectF, Qt, QVariantAnimation
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QVariantAnimation
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -193,6 +193,15 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.detail.currentIndexChanged.connect(lambda _i: studio_core.set_studio_pref("relay_detail", self.detail.currentData()))
         grid.addWidget(self.detail, row, 1); row += 1
 
+        grid.addWidget(_section(tr('مكتبة الجلسات المشتركة')), row, 0, 1, 2); row += 1
+        grid.addWidget(_muted(tr('كل جلسة Code تظهر في كل الحسابات بلا توكنز: المحادثة نفسها محفوظة مرة واحدة على جهازك. '
+                                 'الحساب الرئيسي لا يُكتب فيه، والجلسة التي تحذفها أو تؤرشفها في حساب لا ترجع له.')), row, 0, 1, 2); row += 1
+        import shared_sessions
+
+        self.shared = self._pref_check(tr('اعرض كل جلسة في كل الحسابات'), shared_sessions.PREF, False,
+                                       after=lambda: getattr(self._win, "sync_shared_sessions", lambda **_k: None)(now=True))
+        grid.addWidget(self.shared, row, 0, 1, 2); row += 1
+
         grid.addWidget(_section(tr('الطيار الآلي')), row, 0, 1, 2); row += 1
         grid.addWidget(_muted(tr('حين تتوقف جلسة عند الحد، تُنقل إلى الحساب الأنسب (أو حساب مشروعها) وتُفتح لتكمل منها.')), row, 0, 1, 2); row += 1
         grid.addWidget(QLabel(tr('عند توقف جلسة')), row, 0)
@@ -354,12 +363,19 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         links = QHBoxLayout()
         links.setSpacing(10)
         links.addStretch(1)
-        for icon, text, slot in (("github", "GitHub", self._on_github), ("chat", "Discord", self._on_discord)):
+        for icon, art, text, slot in (("github", "icon_github.png", "GitHub", self._on_github),
+                                      ("chat", "icon_discord.png", "Discord", self._on_discord)):
             btn = QPushButton("  " + text)                     # brand names: icon first, in every language
             btn.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-            btn.setIcon(svg_icons.svg_icon(icon, INK, 16))
+            pix = load_asset_pixmap(art, 26)                   # the 3D glass logo; flat line icon if missing
+            if pix is not None:
+                btn.setIcon(QIcon(pix))
+                btn.setIconSize(QSize(26, 26))
+            else:
+                btn.setIcon(svg_icons.svg_icon(icon, INK, 16))
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setMinimumWidth(130)
+            btn.setMinimumWidth(140)
+            btn.setMinimumHeight(40)
             btn.clicked.connect(slot)
             links.addWidget(btn)
             if icon == "chat":

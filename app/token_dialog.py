@@ -79,6 +79,9 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
         lay.addLayout(periods)
 
         tiles = QHBoxLayout()
+        box, self.cost_value = _tile(tr('التكلفة المكافئة بأسعار API'))
+        box.setToolTip(tr('ما تكلّفه نفس التوكنز لو دُفعت بأسعار API: كل نوع بسعره. للمقارنة بين الحسابات، وليست فاتورة.'))
+        tiles.addWidget(box, 1)
         box, self.total_value = _tile(tr('الإجمالي لكل الحسابات'))
         tiles.addWidget(box, 1)
         box, self.output_value = _tile(tr('ردود Claude (المُخرَج)'))
@@ -93,7 +96,7 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
         self.bar.hide()
         lay.addWidget(self.bar)
 
-        heads = (tr('الحساب'), tr('الإجمالي'), tr('النسبة'), tr('الإدخال'), tr('المُخرَج'), tr('كتابة الكاش'),
+        heads = (tr('الحساب'), tr('التكلفة المكافئة'), tr('النسبة'), tr('الإجمالي'), tr('الإدخال'), tr('المُخرَج'), tr('كتابة الكاش'),
                  tr('قراءة الكاش'), tr('الردود'))
         self.table = QTableWidget(0, len(heads))
         self.table.setHorizontalHeaderLabels(heads)
@@ -103,7 +106,7 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
         self.table.horizontalHeader().setStretchLastSection(False)
         lay.addWidget(self.table, 1)
 
-        self.status = _muted(tr('«قراءة الكاش» سياقٌ أُعيد استخدامه، وكلفته أقل بكثير من بقية الأنواع؛ لذلك يكبر الإجمالي بسرعة.'))
+        self.status = _muted(tr('«قراءة الكاش» سياقٌ أُعيد استخدامه بنحو 5% من سعر الإدخال، لذلك يكبر الإجمالي بسرعة. التكلفة المكافئة تزن كل نوع بسعره.'))
         lay.addWidget(self.status)
 
         bottom = QHBoxLayout()
@@ -153,7 +156,7 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
         self.refresh.setEnabled(True)
         self.bar.hide()
         self._report = report
-        self.status.setText(tr('«قراءة الكاش» سياقٌ أُعيد استخدامه، وكلفته أقل بكثير من بقية الأنواع؛ لذلك يكبر الإجمالي بسرعة.'))
+        self.status.setText(tr('«قراءة الكاش» سياقٌ أُعيد استخدامه بنحو 5% من سعر الإدخال، لذلك يكبر الإجمالي بسرعة. التكلفة المكافئة تزن كل نوع بسعره.'))
         self._show()
 
     def _set_period(self, period: str) -> None:
@@ -166,6 +169,7 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
             return
         s = tu.summary(self._report, self._period)
         all_t = s["all"]
+        self.cost_value.setText(tu.money(all_t["cost"]))
         self.total_value.setText(tu.compact(all_t["total"]))
         self.total_value.setToolTip(f"{all_t['total']:,}")
         self.output_value.setText(tu.compact(all_t["output"]))
@@ -180,12 +184,13 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
             import studio_ui
 
             icons = {snap.key: studio_ui._account_icon(snap, 18) for snap in self._snaps}
-        grand = max(1, all_t["total"])
+        grand = all_t["cost"] or 0.0
 
         def put(r: int, name: str, t: dict, *, share: str, bold=False, muted=False, icon=None) -> None:
-            values = [name, tu.compact(t["total"]), share, tu.compact(t["input"]), tu.compact(t["output"]),
-                      tu.compact(t["cache_write"]), tu.compact(t["cache_read"]), f"{t['answers']:,}"]
-            exact = [name, t["total"], None, t["input"], t["output"], t["cache_write"], t["cache_read"], None]
+            values = [name, tu.money(t["cost"]), share, tu.compact(t["total"]), tu.compact(t["input"]),
+                      tu.compact(t["output"]), tu.compact(t["cache_write"]), tu.compact(t["cache_read"]),
+                      f"{t['answers']:,}"]
+            exact = [name, None, None, t["total"], t["input"], t["output"], t["cache_write"], t["cache_read"], None]
             for c, text in enumerate(values):
                 item = QTableWidgetItem(text)
                 if exact[c] is not None and c:
@@ -204,14 +209,16 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
                 self.table.setItem(r, c, item)
 
         for r, t in enumerate(rows):
-            share = f"{100 * t['total'] / grand:.0f}%" if all_t["total"] else "—"
+            share = f"{100 * t['cost'] / grand:.0f}%" if grand else "—"
             put(r, t["name"], t, share=share, icon=icons.get(t["key"]))
-        put(len(rows), tr('كل الحسابات'), all_t, share="100%" if all_t["total"] else "—", bold=True)
+        put(len(rows), tr('كل الحسابات'), all_t, share="100%" if grand else "—", bold=True)
         if other["total"]:
             put(len(rows) + 1, tr('جلسات من الطرفية (خارج الحسابات)'), other, share="—", muted=True)
             self.table.item(len(rows) + 1, 0).setToolTip(
                 tr('جلسات Claude Code التي بدأت من سطر الأوامر لا تتبع ملف حساب، فلا تدخل في الإجمالي.'))
         self.table.resizeColumnsToContents()
+        for c in range(1, self.table.columnCount()):      # room for the bold totals row
+            self.table.setColumnWidth(c, self.table.columnWidth(c) + 14)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         motion_fx.reveal_rows(self.table)
 

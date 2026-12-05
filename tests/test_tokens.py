@@ -15,9 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import token_usage as tu
 
 
-def _answer(mid: str, day: str, inp=10, out=5, cw=100, cr=1000) -> str:
+def _answer(mid: str, day: str, inp=10, out=5, cw=100, cr=1000, model="claude-opus-5-5") -> str:
     return json.dumps({"type": "assistant", "timestamp": f"{day}T12:00:00Z",
-                       "message": {"id": mid, "usage": {"input_tokens": inp, "output_tokens": out,
+                       "message": {"id": mid, "model": model, "usage": {"input_tokens": inp, "output_tokens": out,
                                                          "cache_creation_input_tokens": cw,
                                                          "cache_read_input_tokens": cr}}}) + "\n"
 
@@ -55,6 +55,55 @@ class ReadFileTests(unittest.TestCase):
                 self.assertIs(tu.read_file(p, entry), entry)
 
 
+class CountingRulesTests(unittest.TestCase):
+    def test_last_record_of_a_streamed_answer_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "s.jsonl"
+            p.write_text(_answer("m1", "2026-12-01", out=3) + _answer("m1", "2026-12-01", out=40), encoding="utf-8")
+            t = tu.totals(tu.read_file(p)["days"])
+            self.assertEqual((t["answers"], t["output"]), (1, 40))
+
+    def test_cost_weights_each_kind_by_its_price(self):
+        # Opus 5.5: $4 in, $20 out, $5 cache write (1.25x), $0.20 cache read per million
+        self.assertEqual(tu.answer_cost("claude-opus-5-5", 1_000_000, 0, 0, 0), 4_000_000)
+        self.assertEqual(tu.answer_cost("claude-opus-5-5", 0, 1_000_000, 1_000_000, 1_000_000), 25_200_000)
+        self.assertEqual(tu.price_of("claude-opus-5.5"), tu.PRICES["claude-opus-5-5"])     # dotted id
+        self.assertEqual(tu.price_of("claude-sonnet-9"), tu.PRICES["claude-sonnet-5-5"])  # unknown: family
+        self.assertIsNone(tu.price_of("<synthetic>"))
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "s.jsonl"
+            p.write_text(_answer("m1", "2026-12-01", inp=0, out=1_000_000, cw=0, cr=0), encoding="utf-8")
+            self.assertAlmostEqual(tu.totals(tu.read_file(p)["days"])["cost"], 20.0)
+        self.assertEqual(tu.money(10234.7), "$10,235")
+        self.assertEqual(tu.money(3.2), "$3.20")
+
+    def test_answers_copied_into_a_fork_count_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "projects" / "D--p"
+            root.mkdir(parents=True)
+            (root / "orig.jsonl").write_text(_answer("m1", "2026-12-01") + _answer("m2", "2026-12-01"), encoding="utf-8")
+            (root / "fork.jsonl").write_text(_answer("m1", "2026-12-01") + _answer("m2", "2026-12-01")
+                                             + _answer("m3", "2026-12-02"), encoding="utf-8")
+            sessions = [SimpleNamespace(cli_session_id="orig", source_key="PRO", source_name="PRO"),
+                        SimpleNamespace(cli_session_id="fork", source_key="PRO", source_name="PRO")]
+            with mock.patch.object(tu, "CACHE_FILE", Path(tmp) / "cache.json"),                     mock.patch.object(tu.studio_core, "load_studio_meta", return_value={}):
+                report = tu.collect(root=root.parent, sessions=sessions, snapshots=[])
+            self.assertEqual(tu.summary(report, "all")["all"]["answers"], 3)
+
+    def test_session_in_several_accounts_belongs_to_where_it_started(self):
+        orig = SimpleNamespace(cli_session_id="c1", source_key="PRO", filename="local_1.json",
+                               file_path=Path("C:/p/PRO/local_1.json"))
+        relayed = SimpleNamespace(cli_session_id="c1", source_key="MAX", filename="local_1.json",
+                                  file_path=Path("C:/p/MAX/local_1.json"))
+        shared = SimpleNamespace(cli_session_id="c1", source_key="ULTRA", filename="local_1.json",
+                                 file_path=Path("C:/p/ULTRA/local_1.json"))
+        meta = {"relay_log": [{"dest_file": str(relayed.file_path)}],
+                "shared_sessions": {"given": {"ULTRA": ["local_1.json"]}}}
+        with mock.patch.object(tu.studio_core, "load_studio_meta", return_value=meta):
+            for order in ([relayed, shared, orig], [orig, relayed, shared], [shared, orig, relayed]):
+                self.assertEqual(tu.owners(order), {"c1": "PRO"})
+
+
 class CollectTests(unittest.TestCase):
     def test_sessions_and_their_helper_agents_count_for_their_account(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -66,7 +115,7 @@ class CollectTests(unittest.TestCase):
             (proj / "zzz.jsonl").write_text(_answer("m3", "2026-12-04"), encoding="utf-8")      # terminal session
             sessions = [SimpleNamespace(cli_session_id="abc", source_key="PRO", source_name="PRO")]
             snaps = [SimpleNamespace(key="PRO", display_name="PRO"), SimpleNamespace(key="MAX", display_name="MAX")]
-            with mock.patch.object(tu, "CACHE_FILE", Path(tmp) / "cache.json"):
+            with mock.patch.object(tu, "CACHE_FILE", Path(tmp) / "cache.json"),                     mock.patch.object(tu.studio_core, "load_studio_meta", return_value={}):
                 report = tu.collect(root=root, sessions=sessions, snapshots=snaps)
                 again = tu.collect(root=root, sessions=sessions, snapshots=snaps)
             s = tu.summary(report, "all")

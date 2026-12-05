@@ -5,11 +5,24 @@ Every Claude Code session (the Code tab in Claude Desktop) writes a transcript u
 account whose profile lists it, so summing the transcripts gives tokens per account and per day.
 
     collect(progress, cancel)  -> report: {"accounts": {key: {"name", "days"}}, "other": {"days"}, "at"}
-    totals(days, since)        -> {"input", "output", "cache_write", "cache_read", "total", "answers"}
+    totals(days, since)        -> {"input", "output", "cache_write", "cache_read", "total", "answers", "cost"}
     period_start(period)       -> first day of "today" / "7d" / "30d" / "all"
 
 Only counts are read and kept (data/token_usage_cache.json), never message text. Transcripts can be
 gigabytes, so each file is read once and then only from where the last read stopped.
+
+Counting rules (checked against 13 GB of real transcripts):
+  * One answer is written as several records (thinking, text, each tool call) with the same message
+    id while it streams; the LAST record holds the final numbers (output grows), so that one counts.
+  * A forked or continued session copies earlier answers into its new transcript under the same
+    message ids; an answer counts once across all files, not once per copy.
+  * A session listed in several accounts (a relay copy, the shared session library) counts for the
+    account it started in, not whichever copy happens to be read last.
+
+"cost" is what the same tokens would cost at Anthropic's API prices (see PRICES): each kind of token
+weighted by its own price, so a huge cache-read total stops looking like a huge spend. It is an
+estimate for comparing accounts and days; subscription limits use Anthropic's own, unpublished
+weighting, which the 5-hour and weekly rings read directly.
 
 What is not here: chats in the normal Claude window (outside the Code tab) keep no token numbers on
 disk, and Claude Code sessions started from a terminal belong to no profile; they are listed apart
@@ -30,7 +43,21 @@ import studio_core
 
 FIELDS = ("input", "output", "cache_write", "cache_read")
 CACHE_FILE: Path = engine.RUNTIME_DIR / "token_usage_cache.json"
-CACHE_VERSION = 1
+CACHE_VERSION = 2                      # 2: per-answer records (cross-file dedupe) and cost
+# USD per million tokens: (input, output, cache read). Cache writes cost 1.25x input (5-minute cache).
+# Anthropic list prices as of 2026-11; the family rows below catch ids this table does not name.
+PRICES: dict[str, tuple[float, float, float]] = {
+    "claude-fable-5-2": (8.0, 40.0, 0.20), "claude-mythos-5-2": (8.0, 40.0, 0.20),
+    "claude-fable-5-1": (10.0, 50.0, 1.00), "claude-mythos-5-1": (10.0, 50.0, 1.00),
+    "claude-fable-5": (10.0, 50.0, 1.00),
+    "claude-opus-5-5": (4.0, 20.0, 0.20), "claude-opus-5": (5.0, 25.0, 0.50),
+    "claude-opus-4-8": (5.0, 25.0, 0.50), "claude-opus-4-7": (5.0, 25.0, 0.50), "claude-opus-4-6": (5.0, 25.0, 0.50),
+    "claude-sonnet-5-5": (2.0, 10.0, 0.10), "claude-sonnet-5": (2.0, 10.0, 0.20), "claude-sonnet-4-6": (3.0, 15.0, 0.30),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01), "claude-haiku-4-5": (1.0, 5.0, 0.10),
+}
+_FAMILY = (("fable", "claude-fable-5-2"), ("mythos", "claude-fable-5-2"), ("opus", "claude-opus-5-5"),
+           ("sonnet", "claude-sonnet-5-5"), ("haiku", "claude-haiku-5-5"))
+CACHE_WRITE_FACTOR = 1.25
 PERIODS = ("today", "7d", "30d", "all")
 _lock = threading.Lock()
 
@@ -45,29 +72,65 @@ def _day_of(stamp) -> str:
         return date.today().isoformat()
 
 
-def _add(days: dict, day: str, usage: dict) -> None:
-    row = days.setdefault(day, [0, 0, 0, 0, 0])
-    row[0] += int(usage.get("input_tokens") or 0)
-    row[1] += int(usage.get("output_tokens") or 0)
-    row[2] += int(usage.get("cache_creation_input_tokens") or 0)
-    row[3] += int(usage.get("cache_read_input_tokens") or 0)
+def price_of(model: str) -> tuple[float, float, float] | None:
+    """(input, output, cache read) USD per million tokens, or None for a non-model ("<synthetic>")."""
+    m = str(model or "").lower().replace(".", "-")
+    if m in PRICES:
+        return PRICES[m]
+    for word, fallback in _FAMILY:
+        if word in m:
+            return PRICES[fallback]
+    return None
+
+
+def answer_cost(model: str, inp: int, out: int, cw: int, cr: int) -> int:
+    """API-price cost of one answer in micro-dollars (tokens x USD-per-million = micro-USD)."""
+    p = price_of(model)
+    if p is None:
+        return 0
+    return round(inp * p[0] + out * p[1] + cw * p[0] * CACHE_WRITE_FACTOR + cr * p[2])
+
+
+def _record(day: str, model: str, usage: dict) -> list:
+    """[day, input, output, cache write, cache read, cost micro-USD] for one answer."""
+    inp = int(usage.get("input_tokens") or 0)
+    out = int(usage.get("output_tokens") or 0)
+    cw = int(usage.get("cache_creation_input_tokens") or 0)
+    cr = int(usage.get("cache_read_input_tokens") or 0)
+    return [day, inp, out, cw, cr, answer_cost(model, inp, out, cw, cr)]
+
+
+def _days_of(answers: dict) -> dict:
+    days: dict = {}
+    for rec in answers.values():
+        _add_record(days, rec)
+    return days
+
+
+def _add_record(days: dict, rec: list) -> None:
+    row = days.setdefault(rec[0], [0, 0, 0, 0, 0, 0])
+    row[0] += rec[1]
+    row[1] += rec[2]
+    row[2] += rec[3]
+    row[3] += rec[4]
     row[4] += 1
+    row[5] += rec[5]
 
 
 def read_file(path: Path, entry: dict | None = None) -> dict:
-    """Usage per day in one transcript; continues from `entry` (an earlier result) when the file
-    only grew. One answer is often written as several records with the same message id: counted once."""
+    """Usage in one transcript, per answer ("answers": {message id: record}) and per day ("days");
+    continues from `entry` (an earlier result) when the file only grew. An answer written as several
+    records keeps the last one, which holds its final numbers."""
     try:
         st = path.stat()
     except OSError:
-        return entry or {"size": 0, "mtime": 0, "offset": 0, "last": "", "days": {}}
+        return entry or {"size": 0, "mtime": 0, "offset": 0, "answers": {}, "days": {}}
     if entry and entry.get("size") == st.st_size and entry.get("mtime") == int(st.st_mtime):
         return entry
-    if not entry or st.st_size < int(entry.get("offset") or 0):
-        entry = {"offset": 0, "last": "", "days": {}}
-    entry = {"offset": int(entry.get("offset") or 0), "last": str(entry.get("last") or ""),
-             "days": {d: list(v) for d, v in (entry.get("days") or {}).items()}}
-    days, last, offset = entry["days"], entry["last"], entry["offset"]
+    if not entry or st.st_size < int(entry.get("offset") or 0) or not isinstance(entry.get("answers"), dict):
+        entry = {"offset": 0, "answers": {}}
+    answers = {k: list(v) for k, v in entry["answers"].items()}
+    offset = int(entry.get("offset") or 0)
     try:
         with path.open("rb") as f:
             f.seek(offset)
@@ -85,14 +148,12 @@ def read_file(path: Path, entry: dict | None = None) -> dict:
                 usage = msg.get("usage") if isinstance(msg, dict) else None
                 if not isinstance(usage, dict):
                     continue
-                mid = str(msg.get("id") or rec.get("requestId") or rec.get("uuid") or "")
-                if mid and mid == last:
-                    continue
-                last = mid
-                _add(days, _day_of(rec.get("timestamp")), usage)
+                mid = str(msg.get("id") or rec.get("requestId") or rec.get("uuid") or "") or f"@{offset}"
+                answers[mid] = _record(_day_of(rec.get("timestamp")), str(msg.get("model") or ""), usage)
     except OSError:
         pass
-    return {"size": st.st_size, "mtime": int(st.st_mtime), "offset": offset, "last": last, "days": days}
+    return {"size": st.st_size, "mtime": int(st.st_mtime), "offset": offset, "answers": answers,
+            "days": _days_of(answers)}
 
 
 # --- all transcripts ---------------------------------------------------------------- #
@@ -138,11 +199,47 @@ def _owner(path: Path, root: Path, by_cli: dict[str, str]) -> str | None:
     return None
 
 
-def _merge(into: dict, days: dict) -> None:
-    for day, row in days.items():
-        acc = into.setdefault(day, [0, 0, 0, 0, 0])
-        for i, v in enumerate(row[:5]):
-            acc[i] += int(v)
+def _copies_made() -> set[str]:
+    """Session list files the studio itself wrote into other accounts (relays, shared library)."""
+    meta = studio_core.load_studio_meta()
+    made: set[str] = set()
+    for item in meta.get("relay_log") or []:
+        if isinstance(item, dict) and item.get("dest_file"):
+            made.add(str(Path(item["dest_file"])).lower())
+    given = (meta.get("shared_sessions") or {}).get("given") if isinstance(meta.get("shared_sessions"), dict) else None
+    if isinstance(given, dict):
+        for key, names in given.items():
+            for name in names if isinstance(names, list) else []:
+                made.add(f"{key}\0{name}".lower())
+    return made
+
+
+def owners(sessions: list) -> dict[str, str]:
+    """cliSessionId -> account key. A session listed in several accounts belongs to the one whose
+    entry was not a copy made by the studio (the account it started in)."""
+    made = _copies_made()
+    by: dict[str, list] = {}
+    for s in sessions:
+        if getattr(s, "cli_session_id", ""):
+            by.setdefault(s.cli_session_id, []).append(s)
+    out: dict[str, str] = {}
+    for cli, entries in by.items():
+        def is_copy(s) -> bool:
+            path = str(getattr(s, "file_path", "") or "")
+            return (bool(path) and path.lower() in made) or \
+                f"{s.source_key}\0{getattr(s, 'filename', '')}".lower() in made
+        originals = [s for s in entries if not is_copy(s)] or entries
+        out[cli] = originals[0].source_key
+    return out
+
+
+def _merge_answers(into: dict, answers: dict, seen: set) -> None:
+    """Add each answer not counted yet (a forked or continued session repeats earlier ones)."""
+    for mid, rec in answers.items():
+        if mid in seen:
+            continue
+        seen.add(mid)
+        _add_record(into, rec)
 
 
 def collect(progress: Callable[[int, int], None] | None = None, cancel: Callable[[], bool] | None = None,
@@ -155,12 +252,13 @@ def collect(progress: Callable[[int, int], None] | None = None, cancel: Callable
     if snapshots is None:
         snapshots = studio_core.list_account_snapshots(fetch_usage=False, use_disk_cache=True)
     names = {s.key: s.display_name for s in snapshots}
-    by_cli = {s.cli_session_id: s.source_key for s in sessions if s.cli_session_id}
+    by_cli = owners(sessions)
     for s in sessions:
         names.setdefault(s.source_key, s.source_name)
     report = {"accounts": {k: {"name": n, "days": {}} for k, n in names.items()},
               "other": {"days": {}}, "at": time.time()}
-    files = _transcripts(root) if root.is_dir() else []
+    files = sorted(_transcripts(root)) if root.is_dir() else []     # fixed order: who counts a repeat
+    seen: set[str] = set()
     with _lock:
         cache = _load_cache()
         fresh: dict = {}
@@ -172,10 +270,10 @@ def collect(progress: Callable[[int, int], None] | None = None, cancel: Callable
             fresh[key] = entry
             owner = _owner(path, root, by_cli)
             if owner is None:
-                _merge(report["other"]["days"], entry["days"])
+                _merge_answers(report["other"]["days"], entry.get("answers") or {}, seen)
             else:
                 acc = report["accounts"].setdefault(owner, {"name": names.get(owner, owner), "days": {}})
-                _merge(acc["days"], entry["days"])
+                _merge_answers(acc["days"], entry.get("answers") or {}, seen)
             if progress and (i % 10 == 0 or i == len(files) - 1):
                 progress(i + 1, len(files))
         if cancel and cancel():
@@ -198,14 +296,15 @@ def period_start(period: str, today: date | None = None) -> str | None:
 
 
 def totals(days: dict, since: str | None = None) -> dict:
-    row = [0, 0, 0, 0, 0]
+    row = [0, 0, 0, 0, 0, 0]
     for day, values in days.items():
         if since is None or day >= since:
-            for i, v in enumerate(values[:5]):
+            for i, v in enumerate(values[:6]):
                 row[i] += int(v)
     out = dict(zip(FIELDS, row[:4]))
     out["total"] = sum(row[:4])
     out["answers"] = row[4]
+    out["cost"] = row[5] / 1_000_000            # USD at API prices
     return out
 
 
@@ -217,10 +316,16 @@ def summary(report: dict, period: str = "all", today: date | None = None) -> dic
         t = totals(acc.get("days", {}), since)
         t.update(key=key, name=acc.get("name") or key)
         rows.append(t)
-    rows.sort(key=lambda r: r["total"], reverse=True)
-    all_t = {f: sum(r[f] for r in rows) for f in (*FIELDS, "total", "answers")}
+    rows.sort(key=lambda r: r["cost"], reverse=True)          # who really used the most, not who cached most
+    all_t = {f: sum(r[f] for r in rows) for f in (*FIELDS, "total", "answers", "cost")}
     other = totals(report.get("other", {}).get("days", {}), since)
     return {"period": period, "since": since, "accounts": rows, "all": all_t, "other": other}
+
+
+def money(usd: float) -> str:
+    """12345.6 -> "$12,346"; 3.2 -> "$3.20" (the same form in every language)."""
+    usd = float(usd or 0)
+    return f"${usd:,.2f}" if usd < 100 else f"${usd:,.0f}"
 
 
 def compact(n: int | float) -> str:

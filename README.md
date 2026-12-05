@@ -87,7 +87,7 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 
 <h3><img src="docs/images/sections/section-tokens.svg" width="100%" alt="09 · Token usage per account: today, 7 days, 30 days, all time"></h3>
 
-<p align="center">Tokens per account and in total, for today, 7 days, 30 days or all time. Counted on your PC only.</p>
+<p align="center">Tokens per account and in total, for today, 7 days, 30 days or all time, with what the same tokens would cost at API prices. Counted on your PC only.</p>
 <p align="center"><img src="docs/images/tokens.jpg" width="760" alt="Token usage across all accounts"></p>
 
 <h3><img src="docs/images/sections/section-warmup.svg" width="100%" alt="10 · Warm-up: start the 5-hour window before you wake up"></h3>
@@ -95,7 +95,7 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**Also:** setup sync between accounts · near-limit and sign-in reminders · a colour per account on
+**Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
@@ -194,7 +194,7 @@ It is free and MIT-licensed. It runs on Windows 10 and 11 only.
 <details>
 <summary><b>Why is the token total so large?</b></summary>
 
-Most of it is <i>cache read</i>: context re-sent each turn, far cheaper than new input. Each kind has its own column.
+Most of it is <i>cache read</i>: context re-sent each turn, far cheaper than new input. Each kind has its own column, and the equivalent-cost column weighs each one by its API price.
 </details>
 
 <!-- source-only -->

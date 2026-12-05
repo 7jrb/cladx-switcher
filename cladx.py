@@ -4,6 +4,7 @@
     cladx best [--json]                the account with the most room right now
     cladx switch <n | name | best>     bring an account up (opens it when closed)
     cladx sessions [-n 15] [--json]    recent Claude Code sessions, numbered
+    cladx share on|off|sync|status     shared session library: every session in every account
     cladx relay <n | text | last> --to <n | name | best | auto> [--detail light|balanced|full] [--full-copy]
     cladx statusline                   one short line for Claude Code's status line (no network)
     cladx warmup now [--accounts n|name,...|all]                 one tiny message to start the 5h window
@@ -316,6 +317,36 @@ def cmd_warmup_status(args) -> None:
                       f"{v.get('reply') or v.get('detail') or ''}  {v.get('at', '')}")
 
 
+def cmd_share(args) -> None:
+    import shared_sessions
+
+    if args.action in ("on", "off"):
+        shared_sessions.set_enabled(args.action == "on")
+    result = shared_sessions.sync() if args.action in ("on", "sync") else None
+    on = shared_sessions.enabled()
+    in_use = result.in_use if result else shared_sessions.who_uses()
+    if args.json:
+        _print_json({"enabled": on,
+                     "added": [{"title": t, "account": a} for t, a in result.added] if result else [],
+                     "refreshed": [{"title": t, "account": a} for t, a in result.refreshed] if result else [],
+                     "not_ready": result.not_ready if result else [],
+                     "in_use": [{"session": k, "account": v} for k, v in in_use.items()]})
+        return
+    print(f"Shared session library: {'on' if on else 'off'}")
+    if result:
+        for title, account in result.added:
+            print(f"  added      {title[:48]:<48}  -> {account}")
+        for title, account in result.refreshed:
+            print(f"  refreshed  {title[:48]:<48}  in {account}")
+        if not result.changed:
+            print("  every account is up to date")
+        for name in result.not_ready:
+            print(f"  {name}: open its Code tab once first")
+    titles = {name: str(copies[0].data.get("title") or name) for name, copies in shared_sessions.collect().items()}
+    for name, account in in_use.items():
+        print(f"  in use now in {account}: {titles.get(name, name)[:60]}")
+
+
 def _add_warmup_parser(sub) -> None:
     p = sub.add_parser("warmup", help="start accounts' 5-hour window early with one tiny message",
                        description="Send one short message (default 'هلا', Haiku) from each chosen account through "
@@ -359,16 +390,16 @@ def cmd_tokens(args) -> None:
     if args.json:
         _print_json(s)
         return
-    c = token_usage.compact
+    c, m = token_usage.compact, token_usage.money
     print(f"Claude Code tokens, {args.period}" + (f" (since {s['since']})" if s["since"] else ""))
-    print(f"{'Account':<24}{'Total':>9}{'Input':>9}{'Output':>9}{'Cache w':>9}{'Cache r':>9}{'Answers':>9}")
-    for r in s["accounts"] + [dict(s["all"], name="All accounts")]:
-        print(f"{r['name'][:23]:<24}{c(r['total']):>9}{c(r['input']):>9}{c(r['output']):>9}"
-              f"{c(r['cache_write']):>9}{c(r['cache_read']):>9}{r['answers']:>9,}")
+    print(f"{'Account':<24}{'API cost':>11}{'Total':>9}{'Input':>9}{'Output':>9}{'Cache w':>9}{'Cache r':>9}{'Answers':>9}")
+    rows = s["accounts"] + [dict(s["all"], name="All accounts")]
     if s["other"]["total"]:
-        o = s["other"]
-        print(f"{'(terminal, no account)':<24}{c(o['total']):>9}{c(o['input']):>9}{c(o['output']):>9}"
-              f"{c(o['cache_write']):>9}{c(o['cache_read']):>9}{o['answers']:>9,}")
+        rows.append(dict(s["other"], name="(terminal, no account)"))
+    for r in rows:
+        print(f"{r['name'][:23]:<24}{m(r['cost']):>11}{c(r['total']):>9}{c(r['input']):>9}{c(r['output']):>9}"
+              f"{c(r['cache_write']):>9}{c(r['cache_read']):>9}{r['answers']:>9,}")
+    print("API cost: what the same tokens would cost at Anthropic's API prices (an estimate, not a bill).")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -402,6 +433,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--full-copy", action="store_true", help="copy the whole conversation (costs its full size)")
     p.set_defaults(fn=cmd_relay)
     _add_warmup_parser(sub)
+    p = sub.add_parser("share", help="shared session library: every Claude Code session in every account")
+    p.add_argument("action", choices=("on", "off", "sync", "status"), nargs="?", default="status")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_share)
     p = sub.add_parser("tokens", help="tokens used per account in Claude Code, and the total")
     p.add_argument("--period", choices=("today", "7d", "30d", "all"), default="7d")
     p.add_argument("--json", action="store_true", help="machine-readable output")

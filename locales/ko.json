@@ -451,5 +451,17 @@
   "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "위의 시간부터 시작해 계정 사이마다 1시간씩 띄웁니다. 계정마다 한도가 다른 시간에 갱신됩니다.",
   "Default time:": "기본 시간:",
   "Window starts {0}, renews {1}": "창 시작 {0}, 갱신 {1}",
-  "renews {0}": "갱신 {0}"
+  "renews {0}": "갱신 {0}",
+  "“{0}” is now in: {1}.": "“{0}” 세션이 이제 {1}에 있습니다.",
+  "{0} sessions are now in: {1}.": "세션 {0}개가 이제 {1}에 있습니다.",
+  "Shared session library": "공유 세션 라이브러리",
+  "They show when the account is opened or restarted.": "계정을 열거나 다시 시작하면 표시됩니다.",
+  "in use now in {0}": "{0}에서 사용 중",
+  "This session is running now. Do not open it in another account until it finishes.": "이 세션은 지금 실행 중입니다. 끝날 때까지 다른 계정에서 열지 마세요.",
+  "Every Code session shows in every account at no token cost: the conversation itself is stored once on your PC. Main is never written to, and a session you delete or archive in an account does not come back there.": "모든 Code 세션이 토큰 소모 없이 모든 계정에 표시됩니다. 대화 자체는 PC에 한 번만 저장됩니다. 메인 계정에는 쓰지 않으며, 한 계정에서 삭제하거나 보관한 세션은 그 계정에 다시 나타나지 않습니다.",
+  "Show every session in every account": "모든 세션을 모든 계정에 표시",
+  "Equivalent cost at API prices": "API 가격 기준 환산 비용",
+  "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "같은 토큰을 API 가격으로 냈을 때의 비용(종류별 가격 적용). 계정 비교용이며 청구서가 아닙니다.",
+  "Equivalent cost": "환산 비용",
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "‘캐시 읽기’는 입력 가격의 약 5%로 재사용되는 컨텍스트라 합계가 빠르게 커집니다. 환산 비용은 종류별 가격으로 가중합니다."
 }

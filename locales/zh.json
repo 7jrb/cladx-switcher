@@ -451,5 +451,17 @@
   "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "从上方的时间开始，每个账号之间相隔一小时，这样每个账号的限额在不同时间刷新。",
   "Default time:": "默认时间：",
   "Window starts {0}, renews {1}": "窗口 {0} 开始，{1} 刷新",
-  "renews {0}": "{0} 刷新"
+  "renews {0}": "{0} 刷新",
+  "“{0}” is now in: {1}.": "“{0}”现已出现在：{1}。",
+  "{0} sessions are now in: {1}.": "{0} 个会话现已出现在：{1}。",
+  "Shared session library": "共享会话库",
+  "They show when the account is opened or restarted.": "打开或重启该账户后显示。",
+  "in use now in {0}": "正在 {0} 中使用",
+  "This session is running now. Do not open it in another account until it finishes.": "此会话正在运行。结束前请勿在其他账户中打开。",
+  "Every Code session shows in every account at no token cost: the conversation itself is stored once on your PC. Main is never written to, and a session you delete or archive in an account does not come back there.": "每个 Code 会话都会出现在所有账户中，不消耗 token：对话本身只在你的电脑上保存一份。主账户从不写入，你在某个账户中删除或归档的会话不会再回到该账户。",
+  "Show every session in every account": "在所有账户中显示每个会话",
+  "Equivalent cost at API prices": "按 API 价格的等价费用",
+  "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "同样的 token 按 API 价格计算的费用，每种按各自价格。用于比较账户，并非账单。",
+  "Equivalent cost": "等价费用",
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "“缓存读取”是以约 5% 输入价格复用的上下文，所以总数增长很快。等价费用按各自价格加权每种 token。"
 }

@@ -451,5 +451,17 @@
   "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "Beginnt bei der Zeit oben und setzt eine Stunde zwischen jedes Konto und das nächste, damit sich das Limit jedes Kontos zu einer anderen Zeit erneuert.",
   "Default time:": "Standardzeit:",
   "Window starts {0}, renews {1}": "Fenster beginnt {0}, erneuert sich {1}",
-  "renews {0}": "erneuert {0}"
+  "renews {0}": "erneuert {0}",
+  "“{0}” is now in: {1}.": "„{0}“ ist jetzt in: {1}.",
+  "{0} sessions are now in: {1}.": "{0} Sitzungen sind jetzt in: {1}.",
+  "Shared session library": "Gemeinsame Sitzungsbibliothek",
+  "They show when the account is opened or restarted.": "Sie erscheinen, wenn das Konto geöffnet oder neu gestartet wird.",
+  "in use now in {0}": "gerade in Benutzung in {0}",
+  "This session is running now. Do not open it in another account until it finishes.": "Diese Sitzung läuft gerade. Öffne sie in keinem anderen Konto, bis sie fertig ist.",
+  "Every Code session shows in every account at no token cost: the conversation itself is stored once on your PC. Main is never written to, and a session you delete or archive in an account does not come back there.": "Jede Code-Sitzung erscheint in jedem Konto, ohne Tokens: Das Gespräch selbst liegt nur einmal auf deinem PC. In das Hauptkonto wird nie geschrieben, und eine Sitzung, die du in einem Konto löschst oder archivierst, kommt dort nicht zurück.",
+  "Show every session in every account": "Jede Sitzung in jedem Konto anzeigen",
+  "Equivalent cost at API prices": "Gleichwertige Kosten zu API-Preisen",
+  "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "Was dieselben Tokens zu API-Preisen kosten würden, jede Art zu ihrem Preis. Zum Vergleich der Konten, keine Rechnung.",
+  "Equivalent cost": "Gleichwertige Kosten",
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "„Cache-Lesen“ ist wiederverwendeter Kontext zu etwa 5 % des Eingabepreises, deshalb wächst die Summe schnell. Die gleichwertigen Kosten gewichten jede Art nach ihrem Preis."
 }

@@ -657,8 +657,20 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         self.table.setColumnWidth(1, 155)
         self.table.setColumnWidth(2, 200)
         self.table.setColumnWidth(4, 125)
+        import shared_sessions
+
+        try:
+            in_use = shared_sessions.who_uses()          # opening it in a 2nd account too would fork it
+        except Exception:  # noqa: BLE001 - a hint only; never blocks the dialog
+            in_use = {}
         for row, sess in enumerate(self._sessions):
-            self.table.setItem(row, 0, QTableWidgetItem(sess.title))
+            title_item = QTableWidgetItem(sess.title)
+            user = in_use.get(sess.filename)
+            if user:
+                title_item.setText(sess.title + "  ·  " + tr('مستخدمة الآن في {0}', user))
+                title_item.setForeground(QColor("#F0B45A"))
+                title_item.setToolTip(tr('هذه الجلسة تعمل الآن. لا تفتحها في حساب آخر حتى تنتهي.'))
+            self.table.setItem(row, 0, title_item)
             src_item = QTableWidgetItem(sess.source_name)
             src_snap = self._by_key.get(sess.source_key)
             if src_snap is not None:
@@ -1572,6 +1584,13 @@ class StudioWindow(QMainWindow):
         self._warmup_timer = QTimer(self)
         self._warmup_timer.timeout.connect(self._warmup_tick)
         self._warmup_timer.start(60_000)
+        # shared session library: every session in every account (off unless chosen in Settings)
+        self._shared_busy = False
+        self._shared_synced.connect(self._on_shared_synced)
+        self._shared_timer = QTimer(self)
+        self._shared_timer.timeout.connect(self.sync_shared_sessions)
+        self._shared_timer.start(45_000)
+        QTimer.singleShot(3000, self.sync_shared_sessions)
         self._hotkeys = None
         QTimer.singleShot(0, self.apply_global_hotkeys)
         QTimer.singleShot(20_000, self._check_for_update)
@@ -1813,6 +1832,37 @@ class StudioWindow(QMainWindow):
         act_quit = QAction(svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'), self._tray_menu)
         act_quit.triggered.connect(self._quit_app)
         self._tray_menu.addAction(act_quit)
+
+    # --- shared session library --- #
+    _shared_synced = Signal(object)
+
+    def sync_shared_sessions(self, *, now: bool = False) -> None:
+        """Run one sync in the background (it only copies small list files; never blocks the window)."""
+        import shared_sessions
+
+        if self._shared_busy or getattr(self, "_quitting", False) or not shared_sessions.enabled():
+            return
+        self._shared_busy = True
+
+        def work() -> None:
+            result = None
+            try:
+                result = shared_sessions.sync()
+            finally:
+                self._shared_synced.emit(result)
+
+        threading.Thread(target=work, name="shared-sessions", daemon=True).start()
+
+    def _on_shared_synced(self, result) -> None:
+        self._shared_busy = False
+        if result is None or not result.added:
+            return
+        accounts = sorted({name for _, name in result.added})
+        titles = sorted({title for title, _ in result.added})
+        text = (tr('«{0}» صارت في: {1}.', titles[0], "، ".join(accounts)) if len(titles) == 1
+                else tr('{0} جلسات صارت في: {1}.', len(titles), "، ".join(accounts)))
+        self._notify(tr('مكتبة الجلسات المشتركة'),
+                     text + "\n" + tr('تظهر عند فتح الحساب أو إعادة تشغيله.'), None)
 
     # --- notifications --- #
     def _notify(self, title: str, text: str, click: tuple | None) -> None:
@@ -2284,7 +2334,8 @@ class StudioWindow(QMainWindow):
         self.floating.close()
         if self._tray:
             self._tray.hide()
-        for t in (self._startup_timer, self._poll_timer, self._usage_timer, self._spin_timer, self._warmup_timer):
+        for t in (self._startup_timer, self._poll_timer, self._usage_timer, self._spin_timer, self._warmup_timer,
+                  self._shared_timer):
             t.stop()
         if self._refresh_thread is not None:
             self._refresh_thread.quit()
@@ -2315,6 +2366,7 @@ class StudioWindow(QMainWindow):
         self._usage_timer.stop()
         self._spin_timer.stop()
         self._warmup_timer.stop()
+        self._shared_timer.stop()
         if self._refresh_thread is not None:
             self._refresh_thread.quit()
             self._refresh_thread.wait(3000)
@@ -2751,6 +2803,11 @@ def _run_uninstall(quiet: bool = False) -> int:
 
 
 def main() -> int:
+    import crash_log
+    import updates
+
+    crash_log.install(engine.RUNTIME_DIR, updates.STUDIO_VERSION)   # pythonw has no console: keep a trace
+    crash_log.install_qt_handler()
     studio_core.sanitize_inherited_env()   # before anything reads paths or launches Claude
     engine.initialize_runtime()
     studio_core.enable_shared_usage_cache()   # one request rhythm shared with `cladx` commands

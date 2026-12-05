@@ -451,5 +451,17 @@
   "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "Empieza en la hora de arriba y deja una hora entre cada cuenta y la siguiente, así el límite de cada cuenta se renueva a una hora distinta.",
   "Default time:": "Hora predeterminada:",
   "Window starts {0}, renews {1}": "La ventana empieza {0} y se renueva {1}",
-  "renews {0}": "se renueva {0}"
+  "renews {0}": "se renueva {0}",
+  "“{0}” is now in: {1}.": "«{0}» ya está en: {1}.",
+  "{0} sessions are now in: {1}.": "{0} sesiones ya están en: {1}.",
+  "Shared session library": "Biblioteca de sesiones compartida",
+  "They show when the account is opened or restarted.": "Aparecen al abrir o reiniciar la cuenta.",
+  "in use now in {0}": "en uso ahora en {0}",
+  "This session is running now. Do not open it in another account until it finishes.": "Esta sesión está en marcha. No la abras en otra cuenta hasta que termine.",
+  "Every Code session shows in every account at no token cost: the conversation itself is stored once on your PC. Main is never written to, and a session you delete or archive in an account does not come back there.": "Cada sesión de Code aparece en todas las cuentas sin gastar tokens: la conversación se guarda una sola vez en tu PC. En la cuenta principal nunca se escribe, y una sesión que borres o archives en una cuenta no vuelve a ella.",
+  "Show every session in every account": "Mostrar cada sesión en todas las cuentas",
+  "Equivalent cost at API prices": "Coste equivalente a precios de la API",
+  "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "Lo que costarían los mismos tokens a precios de la API, cada tipo a su precio. Para comparar cuentas, no es una factura.",
+  "Equivalent cost": "Coste equivalente",
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "«Lectura de caché» es contexto reutilizado a cerca del 5 % del precio de entrada, por eso el total crece rápido. El coste equivalente pondera cada tipo por su precio."
 }

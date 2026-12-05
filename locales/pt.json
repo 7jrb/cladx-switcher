@@ -451,5 +451,17 @@
   "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "Começa no horário acima e deixa uma hora entre cada conta e a seguinte, assim o limite de cada conta renova em um horário diferente.",
   "Default time:": "Horário padrão:",
   "Window starts {0}, renews {1}": "A janela começa {0} e renova {1}",
-  "renews {0}": "renova {0}"
+  "renews {0}": "renova {0}",
+  "“{0}” is now in: {1}.": "“{0}” agora está em: {1}.",
+  "{0} sessions are now in: {1}.": "{0} sessões agora estão em: {1}.",
+  "Shared session library": "Biblioteca de sessões compartilhada",
+  "They show when the account is opened or restarted.": "Aparecem ao abrir ou reiniciar a conta.",
+  "in use now in {0}": "em uso agora em {0}",
+  "This session is running now. Do not open it in another account until it finishes.": "Esta sessão está em andamento. Não a abra em outra conta até terminar.",
+  "Every Code session shows in every account at no token cost: the conversation itself is stored once on your PC. Main is never written to, and a session you delete or archive in an account does not come back there.": "Cada sessão do Code aparece em todas as contas, sem custo de tokens: a conversa fica salva uma única vez no seu PC. A conta principal nunca é alterada, e uma sessão que você apagar ou arquivar numa conta não volta para ela.",
+  "Show every session in every account": "Mostrar cada sessão em todas as contas",
+  "Equivalent cost at API prices": "Custo equivalente a preços da API",
+  "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "O que os mesmos tokens custariam a preços da API, cada tipo pelo seu preço. Para comparar contas, não é uma fatura.",
+  "Equivalent cost": "Custo equivalente",
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "“Leitura de cache” é contexto reutilizado a cerca de 5% do preço de entrada, por isso o total cresce rápido. O custo equivalente pondera cada tipo pelo seu preço."
 }

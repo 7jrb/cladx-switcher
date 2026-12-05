@@ -451,5 +451,17 @@
   "Starts at the time above and puts one hour between each account and the next, so each account's limit renews at a different time.": "Commence à l'heure ci-dessus et met une heure entre chaque compte et le suivant, pour que la limite de chaque compte se renouvelle à une heure différente.",
   "Default time:": "Heure par défaut :",
   "Window starts {0}, renews {1}": "La fenêtre commence à {0}, se renouvelle à {1}",
-  "renews {0}": "se renouvelle à {0}"
+  "renews {0}": "se renouvelle à {0}",
+  "“{0}” is now in: {1}.": "« {0} » est maintenant dans : {1}.",
+  "{0} sessions are now in: {1}.": "{0} sessions sont maintenant dans : {1}.",
+  "Shared session library": "Bibliothèque de sessions partagée",
+  "They show when the account is opened or restarted.": "Elles apparaissent à l’ouverture ou au redémarrage du compte.",
+  "in use now in {0}": "en cours dans {0}",
+  "This session is running now. Do not open it in another account until it finishes.": "Cette session est en cours. Ne l’ouvrez pas dans un autre compte avant qu’elle se termine.",
+  "Every Code session shows in every account at no token cost: the conversation itself is stored once on your PC. Main is never written to, and a session you delete or archive in an account does not come back there.": "Chaque session Code apparaît dans tous les comptes sans coût en tokens : la conversation n’est enregistrée qu’une fois sur votre PC. Le compte principal n’est jamais modifié, et une session supprimée ou archivée dans un compte n’y revient pas.",
+  "Show every session in every account": "Afficher chaque session dans tous les comptes",
+  "Equivalent cost at API prices": "Coût équivalent aux prix de l’API",
+  "What the same tokens would cost at API prices, each kind at its own price. For comparing accounts, not a bill.": "Ce que coûteraient les mêmes tokens aux prix de l’API, chaque type à son prix. Pour comparer les comptes, ce n’est pas une facture.",
+  "Equivalent cost": "Coût équivalent",
+  "“Cache read” is reused context at about 5% of the input price, so the total grows fast. The equivalent cost weighs each kind by its price.": "La « lecture du cache » est du contexte réutilisé à environ 5 % du prix d’entrée, d’où un total qui grimpe vite. Le coût équivalent pondère chaque type par son prix."
 }

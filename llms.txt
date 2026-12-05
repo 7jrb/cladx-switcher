@@ -11,7 +11,8 @@ It is an independent project, not affiliated with Anthropic. Everything runs loc
 - Session relay: continue a Claude Code session in another account as a compact summary (about 95% fewer tokens) or a full copy; the original stays and every move can be undone.
 - Autopilot: when a session stops on a usage limit, it moves to the best account (ask first, automatic, or off).
 - Search conversations across all accounts; work modes; project-folder-to-account binding.
-- Token usage per account and in total (today, 7 days, 30 days, all time), counted on the PC.
+- Token usage per account and in total (today, 7 days, 30 days, all time) with the equivalent cost at API prices, counted on the PC.
+- Optional shared session library: every Claude Code session shows in every account (off by default).
 - Warm-up: at a chosen time each selected account sends one tiny message so its 5-hour window is already running.
 - PIN lock, settings export/import, floating always-on-top bar, tray icon, Ctrl+Alt+1..9 hotkeys, 10 languages including Arabic.
 - Command line: `cladx list | best | switch`, `cladx sessions | relay`, `cladx tokens`, `cladx warmup`, `cladx statusline` (all with `--json`).
