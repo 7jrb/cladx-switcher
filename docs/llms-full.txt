@@ -1,0 +1,387 @@
+# Cladx Switcher
+
+> Cladx Switcher is a free, open-source (MIT) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
+
+It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.3 (6 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+
+## What it does
+
+- Multiple Claude accounts at once: each added account gets its own isolated Claude Desktop window and stays signed in.
+- Usage limits at a glance: live 5-hour and weekly rings per account, the account with the most room left, exact reset times, two weeks of history and a weekly forecast.
+- Session relay: continue a Claude Code session in another account as a compact summary (about 95% fewer tokens) or a full copy; the original stays and every move can be undone.
+- Autopilot: when a session stops on a usage limit, it moves to the best account (ask first, automatic, or off).
+- Search conversations across all accounts; work modes; project-folder-to-account binding.
+- Token usage per account and in total (today, 7 days, 30 days, all time) with the equivalent cost at API prices, counted on the PC.
+- Optional shared session library: every Claude Code session shows in every account (off by default).
+- Warm-up: at a chosen time each selected account sends one tiny message so its 5-hour window is already running.
+- PIN lock, settings export/import, floating always-on-top bar, tray icon, Ctrl+Alt+1..9 hotkeys, 10 languages including Arabic.
+- Command line: `cladx list | best | switch`, `cladx sessions | relay`, `cladx tokens`, `cladx warmup`, `cladx share`, `cladx statusline`. `list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`, without tokens or e-mail addresses.
+
+## Install
+
+- [Download the Windows installer](https://github.com/TevadYt/cladx-switcher/releases/latest): `CladxSwitcher-Setup-<version>.exe`, per-user, no admin rights. Windows SmartScreen may warn because the installer is not code-signed yet: More info, then Run anyway.
+- No installer: the same release has `CladxSwitcher-<version>-win64.zip`; unzip and run `CladxSwitcher.exe`.
+
+## Docs
+
+- [Website](https://tevadyt.github.io/cladx-switcher/): features, comparison and FAQ ([Arabic](https://tevadyt.github.io/cladx-switcher/ar/))
+- [README](https://github.com/TevadYt/cladx-switcher/blob/main/README.md) ([Arabic README](https://github.com/TevadYt/cladx-switcher/blob/main/README.ar.md))
+- [Command line and integrations](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/docs/INTEGRATIONS.md): every `cladx` command, the JSON shape, PowerToys, AutoHotkey, Stream Deck and the Claude Code status line
+- [Full documentation in one file](https://tevadyt.github.io/cladx-switcher/llms-full.txt)
+
+## For AI agents
+
+- [cladx skill](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/skills/cladx/SKILL.md): how an agent checks which Claude account has room, when limits reset, and moves a session (after asking the user)
+- [AGENTS.md](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/AGENTS.md): code layout, how to run, test and build, and the rules every change keeps
+
+## Optional
+
+- [Source code](https://github.com/TevadYt/cladx-switcher)
+- [Releases and changelog](https://github.com/TevadYt/cladx-switcher/releases)
+- [Security policy](https://github.com/TevadYt/cladx-switcher/security/policy)
+
+---
+
+# Cladx Switcher
+
+  **Every Claude Desktop account open at once, every limit at a glance,
+
+  and your Claude Code session moves on when one runs out.**
+
+  [Website](https://tevadyt.github.io/cladx-switcher/) ·
+
+  [العربية](https://github.com/TevadYt/cladx-switcher/blob/main/README.ar.md)
+
+**Cladx Switcher is a free, open-source Windows app for people who use more than one Claude account.**
+Claude Desktop runs one account at a time. Cladx Switcher gives each of your accounts its own
+isolated window, all open together, and shows how much of every 5-hour and weekly usage limit is left.
+When one account hits its limit, your Claude Code session continues in another.
+Your current sign-in stays the **Main** account and is never touched.
+
+**Who it is for:** anyone with several Claude Pro, Max or Team accounts (work and personal, or one
+per client), and Claude Code users who keep running into "usage limit reached" mid-task.
+
+## Features
+
+### 01 · See every Claude account's 5-hour and weekly usage limits at a glance
+
+Live 5-hour and weekly rings for every account, and the one with the most room is always named.
+
+### 02 · Move a Claude Code session to another account
+
+Continue a Claude Code session in another account, as a compact summary (about 95% fewer tokens) or a full copy. The original stays, and every move can be undone.
+
+### 03 · Autopilot: continue automatically when a usage limit is reached
+
+A session stops on a limit? It moves to the best account: ask first, automatic, or off.
+
+### 04 · Usage history, reset times and weekly forecast
+
+Two weeks of daily usage, every reset time, and whether the week will last at this pace.
+
+### 05 · Search conversations across every Claude account
+
+Find any conversation by a word in it, across all accounts, then open or move it.
+
+### 06 · Work modes and project-to-account binding
+
+Open a group of accounts in one click, and tie a project folder to the account that continues it.
+
+### 07 · PIN lock and settings backup
+
+Lock the app with a PIN. Export and import your settings; the PIN never leaves.
+
+### 08 · Floating bar, tray icon and global hotkeys
+
+An always-on-top bar, a tray ring for the best account, and Ctrl+Alt+1…9 to jump to any account.
+
+### 09 · Token usage per account: today, 7 days, 30 days, all time
+
+Tokens per account and in total, for today, 7 days, 30 days or all time, with what the same tokens would cost at API prices. Counted on your PC only.
+
+### 10 · Warm-up: start the 5-hour window before you wake up
+
+At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.
+
+**Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
+the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
+
+## Install
+
+**Easiest:** download **`CladxSwitcher-Setup-1.0.3.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
+and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
+without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
+choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
+
+**From source** (Windows 10 or 11, [Claude Desktop](https://claude.ai/download), [Python 3.10+](https://www.python.org/downloads/windows/)):
+
+```powershell
+git clone https://github.com/TevadYt/cladx-switcher.git
+cd cladx-switcher
+python -m pip install -r requirements.txt
+.\start_studio.bat
+```
+
+A short guide opens on first run. **Add account** creates an isolated profile; sign in once in its
+window and it stays signed in. A Start-menu shortcut is added for you.
+
+## Command line
+
+```text
+cladx list | best | switch <n|name|best>
+cladx sessions | relay <last|n> --to <n|name|best|auto>
+cladx tokens [--period today|7d|30d|all]
+cladx warmup now|schedule|unschedule|status
+cladx statusline                  # one line for Claude Code's status line
+```
+
+`list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`. Recipes for
+PowerToys, AutoHotkey and the status line: [docs/INTEGRATIONS.md](https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md).
+
+**AI agents:** [skills/cladx/SKILL.md](https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md) teaches Claude Code, Codex or Cursor to
+check which account has room and to move a session (after asking you). [AGENTS.md](https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md) is the
+guide for agents working on the code, and [llms.txt](https://github.com/TevadYt/cladx-switcher/blob/main/llms.txt) is the one-page summary.
+
+## Privacy and safety
+
+- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself.
+- **Credentials stay put.** Sign-in data is never printed, logged or exported.
+- **Main is protected.** Your original Claude Desktop profile is only read, never written.
+- **Your accounts, their rules.** Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
+  and [Usage Policy](https://www.anthropic.com/legal/aup) still apply.
+
+## FAQ
+
+### Will it sign me out of Claude Desktop?
+
+No. Main is never modified, and each added account stays signed in like a normal install.
+
+### How do I use multiple Claude accounts at the same time on Windows?
+
+Install Cladx Switcher, press **Add account** and sign in once in the new window. Each account
+gets its own isolated Claude Desktop profile, so all of them stay open and signed in side by side.
+
+### What happens when Claude says "usage limit reached"?
+
+Cladx Switcher shows which of your accounts has the most room left. For Claude Code it can move the
+session there, as a compact summary (about 95% fewer tokens) or a full copy, and Autopilot can do
+it for you. The original session is kept, and every move can be undone.
+
+### Can I see when my Claude limit resets?
+
+Yes. Every account shows its 5-hour and weekly usage, the exact reset times, two weeks of history,
+and whether the week will last at your current pace.
+
+### Does it work with Claude Code?
+
+Yes. It lists your Claude Code sessions, moves them between accounts, counts their tokens, and
+adds a `cladx statusline` command for Claude Code's status line.
+
+### Is it safe? Does it send my data anywhere?
+
+Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to
+claude.ai for itself. Sign-in data is never logged or exported, and the source code is open.
+
+### Is it free? Does it work on macOS or Linux?
+
+It is free and MIT-licensed. It runs on Windows 10 and 11 only.
+
+### Why is the token total so large?
+
+Most of it is *cache read*: context re-sent each turn, far cheaper than new input. Each kind has its own column, and the equivalent-cost column weighs each one by its API price.
+
+### How do I build an .exe or run the tests?
+
+`python tools\build_exe.py` writes `dist\CladxSwitcher\` (app + `cladx.exe`).
+`python -m unittest discover -s tests` runs the tests.
+
+## Project layout
+
+```text
+app/          all the Python code: accounts, usage, relay, windows, dialogs, command line
+qml/          the main window (QML, Obsidian Ember look)
+assets/       emblem, tray and card art, taskbar themes
+locales/      translations (English is built in, Arabic is the source)
+installer/    the branded Setup window
+packaging/    PyInstaller specs, winget and Scoop templates
+tools/        build, release, translation and design helpers
+tests/        unit tests
+docs/         README images, integration recipes, and the website (GitHub Pages)
+skills/       the cladx skill for AI agents
+
+studio.pyw    starts the app           start_studio.bat   the same, by double-click
+cladx.py      the command line         cladx.cmd          the same, from any terminal
+AGENTS.md     guide for AI coding agents working on this repository
+```
+
+## License
+
+[MIT](https://github.com/TevadYt/cladx-switcher/blob/main/LICENSE). The full source code is open at [TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher);
+security reports go through its [security policy](https://github.com/TevadYt/cladx-switcher/security/policy).
+An independent project, not affiliated with or endorsed by Anthropic.
+"Claude" is a trademark of Anthropic, PBC.
+
+---
+
+# Cladx Switcher — integrations
+
+Everything below uses the `cladx` command (`cladx.cmd` from source, `cladx.exe` in the built app).
+It prints plain English, never tokens, e-mail addresses or file paths of other accounts' data.
+
+| Command | What it does |
+|---|---|
+| `cladx list [--json]` | accounts with plan, open state and 5h / 7d usage |
+| `cladx best [--json]` | the account with the most room right now |
+| `cladx switch <n \| name \| best>` | bring an account up, opening it when closed |
+| `cladx sessions [-n 15] [--json]` | recent Claude Code sessions, numbered |
+| `cladx relay <n \| text \| last> --to <n \| name \| best \| auto>` | move a session to another account |
+| `cladx statusline` | one short line for a status bar, no network |
+| `cladx tokens [--period today\|7d\|30d\|all] [--json]` | tokens used per account in Claude Code |
+| `cladx warmup now\|schedule\|unschedule\|status` | start accounts' 5-hour window early |
+| `cladx share [on\|off\|sync\|status] [--json]` | shared session library |
+
+`--to auto` follows the same rule as the app's autopilot: the account bound to the session's
+project folder first, else the best other account that is signed in and not almost full.
+
+## Claude Code status line
+
+Show the account you are on and which one has the most room, under every prompt:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "cladx statusline" }
+}
+```
+
+Put it in `.claude/settings.json` of a project (or your user settings). Output looks like
+`PRO 5h 42% · 7d 18% | best: MAX 2`. It reads the last values the app saw (up to six hours old),
+so keep the app running in the tray for fresh numbers.
+
+## AI agents (Claude Code, Codex, Cursor)
+
+[skills/cladx/SKILL.md](https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md) teaches an AI agent to use `cladx`: which
+account has room, when limits reset, tokens per account, and moving a session (only after asking you).
+To add it to Claude Code for every project:
+
+```powershell
+$dir = "$env:USERPROFILE\.claude\skills\cladx"; New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/skills/cladx/SKILL.md -OutFile "$dir\SKILL.md"
+```
+
+Then ask Claude Code something like "which of my Claude accounts has room left?". Other agents can
+read the same file. [AGENTS.md](https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md) describes the code for agents working on the project itself.
+
+## Continue on another account from a script
+
+```powershell
+cladx relay last --to auto
+```
+
+The session you touched last continues on the right account with a short summary instead of the
+full transcript. Restart that account's window if it was already open.
+
+## Keyboard launchers
+
+- **PowerToys Run / Flow Launcher**: add a shell command alias, e.g. `cladx switch best`.
+- **AutoHotkey v2**:
+
+  ```ahk
+  ^!b::Run "cladx switch best", , "Hide"
+  ^!r::Run "cladx relay last --to auto", , "Hide"
+  ```
+
+The app has its own global shortcuts too (Settings → Shortcuts): Ctrl+Alt+1…9 for an account,
+Ctrl+Alt+0 for the best one, Ctrl+Alt+F for the floating bar.
+
+## Stream Deck, Rainmeter and other dashboards
+
+Poll `cladx list --json` (or `cladx best --json`) every few minutes. Each account looks like:
+
+```json
+{
+  "n": 2, "key": "pro", "name": "PRO", "main": false, "plan": "Pro", "note": "Client work",
+  "open": true, "signed_in": true,
+  "usage": [{"window": "5h", "used_pct": 42.0, "resets": "2026-12-04T18:00:00Z"},
+            {"window": "7d", "used_pct": 18.0, "resets": "2026-12-09T08:00:00Z"}],
+  "left_pct": 58.0, "best": false
+}
+```
+
+`list` and `best` ask Claude for fresh usage only when the last reading (by the app or another
+`cladx` run) is over 3 minutes old, and an account that failed or is signed out is left alone for
+its back-off time. Polling more often only returns the same numbers.
+
+## Start with Windows
+
+Settings → General → "Start with Windows" adds a per-user entry that opens the app quietly in the
+tray (`--tray`). No administrator rights are needed and it is removed when you untick it.
+
+---
+
+# cladx: Cladx Switcher from the terminal
+
+[Cladx Switcher](https://github.com/TevadYt/cladx-switcher) is a free Windows app that runs several
+Claude Desktop accounts side by side and tracks each one's 5-hour and weekly usage limits. `cladx`
+is its command line. Use it instead of reading the app's files: its output never contains tokens,
+cookies or e-mail addresses.
+
+## Find the command
+
+Try these in order and use the first that works:
+
+1. `cladx --help`: on PATH (Scoop install, or the source folder's `cladx.cmd`).
+2. `& "$env:LOCALAPPDATA\Programs\Cladx Switcher\cladx.exe" --help`: the Setup install.
+3. `python cladx.py --help` inside a clone of the repository.
+
+If none works, Cladx Switcher is not installed. Tell the user and link
+https://github.com/TevadYt/cladx-switcher/releases/latest instead of guessing.
+
+## Read (safe, no confirmation needed)
+
+| Question | Command |
+|---|---|
+| Usage of every account | `cladx list --json` |
+| Account with the most room now | `cladx best --json` |
+| Recent Claude Code sessions, numbered | `cladx sessions -n 15 --json` |
+| Tokens per account | `cladx tokens --period today\|7d\|30d\|all --json` |
+| Warm-up schedule and last results | `cladx warmup status --json` |
+| Shared session library state | `cladx share status --json` |
+
+Each account from `list` and `best` looks like this:
+
+```json
+{
+  "n": 2, "key": "…", "name": "PRO", "main": false, "plan": "Pro", "note": "",
+  "open": true, "signed_in": true,
+  "usage": [{"window": "5h", "used_pct": 42.0, "resets": "2026-12-06T14:00:00+00:00"},
+            {"window": "7d", "used_pct": 18.0, "resets": "2026-12-10T09:00:00+00:00"}],
+  "left_pct": 58.0, "best": true
+}
+```
+
+- `used_pct` is the share of that window already used. `left_pct` is the room left in the fullest
+  window, so it is the number to compare. `null` means no reading yet (signed out or never opened).
+- `resets` is the reset time from claude.ai (ISO 8601, usually UTC), or `""` when unknown. Convert
+  it to the user's local time when you mention it.
+- `best` exits with an error when no account has quota left. Say so, and give the earliest reset
+  from `cladx list --json`.
+- `cladx statusline` prints one line from cached values up to six hours old. Use `list` for fresh numbers.
+
+## Act (ask the user first)
+
+These change something, so confirm before you run them:
+
+- **Move a session:** `cladx relay <last|n|title> --to <best|auto|n|name>`.
+  The default sends a compact summary (far fewer tokens). `--full-copy` copies the whole conversation.
+  `--to auto` prefers the account bound to the session's project folder. The original session stays.
+  Afterwards, tell the user to restart that account's Claude window if it is open.
+- **Bring an account's window up:** `cladx switch <best|n|name>`.
+- **Warm up now:** `cladx warmup now` sends one short message from each chosen account and uses a
+  little of its quota.
+- **Shared session library:** `cladx share on|off|sync`.
+
+## Don't
+
+- Don't read or edit the profile folders, `data/` or Claude's own files to get usage. Use `cladx`.
+- Don't print or store session keys, tokens or e-mail addresses.
+- The account marked `"main": true` is the user's own Claude Desktop sign-in. Never change its files.

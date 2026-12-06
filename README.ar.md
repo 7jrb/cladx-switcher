@@ -15,7 +15,7 @@
   <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.3-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="https://tevadyt.github.io/cladx-switcher/ar/">الموقع</a></p>
 
 **Cladx Switcher برنامج مجاني ومفتوح المصدر لويندوز، لكل من يستخدم أكثر من حساب Claude.**
 تطبيق Claude Desktop يشغّل حساباً واحداً فقط في كل مرة. Cladx Switcher يعطي كل حساب نافذة مستقلة،
@@ -51,6 +51,14 @@
 قد يظهر ويندوز رسالة «Windows protected your PC» لأن البرنامج جديد وغير موقّع: اختر **More info ← Run anyway**.
 
 بعد التشغيل اضغط **Add account**، وسجّل الدخول مرة واحدة في نافذته، ويبقى مسجّلاً.
+
+## سطر الأوامر ووكلاء الذكاء الاصطناعي
+
+الأمر `cladx` يعرض الحسابات وحدودها (`cladx list`)، والحساب الأوسع (`cladx best`)، وينقل جلسة (`cladx relay last --to best`).
+الأوامر `list` و`best` و`sessions` و`tokens` تطبع JSON مع `--json`، بدون توكنز أو عناوين بريد. التفاصيل في [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+مهارة [skills/cladx/SKILL.md](skills/cladx/SKILL.md) تعلّم Claude Code وCodex وCursor كيف يعرفون أي حساب عنده مساحة، وكيف ينقلون جلسة بعد ما يستأذنونك.
+و[AGENTS.md](AGENTS.md) دليل الوكلاء الذين يشتغلون على الكود نفسه.
 
 ## الخصوصية والأمان
 

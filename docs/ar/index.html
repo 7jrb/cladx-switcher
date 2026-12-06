@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cladx Switcher: أكثر من حساب Claude في نفس الوقت على ويندوز</title>
+<meta name="description" content="برنامج مجاني ومفتوح المصدر لويندوز يشغّل أكثر من حساب Claude Desktop معاً، ويعرض حد الـ 5 ساعات والحد الأسبوعي لكل حساب، وينقل جلسة Claude Code لحساب آخر لما ينتهي الحد.">
+<link rel="canonical" href="https://tevadyt.github.io/cladx-switcher/ar/">
+<link rel="alternate" hreflang="en" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" hreflang="ar" href="https://tevadyt.github.io/cladx-switcher/ar/">
+<link rel="alternate" hreflang="x-default" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" type="text/plain" title="llms.txt" href="../llms.txt">
+<link rel="icon" type="image/png" href="../images/favicon-48.png">
+<link rel="apple-touch-icon" href="../images/emblem-192.png">
+<link rel="stylesheet" href="../site.css">
+<meta name="theme-color" content="#0b090b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cladx Switcher">
+<meta property="og:title" content="Cladx Switcher: كل حسابات Claude في مبدّل واحد">
+<meta property="og:description" content="شغّل أكثر من حساب Claude Desktop معاً على ويندوز، وشوف حدود كل حساب، وخلّ جلسة Claude Code تكمل في حساب آخر. مجاني ومفتوح المصدر.">
+<meta property="og:url" content="https://tevadyt.github.io/cladx-switcher/ar/">
+<meta property="og:image" content="https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/ar/#page",
+      "url": "https://tevadyt.github.io/cladx-switcher/ar/",
+      "name": "Cladx Switcher: أكثر من حساب Claude في نفس الوقت على ويندوز",
+      "inLanguage": "ar",
+      "dateModified": "2026-12-06",
+      "isPartOf": {"@id": "https://tevadyt.github.io/cladx-switcher/#site"},
+      "about": {"@id": "https://tevadyt.github.io/cladx-switcher/#app"}
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://tevadyt.github.io/cladx-switcher/#app",
+      "name": "Cladx Switcher",
+      "description": "برنامج مجاني ومفتوح المصدر لويندوز يشغّل أكثر من حساب Claude Desktop معاً، كل حساب في ملف مستقل، ويعرض حد الـ 5 ساعات والحد الأسبوعي وأوقات إعادة الضبط لكل حساب، وينقل جلسات Claude Code لحساب آخر لما يصل حساب إلى حده.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "1.0.3",
+      "isAccessibleForFree": true,
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://tevadyt.github.io/cladx-switcher/",
+      "downloadUrl": "https://github.com/TevadYt/cladx-switcher/releases/latest"
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/ar/#faq",
+      "inLanguage": "ar",
+      "mainEntity": [
+        {"@type": "Question", "name": "كيف أستخدم أكثر من حساب Claude في نفس الوقت على ويندوز؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "ثبّت Cladx Switcher، واضغط Add account وسجّل الدخول مرة واحدة في النافذة الجديدة. كل حساب يأخذ ملف Claude Desktop مستقلاً، فتبقى كلها مفتوحة ومسجّلة جنباً إلى جنب."}},
+        {"@type": "Question", "name": "ماذا يحدث لما يقول Claude «usage limit reached»؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "يعرض لك Cladx Switcher أي حساب عنده أكبر مساحة متبقية. وفي Claude Code ينقل الجلسة إليه كملخص مضغوط (أقل بحوالي 95% من التوكنز) أو كنسخة كاملة، والطيار الآلي يقدر يسويها عنك. الجلسة الأصلية تبقى، وكل نقل يمكن التراجع عنه."}},
+        {"@type": "Question", "name": "هل أقدر أعرف متى يرجع حد Claude؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "نعم. كل حساب يعرض استخدامه في الـ 5 ساعات وفي الأسبوع، وأوقات إعادة الضبط بالضبط، وسجل أسبوعين، وهل يكفيك الأسبوع بمعدلك الحالي."}},
+        {"@type": "Question", "name": "هل يسجّل خروجي من Claude Desktop؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "لا. تسجيل دخولك الحالي يبقى الحساب الرئيسي (Main)، ويُقرأ فقط ولا يُكتب فيه أبداً. وكل حساب مضاف يبقى مسجّلاً مثل أي تثبيت عادي."}},
+        {"@type": "Question", "name": "هل يعمل مع Claude Code؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "نعم. يعرض جلسات Claude Code، وينقلها بين الحسابات، ويحسب توكنزها، ويضيف الأمر cladx statusline لشريط الحالة في Claude Code."}},
+        {"@type": "Question", "name": "هل هو آمن؟ هل يرسل بياناتي لأي مكان؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "كل شيء يعمل على جهازك. لا تتبع ولا خادم خاص بنا، وكل حساب يتصل بـ claude.ai لنفسه فقط. بيانات الدخول لا تُسجّل ولا تُصدّر، والكود المصدري مفتوح."}},
+        {"@type": "Question", "name": "ليش يقول ويندوز «Windows protected your PC»؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "لأن ملف التثبيت جديد وغير موقّع رقمياً بعد، فلا يعرفه SmartScreen. اختر More info ثم Run anyway. الكود المصدري وبصمات SHA-256 لكل ملف منشورة على GitHub."}},
+        {"@type": "Question", "name": "هل هو مجاني؟ هل يعمل على ماك أو لينكس؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "مجاني بترخيص MIT، ويعمل على ويندوز 10 و11 فقط."}},
+        {"@type": "Question", "name": "هل يقدر وكيل ذكاء اصطناعي مثل Claude Code يستخدم Cladx Switcher؟",
+         "acceptedAnswer": {"@type": "Answer", "text": "نعم. الأمر cladx يطبع استخدام كل حساب بصيغة JSON، ومهارة cladx تعلّم Claude Code والوكلاء الآخرين كيف يعرفون أي حساب عنده مساحة، وكيف ينقلون جلسة بعد ما يستأذنونك."}}
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">انتقل إلى المحتوى</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="28" height="28"><bdi>Cladx Switcher</bdi></a>
+    <nav aria-label="القائمة الرئيسية">
+      <a href="#features">المزايا</a>
+      <a href="#how">طريقة العمل</a>
+      <a href="#cli">سطر الأوامر</a>
+      <a href="#faq">أسئلة شائعة</a>
+      <a class="lang" href="../" hreflang="en" lang="en">English</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="hero-copy">
+      <h1>كل حسابات Claude مفتوحة في نفس الوقت.</h1>
+      <p>شوف حد الـ 5 ساعات والحد الأسبوعي لكل حساب، وانقل جلسة Claude&nbsp;Code للحساب الذي عنده مساحة.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">تحميل لويندوز</a>
+        <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">الكود المصدري</a>
+      </div>
+    </div>
+    <div class="hero-shot">
+      <img src="../images/screenshot-main.jpg" width="1400" height="1040" fetchpriority="high"
+           alt="Cladx Switcher مع ستة حسابات Claude. كل بطاقة تعرض حلقة حد الـ 5 ساعات والحد الأسبوعي، والشريط العلوي يسمّي الحساب الأوسع.">
+    </div>
+  </div>
+
+  <section id="what" class="band" aria-labelledby="what-h">
+    <div class="wrap">
+      <div class="head"><h2 id="what-h">ما هو Cladx Switcher؟</h2></div>
+      <div class="lead">
+        <p><strong>Cladx&nbsp;Switcher برنامج مجاني ومفتوح المصدر لويندوز، لكل من يستخدم أكثر من حساب Claude.</strong>
+        تطبيق Claude&nbsp;Desktop يشغّل حساباً واحداً فقط في كل مرة. Cladx&nbsp;Switcher يعطي كل حساب نافذة مستقلة، وكلها مفتوحة معاً،
+        ويعرض المتبقي من حد الـ 5 ساعات والحد الأسبوعي لكل حساب. ولما يصل حساب إلى حده، تكمل جلسة Claude&nbsp;Code في حساب آخر.
+        حسابك الحالي يبقى الحساب <strong>الرئيسي (Main)</strong> ولا يُلمس أبداً.</p>
+        <p>هو لكل من عنده أكثر من حساب Claude&nbsp;Pro أو Max أو Team (حساب للعمل وحساب شخصي، أو حساب لكل عميل)،
+        ولمستخدمي Claude&nbsp;Code الذين توقف شغلهم رسالة «<bdi>usage limit reached</bdi>» في منتصف المهمة.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="band wide" aria-labelledby="limits-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="limits-h">كل حد قبل ما ينتهي</h2>
+        <p>حلقات حيّة لحد الـ 5 ساعات والحد الأسبوعي لكل حساب، مع أوقات إعادة الضبط بالضبط. وسجل أسبوعين يوضح هل يكفيك الأسبوع بهذا المعدل.</p>
+      </div>
+      <img src="../images/forecast.jpg" width="1600" height="900" loading="lazy" alt="سجل الاستخدام لآخر أسبوعين وتوقع لبقية الأسبوع">
+    </div>
+  </section>
+
+  <section id="relay" class="band" aria-labelledby="relay-h">
+    <div class="wrap split">
+      <img src="../images/relay.jpg" width="1600" height="900" loading="lazy" alt="نقل جلسة Claude Code من حساب PRO إلى حساب ULTRA">
+      <div>
+        <h2 id="relay-h">لما ينتهي حساب، يكمل الحساب التالي</h2>
+        <p>يتوقف Claude&nbsp;Code برسالة «<bdi>usage limit reached</bdi>». ينقل Cladx&nbsp;Switcher الجلسة لحساب عنده مساحة، وتكمل شغلك.</p>
+        <h3>نقل الجلسة</h3>
+        <p>انقلها كملخص مضغوط (أقل بحوالي 95% من التوكنز) أو كنسخة كاملة. الأصل يبقى، وكل نقل يمكن التراجع عنه.</p>
+        <h3>الطيار الآلي</h3>
+        <p>خلّه ينقل الجلسة المتوقفة لأفضل حساب بنفسه، أو يسألك أولاً، أو يبقى مطفأ.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="more" class="band" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="head"><h2 id="more-h">وكل شيء آخر يسويه</h2></div>
+      <div class="bento">
+        <article class="tile t-tokens">
+          <img src="../images/screenshot-tokens.jpg" width="1225" height="800" loading="lazy" alt="استهلاك التوكنز لكل حساب في آخر 7 أيام، مع المجموع وتكلفته بأسعار API">
+          <div><h3>استهلاك التوكنز لكل حساب</h3><p>اليوم، أو 7 أيام، أو 30 يوماً، أو الكل، مع تكلفتها المكافئة بأسعار API. تُحسب على جهازك.</p></div>
+        </article>
+        <article class="tile t-warmup">
+          <img src="../images/screenshot-warmup.jpg" width="775" height="1103" loading="lazy" alt="إعدادات التسخين المسبق: وقت يومي والحسابات المشاركة">
+          <div><h3>التسخين المسبق</h3><p>في وقت تختاره، يرسل كل حساب مختار رسالة صغيرة، فتكون نافذة الـ 5 ساعات بدأت قبل ما تبدأ أنت.</p></div>
+        </article>
+        <article class="tile t-search">
+          <img src="../images/search.jpg" width="1600" height="900" loading="lazy" alt="البحث في المحادثات عبر أكثر من حساب Claude">
+          <div><h3>البحث في كل المحادثات</h3><p>ابحث عن محادثة في أي حساب بكلمة منها، ثم افتحها أو انقلها.</p></div>
+        </article>
+        <article class="tile t-modes">
+          <img src="../images/work-modes.jpg" width="1600" height="900" loading="lazy" alt="أوضاع العمل: فتح مجموعة حسابات بضغطة واحدة">
+          <div><h3>أوضاع العمل</h3><p>افتح مجموعة حسابات بضغطة، واربط مجلد مشروع بالحساب الذي يكمله.</p></div>
+        </article>
+        <article class="tile text t-pin">
+          <div><h3>قفل PIN ونسخ احتياطي</h3><p>اقفل البرنامج برمز لا يخرج من جهازك، وصدّر إعداداتك أو استوردها.</p></div>
+        </article>
+        <article class="tile text t-float">
+          <div><h3>شريط عائم واختصارات</h3><p>شريط فوق كل النوافذ، وقائمة في شريط المهام، و<kbd translate="no">Ctrl</kbd>+<kbd translate="no">Alt</kbd>+<kbd translate="no">1</kbd>…<kbd translate="no">9</kbd> لفتح أي حساب من أي برنامج.</p></div>
+        </article>
+      </div>
+      <p class="also">وفي البرنامج أيضاً: مكتبة جلسات مشتركة اختيارية، ومزامنة الإعدادات بين الحسابات، وتنبيهات قرب الحد وتسجيل الدخول،
+      ولون لكل حساب في شريط المهام، و10 لغات منها العربية.</p>
+    </div>
+  </section>
+
+  <section id="how" class="band" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="how-h">يجهز في دقيقة</h2>
+        <p>بدون صلاحيات مدير.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>ثبّت البرنامج</h3><p>حمّل <code translate="no">CladxSwitcher-Setup-1.0.3.exe</code> من آخر إصدار وشغّله. يثبّت لحسابك فقط ويضيف اختصاراً في قائمة ابدأ.</p></li>
+        <li><h3>أضف حساباتك</h3><p>اضغط <strong><bdi>Add&nbsp;account</bdi></strong> وسجّل الدخول مرة واحدة في نافذته، ويبقى مسجّلاً في ملف Claude&nbsp;Desktop مستقل.</p></li>
+        <li><h3>راقب حدودك</h3><p>كل حساب يعرض استخدامه في الـ 5 ساعات وفي الأسبوع وأوقات إعادة الضبط، مع اسم الحساب الأوسع.</p></li>
+        <li><h3>كمّل شغلك</h3><p>لما ينتهي حد حساب، انقل جلسة Claude&nbsp;Code لحساب آخر، أو خلّ الطيار الآلي يسويها.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="compare" class="band" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="compare-h">طرق استخدام أكثر من حساب Claude على جهاز واحد</h2>
+        <p>Claude&nbsp;Desktop يبقي حساباً واحداً مسجّلاً في كل مرة. هذي الطرق المعتادة لتجاوز ذلك.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">الميزة</th><th scope="col">Cladx Switcher</th><th scope="col">تسجيل خروج ثم دخول</th><th scope="col">claude.ai في أكثر من ملف متصفح</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">كل الحسابات مفتوحة في نفس الوقت</th><td class="yes">نعم</td><td class="no">لا</td><td class="yes">نعم، في المتصفح</td></tr>
+            <tr><th scope="row">يستخدم تطبيق Claude Desktop</th><td class="yes">نعم</td><td class="yes">نعم</td><td class="no">لا</td></tr>
+            <tr><th scope="row">حد الـ 5 ساعات والحد الأسبوعي لكل الحسابات في مكان واحد</th><td class="yes">نعم</td><td class="no">لا</td><td class="no">لا</td></tr>
+            <tr><th scope="row">نقل جلسة Claude Code لحساب آخر</th><td class="yes">نعم</td><td class="no">لا</td><td class="no">لا</td></tr>
+            <tr><th scope="row">السعر</th><td class="yes">مجاني (MIT)</td><td class="yes">مجاني</td><td class="yes">مجاني</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">اشتراكاتك في Claude لا تتغير. <a href="https://www.anthropic.com/legal/consumer-terms">شروط Anthropic</a> و<a href="https://www.anthropic.com/legal/aup">سياسة الاستخدام</a> تنطبق على كل حساب.</p>
+    </div>
+  </section>
+
+  <section id="cli" class="band" aria-labelledby="cli-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="cli-h">سطر الأوامر ووكلاء الذكاء الاصطناعي</h2>
+        <p>الأمر <code translate="no">cladx</code> يقرأ وينقل نفس ما يقرأه البرنامج وينقله. الأوامر <code translate="no">list</code> و<code translate="no">best</code> و<code translate="no">sessions</code> و<code translate="no">tokens</code> و<code translate="no">share</code> و<code translate="no">warmup status</code> تطبع JSON مع <code translate="no">--json</code>، بدون توكنز أو عناوين بريد. التفاصيل في <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">INTEGRATIONS.md</a>.</p>
+      </div>
+<pre translate="no"><code>cladx list | best | switch &lt;n|name|best&gt;
+cladx sessions | relay &lt;last|n&gt; --to &lt;n|name|best|auto&gt;
+cladx tokens [--period today|7d|30d|all]
+cladx warmup now|schedule|unschedule|status
+cladx statusline   <span class="c"># one line for Claude Code's status line</span></code></pre>
+      <dl id="agents" class="agents">
+        <div><dt>مهارة cladx</dt><dd>الملف <a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">skills/cladx/SKILL.md</a> يعلّم Claude&nbsp;Code وCodex وCursor أي حساب عنده مساحة، ومتى ترجع الحدود، وكيف ينقل جلسة بعد ما يستأذنك.</dd></div>
+        <div><dt>AGENTS.md</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md">دليل الوكلاء الذين يشتغلون على الكود</a>: ترتيبه، وطريقة تشغيله واختباره، والقواعد التي يلتزم بها أي تعديل.</dd></div>
+        <div><dt>llms.txt</dt><dd><a href="../llms.txt">ملخص في صفحة واحدة</a>، و<a href="../llms-full.txt">كل التوثيق في ملف واحد</a>، كنص عادي.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="privacy" class="band" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="head"><h2 id="privacy-h">الخصوصية والأمان</h2></div>
+      <dl class="promises">
+        <div><dt>محلي بالكامل</dt><dd>لا تتبع ولا خادم خاص بنا. كل حساب يتصل بـ claude.ai لنفسه فقط.</dd></div>
+        <div><dt>بيانات الدخول في مكانها</dt><dd>لا تُطبع ولا تُسجّل ولا تُصدّر.</dd></div>
+        <div><dt>الحساب الرئيسي محمي</dt><dd>ملف Claude&nbsp;Desktop الأصلي يُقرأ فقط ولا يُكتب فيه.</dd></div>
+        <div><dt>مفتوح المصدر</dt><dd>كل سطر على <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>، مع بصمات SHA-256 لكل ملف تحميل.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="faq" class="band" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="head"><h2 id="faq-h">أسئلة شائعة</h2></div>
+      <div class="faq-list">
+        <details open><summary><h3>كيف أستخدم أكثر من حساب Claude في نفس الوقت على ويندوز؟</h3></summary>
+          <div><p>ثبّت Cladx&nbsp;Switcher، واضغط <strong><bdi>Add&nbsp;account</bdi></strong> وسجّل الدخول مرة واحدة في النافذة الجديدة. كل حساب يأخذ ملف Claude&nbsp;Desktop مستقلاً، فتبقى كلها مفتوحة ومسجّلة جنباً إلى جنب.</p></div></details>
+        <details><summary><h3>ماذا يحدث لما يقول Claude «<bdi>usage limit reached</bdi>»؟</h3></summary>
+          <div><p>يعرض لك Cladx&nbsp;Switcher أي حساب عنده أكبر مساحة متبقية. وفي Claude&nbsp;Code ينقل الجلسة إليه كملخص مضغوط (أقل بحوالي 95% من التوكنز) أو كنسخة كاملة، والطيار الآلي يقدر يسويها عنك. الجلسة الأصلية تبقى، وكل نقل يمكن التراجع عنه.</p></div></details>
+        <details><summary><h3>هل أقدر أعرف متى يرجع حد Claude؟</h3></summary>
+          <div><p>نعم. كل حساب يعرض استخدامه في الـ 5 ساعات وفي الأسبوع، وأوقات إعادة الضبط بالضبط، وسجل أسبوعين، وهل يكفيك الأسبوع بمعدلك الحالي.</p></div></details>
+        <details><summary><h3>هل يسجّل خروجي من Claude Desktop؟</h3></summary>
+          <div><p>لا. تسجيل دخولك الحالي يبقى الحساب الرئيسي (Main)، ويُقرأ فقط ولا يُكتب فيه أبداً. وكل حساب مضاف يبقى مسجّلاً مثل أي تثبيت عادي.</p></div></details>
+        <details><summary><h3>هل يعمل مع Claude Code؟</h3></summary>
+          <div><p>نعم. يعرض جلسات Claude&nbsp;Code، وينقلها بين الحسابات، ويحسب توكنزها، ويضيف الأمر <code translate="no">cladx statusline</code> لشريط الحالة في Claude&nbsp;Code.</p></div></details>
+        <details><summary><h3>هل هو آمن؟ هل يرسل بياناتي لأي مكان؟</h3></summary>
+          <div><p>كل شيء يعمل على جهازك. لا تتبع ولا خادم خاص بنا، وكل حساب يتصل بـ claude.ai لنفسه فقط. بيانات الدخول لا تُسجّل ولا تُصدّر، والكود المصدري مفتوح.</p></div></details>
+        <details><summary><h3>ليش يقول ويندوز «<bdi>Windows protected your PC</bdi>»؟</h3></summary>
+          <div><p>لأن ملف التثبيت جديد وغير موقّع رقمياً بعد، فلا يعرفه SmartScreen. اختر <strong><bdi>More&nbsp;info</bdi></strong> ثم <strong><bdi>Run&nbsp;anyway</bdi></strong>. الكود المصدري وبصمات SHA-256 لكل ملف منشورة على GitHub.</p></div></details>
+        <details><summary><h3>هل هو مجاني؟ هل يعمل على ماك أو لينكس؟</h3></summary>
+          <div><p>مجاني بترخيص MIT، ويعمل على ويندوز 10 و11 فقط.</p></div></details>
+        <details><summary><h3>هل يقدر وكيل ذكاء اصطناعي مثل Claude Code يستخدم Cladx Switcher؟</h3></summary>
+          <div><p>نعم. الأمر <code translate="no">cladx</code> يطبع استخدام كل حساب بصيغة JSON، و<a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">مهارة cladx</a> تعلّم Claude&nbsp;Code والوكلاء الآخرين كيف يعرفون أي حساب عنده مساحة، وكيف ينقلون جلسة بعد ما يستأذنونك.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="band download" aria-labelledby="download-h">
+    <div class="wrap">
+      <h2 id="download-h">كل حسابات Claude في مبدّل واحد.</h2>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">تحميل لويندوز</a>
+        <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">الكود المصدري</a>
+      </div>
+      <p>الإصدار 1.0.3، آخر تحديث <time datetime="2026-12-06">6 ديسمبر 2026</time>. يحتاج ويندوز 10 أو 11 (64-بت) وتطبيق Claude&nbsp;Desktop مثبّتاً، ومزايا الجلسات تحتاج Claude&nbsp;Code أيضاً.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="روابط">
+      <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>
+      <a href="https://github.com/TevadYt/cladx-switcher/releases">الإصدارات</a>
+      <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">طرق الربط</a>
+      <a href="https://github.com/TevadYt/cladx-switcher/security/policy">الأمان</a>
+      <a href="../llms.txt">llms.txt</a>
+      <a href="../" hreflang="en" lang="en">English</a>
+    </nav>
+    <small>ترخيص MIT. Cladx Switcher مشروع مستقل، غير تابع لـ Anthropic ولا معتمد منها. «Claude» علامة تجارية لشركة Anthropic, PBC.</small>
+  </div>
+</footer>
+</body>
+</html>

@@ -25,7 +25,8 @@
   <a href="#install">Install</a> ·
   <a href="#command-line">Command line</a> ·
   <a href="#privacy-and-safety">Privacy</a> ·
-  <a href="#faq">FAQ</a><!-- source-only --> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://tevadyt.github.io/cladx-switcher/">Website</a><!-- source-only --> ·
   <a href="#project-layout">Layout</a><!-- /source-only --> ·
   <a href="README.ar.md">العربية</a>
 </p>
@@ -130,8 +131,12 @@ cladx warmup now|schedule|unschedule|status
 cladx statusline                  # one line for Claude Code's status line
 ```
 
-Every command takes `--json`. Recipes for PowerToys, AutoHotkey and the status line:
-[docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+`list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`. Recipes for
+PowerToys, AutoHotkey and the status line: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+**AI agents:** [skills/cladx/SKILL.md](skills/cladx/SKILL.md) teaches Claude Code, Codex or Cursor to
+check which account has room and to move a session (after asking you). [AGENTS.md](AGENTS.md) is the
+guide for agents working on the code, and [llms.txt](llms.txt) is the one-page summary.
 
 ## Privacy and safety
 
@@ -218,10 +223,12 @@ installer/    the branded Setup window
 packaging/    PyInstaller specs, winget and Scoop templates
 tools/        build, release, translation and design helpers
 tests/        unit tests
-docs/         README images and integration recipes
+docs/         README images, integration recipes, and the website (GitHub Pages)
+skills/       the cladx skill for AI agents
 
 studio.pyw    starts the app           start_studio.bat   the same, by double-click
 cladx.py      the command line         cladx.cmd          the same, from any terminal
+AGENTS.md     guide for AI coding agents working on this repository
 ```
 
 <!-- /source-only -->

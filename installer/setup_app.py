@@ -4,6 +4,7 @@
     CladxSwitcher-Setup.exe --silent [--dir PATH] [--desktop] [--no-shortcuts] [--no-register]
     python installer/setup_app.py --demo [--page welcome|progress|done|error]
                                        the same window with nothing written (previews, screenshots)
+    CladxSwitcher-Setup.exe --selftest load the window off-screen and exit 0 if it loads (build check)
 """
 from __future__ import annotations
 
@@ -149,10 +150,24 @@ def _silent(argv: list[str]) -> int:
     return 0
 
 
+def _window_failed(errors: list[str]) -> None:
+    """Say so instead of closing without a word (a windowed exe has no console for Qt's warnings)."""
+    from PySide6.QtWidgets import QMessageBox
+
+    detail = "\n".join(errors[-6:]) or "The window file could not be loaded."
+    QMessageBox.critical(None, "Cladx Switcher Setup",
+                         "Setup could not open its window.\n\n"
+                         "Download CladxSwitcher-<version>-win64.zip from the same release, unzip it and run "
+                         f"CladxSwitcher.exe instead.\n\nDetails:\n{detail}")
+
+
 def main(argv: list[str]) -> int:
     if "--silent" in argv:
         return _silent(argv)
-    demo = "--demo" in argv
+    selftest = "--selftest" in argv
+    if selftest:
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"             # nothing appears on screen
+    demo = "--demo" in argv or selftest
     page = argv[argv.index("--page") + 1] if "--page" in argv else "welcome"
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
         __import__("PySide6.QtCore", fromlist=["Qt"]).Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
@@ -167,9 +182,15 @@ def main(argv: list[str]) -> int:
     engine = ENGINE = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("setup", bridge)
     engine.rootContext().setContextProperty("emblemUrl", QUrl.fromLocalFile(str(icon)).toString())
+    errors: list[str] = []
+    engine.warnings.connect(lambda found: errors.extend(e.toString() for e in found))
     engine.load(QUrl.fromLocalFile(str(ROOT / "installer" / "Setup.qml")))
     if not engine.rootObjects():
+        if not selftest:
+            _window_failed(errors)
         return 1
+    if selftest:
+        return 0
     return app.exec()
 
 

@@ -25,11 +25,14 @@ a = Analysis([str(ROOT / "installer" / "setup_app.py")], pathex=[str(ROOT / "app
                                          "PySide6.QtNetwork"],
              excludes=excludes, noarchive=False)
 
+# Never add "qmlmodels": Qt6Quick.dll links Qt6QmlModels.dll, and without it `import QtQuick` fails
+# on every PC that has no PySide6 on PATH (Setup 1.0.3 closed there without a window). build_setup.py
+# runs the built Setup with a clean PATH to catch any DLL dropped here that the window still needs.
 _UNUSED = ("webengine", "quick3d", "qt3d", "pdf", "charts", "datavisualization", "graphs", "location",
            "multimedia", "spatialaudio", "virtualkeyboard", "qt5compat", "qttest", "sensors", "serialport",
            "remoteobjects", "scxml", "texttospeech", "positioning", "bluetooth", "nfc", "designer",
            "qtquick/controls", "qtquick\\controls", "quickcontrols", "quicktemplates", "quickdialogs",
-           "qtquick/dialogs", "qtquick\\dialogs", "shapes", "lottie", "timeline", "qmlmodels", "wayland")
+           "qtquick/dialogs", "qtquick\\dialogs", "shapes", "lottie", "timeline", "wayland")
 
 
 def _keep(entries):

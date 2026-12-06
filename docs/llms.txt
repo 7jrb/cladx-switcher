@@ -1,0 +1,41 @@
+# Cladx Switcher
+
+> Cladx Switcher is a free, open-source (MIT) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
+
+It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.3 (6 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+
+## What it does
+
+- Multiple Claude accounts at once: each added account gets its own isolated Claude Desktop window and stays signed in.
+- Usage limits at a glance: live 5-hour and weekly rings per account, the account with the most room left, exact reset times, two weeks of history and a weekly forecast.
+- Session relay: continue a Claude Code session in another account as a compact summary (about 95% fewer tokens) or a full copy; the original stays and every move can be undone.
+- Autopilot: when a session stops on a usage limit, it moves to the best account (ask first, automatic, or off).
+- Search conversations across all accounts; work modes; project-folder-to-account binding.
+- Token usage per account and in total (today, 7 days, 30 days, all time) with the equivalent cost at API prices, counted on the PC.
+- Optional shared session library: every Claude Code session shows in every account (off by default).
+- Warm-up: at a chosen time each selected account sends one tiny message so its 5-hour window is already running.
+- PIN lock, settings export/import, floating always-on-top bar, tray icon, Ctrl+Alt+1..9 hotkeys, 10 languages including Arabic.
+- Command line: `cladx list | best | switch`, `cladx sessions | relay`, `cladx tokens`, `cladx warmup`, `cladx share`, `cladx statusline`. `list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`, without tokens or e-mail addresses.
+
+## Install
+
+- [Download the Windows installer](https://github.com/TevadYt/cladx-switcher/releases/latest): `CladxSwitcher-Setup-<version>.exe`, per-user, no admin rights. Windows SmartScreen may warn because the installer is not code-signed yet: More info, then Run anyway.
+- No installer: the same release has `CladxSwitcher-<version>-win64.zip`; unzip and run `CladxSwitcher.exe`.
+
+## Docs
+
+- [Website](https://tevadyt.github.io/cladx-switcher/): features, comparison and FAQ ([Arabic](https://tevadyt.github.io/cladx-switcher/ar/))
+- [README](https://github.com/TevadYt/cladx-switcher/blob/main/README.md) ([Arabic README](https://github.com/TevadYt/cladx-switcher/blob/main/README.ar.md))
+- [Command line and integrations](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/docs/INTEGRATIONS.md): every `cladx` command, the JSON shape, PowerToys, AutoHotkey, Stream Deck and the Claude Code status line
+- [Full documentation in one file](https://tevadyt.github.io/cladx-switcher/llms-full.txt)
+
+## For AI agents
+
+- [cladx skill](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/skills/cladx/SKILL.md): how an agent checks which Claude account has room, when limits reset, and moves a session (after asking the user)
+- [AGENTS.md](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/AGENTS.md): code layout, how to run, test and build, and the rules every change keeps
+
+## Optional
+
+- [Source code](https://github.com/TevadYt/cladx-switcher)
+- [Releases and changelog](https://github.com/TevadYt/cladx-switcher/releases)
+- [Security policy](https://github.com/TevadYt/cladx-switcher/security/policy)

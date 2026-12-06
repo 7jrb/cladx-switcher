@@ -11,6 +11,9 @@ It prints plain English, never tokens, e-mail addresses or file paths of other a
 | `cladx sessions [-n 15] [--json]` | recent Claude Code sessions, numbered |
 | `cladx relay <n \| text \| last> --to <n \| name \| best \| auto>` | move a session to another account |
 | `cladx statusline` | one short line for a status bar, no network |
+| `cladx tokens [--period today\|7d\|30d\|all] [--json]` | tokens used per account in Claude Code |
+| `cladx warmup now\|schedule\|unschedule\|status` | start accounts' 5-hour window early |
+| `cladx share [on\|off\|sync\|status] [--json]` | shared session library |
 
 `--to auto` follows the same rule as the app's autopilot: the account bound to the session's
 project folder first, else the best other account that is signed in and not almost full.
@@ -28,6 +31,20 @@ Show the account you are on and which one has the most room, under every prompt:
 Put it in `.claude/settings.json` of a project (or your user settings). Output looks like
 `PRO 5h 42% · 7d 18% | best: MAX 2`. It reads the last values the app saw (up to six hours old),
 so keep the app running in the tray for fresh numbers.
+
+## AI agents (Claude Code, Codex, Cursor)
+
+[skills/cladx/SKILL.md](../skills/cladx/SKILL.md) teaches an AI agent to use `cladx`: which
+account has room, when limits reset, tokens per account, and moving a session (only after asking you).
+To add it to Claude Code for every project:
+
+```powershell
+$dir = "$env:USERPROFILE\.claude\skills\cladx"; New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/skills/cladx/SKILL.md -OutFile "$dir\SKILL.md"
+```
+
+Then ask Claude Code something like "which of my Claude accounts has room left?". Other agents can
+read the same file. [AGENTS.md](../AGENTS.md) describes the code for agents working on the project itself.
 
 ## Continue on another account from a script
 
