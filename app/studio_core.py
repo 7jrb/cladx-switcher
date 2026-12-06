@@ -409,6 +409,23 @@ def short_account_label(snap: AccountSnapshot) -> str:
     return base[:14]
 
 
+_EMAIL_RE = re.compile(r"([A-Za-z0-9._%+\-]+)@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
+
+
+def hide_emails(text: str) -> str:
+    """`text` with every e-mail address cut to its name part: "name@…". Profile folders are often
+    named after the account's address, and cladx output ends up in scripts and AI agents' logs."""
+    return _EMAIL_RE.sub(r"\1@…", text)
+
+
+def account_names(snap: AccountSnapshot) -> set[str]:
+    """Every name an account answers to in cladx and the warm-up, casefolded: its folder, display
+    name and short label, each also as cladx prints it (e-mail addresses cut by hide_emails)."""
+    names = {snap.key, snap.display_name, short_account_label(snap)}
+    names |= {hide_emails(n) for n in names}
+    return {n.casefold() for n in names if n}
+
+
 # --- Process & Window Mapping ---------------------------------------------- #
 def _all_claude_process_tree() -> list[tuple[int, int, str, str]]:
     """Return (pid, parent_pid, exe_path, cmdline) for all claude.exe processes."""
@@ -684,6 +701,7 @@ def login_expiry(userdata_dir: Path | None) -> float:
 
 
 _USAGE_COOLDOWN_SECONDS = 45.0
+CLOSED_ACCOUNT_REUSE_SECONDS = 30 * 60.0
 _LAST_OAUTH_FETCH: dict[str, tuple[float, bool, str, list[tuple[str, float, str]], str]] = {}
 
 
@@ -818,11 +836,13 @@ def _note_failure(cache_key: str, email: str, error: str, *, signed_out: bool = 
     _shared_update(cache_key, retry_at=time.time() + delay, fails=fails, email=email, error=error)
 
 
-def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> tuple[bool, str, list[tuple[str, float, str]], str]:
+def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
+                      reuse_seconds: float = 0.0) -> tuple[bool, str, list[tuple[str, float, str]], str]:
     """Return (ok, email_or_label, rows, error_text) using oauth:tokenCacheV2.
 
-    Successful reads are reused for 45 s; failed ones back off (see _note_failure), even when
-    the user presses refresh. `error_text` is empty only when the profile has no OAuth token.
+    Successful reads are reused for 45 s, or `reuse_seconds` when that is longer; failed ones back
+    off (see _note_failure), even when the user presses refresh. `error_text` is empty only when
+    the profile has no OAuth token.
     """
     cache_key = str(userdata_dir)
     now = time.monotonic()
@@ -830,7 +850,8 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> t
     with _OAUTH_LOCK:
         cached = _LAST_OAUTH_FETCH.get(cache_key)
         backoff = _OAUTH_BACKOFF.get(cache_key)
-    if not bypass_cooldown and cached is not None and (now - cached[0]) < _USAGE_COOLDOWN_SECONDS:
+    fresh_for = max(_USAGE_COOLDOWN_SECONDS, reuse_seconds)
+    if not bypass_cooldown and cached is not None and (now - cached[0]) < fresh_for:
         return cached[1], cached[2], list(cached[3]), cached[4]
     if backoff is not None and now < backoff[0]:
         if cached is not None:
@@ -993,12 +1014,15 @@ def list_account_snapshots(
                     snap.account_label = u.account
         return snapshots
 
-    # 1) Query OAuth usage concurrently across all ready profiles
+    # 1) Query OAuth usage concurrently across all ready profiles. A closed account is asked at most
+    #    every CLOSED_ACCOUNT_REUSE_SECONDS: only use on another device could change its numbers.
     oauth_results: dict[int, tuple[bool, str, list[tuple[str, float, str]], str]] = {}
     oauth_indices = [i for i, s in enumerate(snapshots) if s.userdata_dir is not None and s.userdata_dir.is_dir()]
     if oauth_indices:
         with ThreadPoolExecutor(max_workers=min(4, len(oauth_indices))) as pool:
-            futs = {pool.submit(fetch_oauth_usage, snapshots[i].userdata_dir): i for i in oauth_indices}
+            futs = {pool.submit(fetch_oauth_usage, snapshots[i].userdata_dir,
+                                reuse_seconds=0.0 if snapshots[i].running else CLOSED_ACCOUNT_REUSE_SECONDS): i
+                    for i in oauth_indices}
             for fut, idx in futs.items():
                 try:
                     oauth_results[idx] = fut.result()

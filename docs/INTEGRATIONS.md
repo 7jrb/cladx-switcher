@@ -83,8 +83,11 @@ Poll `cladx list --json` (or `cladx best --json`) every few minutes. Each accoun
 ```
 
 `list` and `best` ask Claude for fresh usage only when the last reading (by the app or another
-`cladx` run) is over 3 minutes old, and an account that failed or is signed out is left alone for
-its back-off time. Polling more often only returns the same numbers.
+`cladx` run) is over 5 minutes old (30 minutes for a closed account), and an account that failed or
+is signed out is left alone for its back-off time. Polling more often only returns the same numbers.
+
+An account folder named after an e-mail address prints as `name@…` in every `cladx` output, JSON
+included; `cladx switch name@…` and `--to name@…` accept it in that form.
 
 ## Start with Windows
 

@@ -7,7 +7,9 @@ import os
 import re
 import struct
 import subprocess
+import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
@@ -359,33 +361,80 @@ def profile_icon_path(name: str) -> Path:
     return engine.RUNTIME_DIR / "icons" / f"{_safe_name(name)}.ico"
 
 
+# --- Win32 prototypes -------------------------------------------------------- #
+# Windows are stamped from several threads at once (one per account that opens). The prototypes are
+# set up once, on this module's own DLL handles: assigning argtypes on the shared ctypes.windll
+# functions at every call let one thread's freshly defined ICONINFO/GUID type replace another's
+# mid-call ("expected LP_ICONINFO instance instead of pointer to ICONINFO"), and a function left
+# without argtypes cut 64-bit handles down to a C int (DeleteObject: "int too long to convert").
+_API = None
+_API_LOCK = threading.Lock()
+_STAMP_LOCK = threading.RLock()           # one window stamp at a time (also guards _ICON_HANDLES)
+
+
+def _win_api() -> SimpleNamespace:
+    global _API
+    with _API_LOCK:
+        if _API is not None:
+            return _API
+        import ctypes.wintypes as w
+
+        class ICONINFO(ctypes.Structure):
+            _fields_ = [("fIcon", w.BOOL), ("x", w.DWORD), ("y", w.DWORD), ("mask", w.HBITMAP), ("color", w.HBITMAP)]
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16),
+                        ("d4", ctypes.c_ubyte * 8)]
+
+        class PROPERTYKEY(ctypes.Structure):
+            _fields_ = [("fmtid", GUID), ("pid", ctypes.c_uint32)]
+
+        class PROPVARIANT(ctypes.Structure):
+            _fields_ = [("vt", ctypes.c_uint16), ("r1", ctypes.c_uint16), ("r2", ctypes.c_uint16),
+                        ("r3", ctypes.c_uint16), ("ptr", ctypes.c_void_p), ("pad", ctypes.c_void_p)]
+
+        user32, gdi32, shell32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32"), ctypes.WinDLL("shell32")
+        user32.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+        user32.SendMessageW.restype = w.LPARAM
+        user32.GetIconInfo.argtypes = [w.HICON, ctypes.POINTER(ICONINFO)]
+        user32.GetIconInfo.restype = w.BOOL
+        user32.LoadImageW.argtypes = [w.HINSTANCE, w.LPCWSTR, w.UINT, ctypes.c_int, ctypes.c_int, w.UINT]
+        user32.LoadImageW.restype = w.HANDLE
+        user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+        user32.GetSystemMetrics.restype = ctypes.c_int
+        for_dpi = hasattr(user32, "GetSystemMetricsForDpi") and hasattr(user32, "GetDpiForWindow")
+        if for_dpi:                                          # Windows 10 1607+
+            user32.GetSystemMetricsForDpi.argtypes = [ctypes.c_int, w.UINT]
+            user32.GetSystemMetricsForDpi.restype = ctypes.c_int
+            user32.GetDpiForWindow.argtypes = [w.HWND]
+            user32.GetDpiForWindow.restype = w.UINT
+        gdi32.DeleteObject.argtypes = [w.HGDIOBJ]
+        gdi32.DeleteObject.restype = w.BOOL
+        shell32.SHGetPropertyStoreForWindow.argtypes = [w.HWND, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
+        shell32.SHGetPropertyStoreForWindow.restype = ctypes.c_long
+        _API = SimpleNamespace(user32=user32, gdi32=gdi32, shell32=shell32, for_dpi=for_dpi, ICONINFO=ICONINFO,
+                               GUID=GUID, PROPERTYKEY=PROPERTYKEY, PROPVARIANT=PROPVARIANT)
+        return _API
+
+
 def _clear_dead_icons(hwnd: int) -> None:
     """Hand a window back its class icon when the icon it was given no longer exists.
 
     WindowTagger.exe (used until 2026-12) loaded icons in its own short-lived process and set
     them with WM_SETICON; they died with it, leaving taskbar buttons with a broken icon.
     """
-    import ctypes.wintypes as w
-
-    class ICONINFO(ctypes.Structure):
-        _fields_ = [("fIcon", w.BOOL), ("x", w.DWORD), ("y", w.DWORD), ("mask", w.HBITMAP), ("color", w.HBITMAP)]
-
-    user32 = ctypes.windll.user32
-    user32.SendMessageW.restype = ctypes.c_ssize_t
-    user32.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
-    user32.GetIconInfo.argtypes = [w.HICON, ctypes.POINTER(ICONINFO)]
-    gdi32 = ctypes.windll.gdi32
+    api = _win_api()
     for kind in (0, 1, 2):                                   # ICON_SMALL, ICON_BIG, ICON_SMALL2
-        handle = user32.SendMessageW(hwnd, 0x7F, kind, 0)    # WM_GETICON
+        handle = api.user32.SendMessageW(hwnd, 0x7F, kind, 0)    # WM_GETICON
         if not handle:
             continue
-        info = ICONINFO()
-        if user32.GetIconInfo(handle, ctypes.byref(info)):
-            for bmp in (info.mask, info.color):
+        info = api.ICONINFO()
+        if api.user32.GetIconInfo(handle, ctypes.byref(info)):
+            for bmp in (info.mask, info.color):              # GetIconInfo hands back copies to free
                 if bmp:
-                    gdi32.DeleteObject(bmp)
+                    api.gdi32.DeleteObject(bmp)
         elif kind != 2:
-            user32.SendMessageW(hwnd, 0x80, kind, 0)         # WM_SETICON NULL -> class icon
+            api.user32.SendMessageW(hwnd, 0x80, kind, 0)     # WM_SETICON NULL -> class icon
 
 
 _ICON_HANDLES: dict[tuple[str, float, int], int] = {}
@@ -396,26 +445,21 @@ def _load_icon(path: Path, size: int) -> int:
     key = (str(path), path.stat().st_mtime, size)
     handle = _ICON_HANDLES.get(key)
     if handle is None:
-        user32 = ctypes.windll.user32
-        user32.LoadImageW.restype = ctypes.c_void_p
-        user32.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int,
-                                      ctypes.c_int, ctypes.c_uint]
-        handle = user32.LoadImageW(None, str(path), 1, size, size, 0x10) or 0   # IMAGE_ICON, LR_LOADFROMFILE
+        handle = _win_api().user32.LoadImageW(None, str(path), 1, size, size, 0x10) or 0   # IMAGE_ICON, LR_LOADFROMFILE
         _ICON_HANDLES[key] = handle
     return handle
 
 
 def _set_window_icons(hwnd: int, icon_path: Path) -> None:
-    import ctypes.wintypes as w
-
-    user32 = ctypes.windll.user32
-    user32.SendMessageW.restype = ctypes.c_ssize_t
-    user32.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    api = _win_api()
     for kind, metric_x in ((1, 11), (0, 49)):               # ICON_BIG/SM_CXICON, ICON_SMALL/SM_CXSMICON
-        size = user32.GetSystemMetricsForDpi(metric_x, user32.GetDpiForWindow(hwnd) or 96)             if hasattr(user32, "GetSystemMetricsForDpi") else user32.GetSystemMetrics(metric_x)
+        if api.for_dpi:
+            size = api.user32.GetSystemMetricsForDpi(metric_x, api.user32.GetDpiForWindow(hwnd) or 96)
+        else:
+            size = api.user32.GetSystemMetrics(metric_x)
         handle = _load_icon(icon_path, int(size))
         if handle:
-            user32.SendMessageW(hwnd, 0x80, kind, handle)    # WM_SETICON
+            api.user32.SendMessageW(hwnd, 0x80, kind, handle)    # WM_SETICON
 
 
 def stamp_window_identity(
@@ -433,24 +477,29 @@ def stamp_window_identity(
     if os.name != "nt" or not hwnd:
         return False
     icon_path = profile_icon_path(profile_name)
-    if not icon_path.is_file():
+    with _STAMP_LOCK:
+        if not icon_path.is_file():
+            try:
+                generate_profile_icon(profile_name, color_hex, icon_path)
+            except Exception:
+                pass
         try:
-            generate_profile_icon(profile_name, color_hex, icon_path)
-        except Exception:
-            pass
-    try:
-        _clear_dead_icons(hwnd)
-        if icon_path.is_file():
-            _set_window_icons(hwnd, icon_path)
-    except (OSError, AttributeError):
-        pass
-    return stamp_own_window(
-        hwnd,
-        aumid_for_profile(profile_name),
-        f"Claude — {profile_name}",
-        str(icon_path) if icon_path.is_file() else "",
-        relaunch_cmd,
-    )
+            _clear_dead_icons(hwnd)
+            if icon_path.is_file():
+                _set_window_icons(hwnd, icon_path)
+        except (OSError, AttributeError, ctypes.ArgumentError):
+            pass                            # the icon is cosmetic: the taskbar identity below matters more
+        return stamp_own_window(
+            hwnd,
+            aumid_for_profile(profile_name),
+            f"Claude — {profile_name}",
+            str(icon_path) if icon_path.is_file() else "",
+            relaunch_cmd,
+        )
+
+
+def _guid(api: SimpleNamespace, d1: int, d2: int, d3: int, *d4: int):
+    return api.GUID(d1, d2, d3, (ctypes.c_ubyte * 8)(*d4))
 
 
 def stamp_own_window(hwnd: int, aumid: str, display_name: str, icon_path: str, relaunch_cmd: str) -> bool:
@@ -462,44 +511,30 @@ def stamp_own_window(hwnd: int, aumid: str, display_name: str, icon_path: str, r
     """
     if os.name != "nt" or not hwnd:
         return False
-    import ctypes.wintypes as w
-
-    class GUID(ctypes.Structure):
-        _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16),
-                    ("d4", ctypes.c_ubyte * 8)]
-
-    class PROPERTYKEY(ctypes.Structure):
-        _fields_ = [("fmtid", GUID), ("pid", ctypes.c_uint32)]
-
-    class PROPVARIANT(ctypes.Structure):
-        _fields_ = [("vt", ctypes.c_uint16), ("r1", ctypes.c_uint16), ("r2", ctypes.c_uint16),
-                    ("r3", ctypes.c_uint16), ("ptr", ctypes.c_void_p), ("pad", ctypes.c_void_p)]
-
-    def guid(d1, d2, d3, *d4):
-        return GUID(d1, d2, d3, (ctypes.c_ubyte * 8)(*d4))
-
-    iid_store = guid(0x886D8EEB, 0x8CF2, 0x4446, 0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99)
-    fmt = guid(0x9F4C2855, 0x9F79, 0x4B39, 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3)
+    api = _win_api()
+    iid_store = _guid(api, 0x886D8EEB, 0x8CF2, 0x4446, 0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99)
+    fmt = _guid(api, 0x9F4C2855, 0x9F79, 0x4B39, 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3)
     store = ctypes.c_void_p()
-    shell32 = ctypes.windll.shell32
-    shell32.SHGetPropertyStoreForWindow.argtypes = [w.HWND, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
-    if shell32.SHGetPropertyStoreForWindow(hwnd, ctypes.byref(iid_store), ctypes.byref(store)) != 0 or not store:
-        return False
-    vtbl = ctypes.cast(ctypes.cast(store, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
-    proto = ctypes.WINFUNCTYPE
-    set_value = proto(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(PROPERTYKEY), ctypes.POINTER(PROPVARIANT))(vtbl[6])
-    commit = proto(ctypes.c_long, ctypes.c_void_p)(vtbl[7])
-    release = proto(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])
-    ok = True
-    try:
-        # relaunch info first, the ID last (the shell reads the set when the ID changes)
-        for pid, text in ((2, relaunch_cmd), (4, display_name), (3, f"{icon_path},0" if icon_path else ""), (5, aumid)):
-            if not text:
-                continue
-            buf = ctypes.create_unicode_buffer(text)   # SetValue copies the string
-            pv = PROPVARIANT(vt=31, ptr=ctypes.cast(buf, ctypes.c_void_p))
-            ok = set_value(store, ctypes.byref(PROPERTYKEY(fmt, pid)), ctypes.byref(pv)) == 0 and ok
-        commit(store)
-    finally:
-        release(store)
-    return ok
+    with _STAMP_LOCK:
+        if api.shell32.SHGetPropertyStoreForWindow(hwnd, ctypes.byref(iid_store), ctypes.byref(store)) != 0                 or not store:
+            return False
+        vtbl = ctypes.cast(ctypes.cast(store, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+        proto = ctypes.WINFUNCTYPE
+        set_value = proto(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(api.PROPERTYKEY),
+                          ctypes.POINTER(api.PROPVARIANT))(vtbl[6])
+        commit = proto(ctypes.c_long, ctypes.c_void_p)(vtbl[7])
+        release = proto(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])
+        ok = True
+        try:
+            # relaunch info first, the ID last (the shell reads the set when the ID changes)
+            for pid, text in ((2, relaunch_cmd), (4, display_name), (3, f"{icon_path},0" if icon_path else ""),
+                              (5, aumid)):
+                if not text:
+                    continue
+                buf = ctypes.create_unicode_buffer(text)   # SetValue copies the string
+                pv = api.PROPVARIANT(vt=31, ptr=ctypes.cast(buf, ctypes.c_void_p))
+                ok = set_value(store, ctypes.byref(api.PROPERTYKEY(fmt, pid)), ctypes.byref(pv)) == 0 and ok
+            commit(store)
+        finally:
+            release(store)
+        return ok

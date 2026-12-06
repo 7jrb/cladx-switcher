@@ -1499,7 +1499,6 @@ _INSTANCE_SOCKET_NAME = "ClaudeAccountStudio_IPC_v1"
 _POLL_VISIBLE_MS = 8000
 _POLL_HIDDEN_MS = 30000
 _USAGE_VISIBLE_MS = 180000   # live usage while the studio or its floating bar is on screen
-_USAGE_HIDDEN_MS = 600000    # sitting in the tray: no need to ask the servers every 3 minutes
 
 
 def _snapshots_signature(snapshots: list[studio_core.AccountSnapshot]) -> tuple:
@@ -2271,7 +2270,10 @@ class StudioWindow(QMainWindow):
         floating = getattr(self, "floating", None)
         on_screen = visible or (floating is not None and floating.isVisible())
         visible_ms = self._usage_visible_ms()
-        ms = visible_ms if on_screen else max(_USAGE_HIDDEN_MS, visible_ms)
+        import studio_dialogs
+
+        hidden_ms = studio_dialogs.USAGE_HIDDEN_MIN * 60_000    # sitting in the tray: ask the servers less
+        ms = visible_ms if on_screen else max(hidden_ms, visible_ms)
         if self._usage_timer.interval() != ms:
             self._usage_timer.setInterval(ms)
 

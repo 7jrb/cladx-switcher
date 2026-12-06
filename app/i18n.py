@@ -457,7 +457,8 @@ EN.update({
     'التحديث التلقائي': 'Auto refresh',
     'كل {0} دقائق': 'Every {0} minutes',
     'كل {0} دقيقة': 'Every {0} minutes',
-    'يبطؤ تلقائياً إلى كل 10 دقائق والبرنامج في الخلفية.': 'Slows to every 10 minutes while the app is in the background.',
+    'يبطؤ تلقائياً إلى كل {0} دقيقة والبرنامج في الخلفية، والحسابات المغلقة كل {1} دقيقة.':
+        'Slows to every {0} minutes while the app is in the background; closed accounts every {1} minutes.',
     'الطريقة الافتراضية': 'Default method',
     'اختصارات من أي مكان': 'Shortcuts from anywhere',
     'الحساب بترتيبه': 'Account by its order',

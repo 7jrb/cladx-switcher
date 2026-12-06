@@ -34,8 +34,11 @@ import studio_core
 import usage_history
 from i18n import tr
 
-USAGE_INTERVALS_MIN = (3, 5, 10, 15)
-DEFAULT_USAGE_INTERVAL_MIN = 3
+# Each refresh asks the server once per open account. 3 minutes was dropped: a saved 3 reads as the new
+# default. Fewer, steadier requests are less like the round-the-clock polling bot detection looks for.
+USAGE_INTERVALS_MIN = (5, 10, 15, 30)
+DEFAULT_USAGE_INTERVAL_MIN = 10
+USAGE_HIDDEN_MIN = 20              # in the tray or minimized, with the floating bar hidden
 
 INK, MUTED, FAINT = "#F6EEDF", "#8F877D", "#5E5750"
 EMBER, EMBER_HOT, CHAMPAGNE = "#E97851", "#F09A80", "#D8B98A"
@@ -149,7 +152,10 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.interval.setCurrentIndex(USAGE_INTERVALS_MIN.index(usage_interval_min()))
         self.interval.currentIndexChanged.connect(self._on_interval)
         grid.addWidget(self.interval, row, 1); row += 1
-        grid.addWidget(_muted(tr('يبطؤ تلقائياً إلى كل 10 دقائق والبرنامج في الخلفية.')), row, 0, 1, 2); row += 1
+        hidden_min = USAGE_HIDDEN_MIN
+        grid.addWidget(_muted(tr('يبطؤ تلقائياً إلى كل {0} دقيقة والبرنامج في الخلفية، والحسابات المغلقة كل {1} دقيقة.',
+                                 hidden_min, int(studio_core.CLOSED_ACCOUNT_REUSE_SECONDS // 60))),
+                       row, 0, 1, 2); row += 1
         self.notifications = self._pref_check(tr('إشعارات الحد: قرب الحد، وتوقف جلسة، وعودة الرصيد'), "notifications", True)
         grid.addWidget(self.notifications, row, 0, 1, 2); row += 1
         grid.addWidget(QLabel(tr('نبّهني عند')), row, 0)

@@ -246,7 +246,7 @@
   "Usage": "使用量",
   "Auto refresh": "自動更新",
   "Every {0} minutes": "{0} 分ごと",
-  "Slows to every 10 minutes while the app is in the background.": "アプリがバックグラウンドの間は 10 分ごとに減らします。",
+  "Slows to every {0} minutes while the app is in the background; closed accounts every {1} minutes.": "アプリがバックグラウンドの間は {0} 分ごと、閉じているアカウントは {1} 分ごとに減らします。",
   "Default method": "既定の方法",
   "Shortcuts from anywhere": "どこからでも使えるショートカット",
   "Account by its order": "並び順のアカウント",

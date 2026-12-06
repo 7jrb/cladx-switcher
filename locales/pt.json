@@ -246,7 +246,7 @@
   "Usage": "Uso",
   "Auto refresh": "Atualização automática",
   "Every {0} minutes": "A cada {0} minutos",
-  "Slows to every 10 minutes while the app is in the background.": "Passa para a cada 10 minutos enquanto o app está em segundo plano.",
+  "Slows to every {0} minutes while the app is in the background; closed accounts every {1} minutes.": "Passa para a cada {0} minutos enquanto o app está em segundo plano; contas fechadas, a cada {1} minutos.",
   "Default method": "Método padrão",
   "Shortcuts from anywhere": "Atalhos de qualquer lugar",
   "Account by its order": "Conta pela ordem",

@@ -51,6 +51,10 @@ Each account from `list` and `best` looks like this:
 - `best` exits with an error when no account has quota left. Say so, and give the earliest reset
   from `cladx list --json`.
 - `cladx statusline` prints one line from cached values up to six hours old. Use `list` for fresh numbers.
+- A `key` or `name` like `name@…` is an account folder named after an e-mail address, cut on purpose.
+  Pass it back as printed (`cladx switch name@…`) or use the number `n`. Don't try to recover the address.
+- Readings are reused for 5 minutes (30 for a closed account), so calling `list` in a loop gets the same
+  numbers without new requests.
 
 ## Act (ask the user first)
 

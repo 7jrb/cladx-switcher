@@ -331,7 +331,7 @@
  "Check for a new version once a day": "",
  "Auto refresh": "",
  "Every {0} minutes": "",
- "Slows to every 10 minutes while the app is in the background.": "",
+ "Slows to every {0} minutes while the app is in the background; closed accounts every {1} minutes.": "",
  "Alert me at": "",
  "Default method": "",
  "Summary size": "",

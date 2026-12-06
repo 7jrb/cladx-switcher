@@ -46,7 +46,7 @@ def _pick_account(snaps: list, ref: str):
         return snaps[int(ref) - 1]
     low = ref.casefold()
     for s in snaps:
-        if low in (s.key.casefold(), s.display_name.casefold(), studio_core.short_account_label(s).casefold()):
+        if low in studio_core.account_names(s):
             return s
     matches = [s for s in snaps if low in s.display_name.casefold()]
     if len(matches) == 1:
@@ -55,7 +55,8 @@ def _pick_account(snaps: list, ref: str):
 
 
 def account_dict(snap, n: int, best_key: str = "") -> dict:
-    """What scripts get for one account: no tokens, no paths, no e-mail."""
+    """What scripts get for one account: no tokens, no paths, no e-mail (main() cuts any address
+    in a folder name or label to "name@…"; `cladx switch` accepts it in that form)."""
     worst, _, _ = studio_core.account_bottleneck(snap)
     return {
         "n": n,
@@ -70,6 +71,11 @@ def account_dict(snap, n: int, best_key: str = "") -> dict:
         "left_pct": None if not snap.rows else round(max(0.0, 100.0 - worst), 1),
         "best": snap.key == best_key,
     }
+
+
+def _shown(text: str) -> str:
+    """`text` as it will print (e-mail cut), so padded columns stay aligned."""
+    return studio_core.hide_emails(str(text))
 
 
 def _print_json(data) -> None:
@@ -87,7 +93,7 @@ def cmd_list(args) -> None:
         usage = "  ".join(f"{lbl} {pct:>3.0f}%" for lbl, pct, _ in s.rows) or ("signed out" if not s.signed_in else "—")
         state = "open" if s.running else "closed"
         mark = "  <- best" if s.key == best_key else ""
-        print(f"{n:>2}. {s.display_name:<18} {s.plan or '':<8} {state:<7} {usage}{mark}")
+        print(f"{n:>2}. {_shown(s.display_name):<18} {s.plan or '':<8} {state:<7} {usage}{mark}")
 
 
 def cmd_best(args) -> None:
@@ -150,7 +156,7 @@ def cmd_sessions(args) -> None:
                       "project": s.cwd, "last_activity": s.last_activity} for n, s in enumerate(sessions, 1)])
         return
     for n, s in enumerate(sessions, 1):
-        print(f"{n:>2}. {s.title[:48]:<48}  {s.source_name:<14} {s.last_activity}")
+        print(f"{n:>2}. {_shown(s.title)[:48]:<48}  {_shown(s.source_name):<14} {s.last_activity}")
 
 
 def cmd_relay(args) -> None:
@@ -196,7 +202,7 @@ def _print_warm_results(results: list, as_json: bool = False) -> None:
                       "reply": r.reply, "at": r.at, "seconds": r.seconds} for r in results])
         return
     for r in results:
-        print(f"{r.name:<18} {'ok' if r.ok else 'FAILED':<7} {r.reply or r.detail}  ({r.seconds:.0f} s)")
+        print(f"{_shown(r.name):<18} {'ok' if r.ok else 'FAILED':<7} {r.reply or r.detail}  ({r.seconds:.0f} s)")
 
 
 def cmd_warmup_now(args) -> None:
@@ -302,7 +308,7 @@ def cmd_warmup_status(args) -> None:
     if settings["per_account"]:
         for snap in warmup.select_accounts(snaps, settings["accounts"], strict=False):
             at = warmup.time_for(settings, snap.key)
-            print(f"  {snap.display_name:<18} {at}  (renews {warmup.renews_at(at)})")
+            print(f"  {_shown(snap.display_name):<18} {at}  (renews {warmup.renews_at(at)})")
     print(f"Next run: {nxt:%a %Y-%m-%d %H:%M}" if nxt else "Next run: —")
     if task.get("exists"):
         print(f"Task {warmup.TASK_NAME}: {task.get('state', '?')}, next {task.get('next') or '—'}, "
@@ -313,7 +319,7 @@ def cmd_warmup_status(args) -> None:
         print(f"Last run {last.get('at', '')}:")
         for k, v in results.items():
             if isinstance(v, dict):
-                print(f"  {names.get(k, v.get('name', '')):<18} {'ok' if v.get('ok') else 'FAILED':<7} "
+                print(f"  {_shown(names.get(k, v.get('name', ''))):<18} {'ok' if v.get('ok') else 'FAILED':<7} "
                       f"{v.get('reply') or v.get('detail') or ''}  {v.get('at', '')}")
 
 
@@ -402,14 +408,43 @@ def cmd_tokens(args) -> None:
     print("API cost: what the same tokens would cost at Anthropic's API prices (an estimate, not a bill).")
 
 
+class _NoEmails:
+    """A text stream that lets no e-mail address through (studio_core.hide_emails)."""
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+
+    def write(self, text: str) -> int:
+        self._stream.write(studio_core.hide_emails(text))
+        return len(text)
+
+    def __getattr__(self, name: str):
+        return getattr(self._stream, name)
+
+
 def main(argv: list[str] | None = None) -> int:
+    # Run from a terminal inside a Claude Code session (how AI agents use cladx), the environment
+    # belongs to that session's account: its e-mail, UUIDs and session tokens, and its profile's
+    # redirected LOCALAPPDATA. Left in place, the main account is not found (it reads as signed
+    # out) and `switch` would open it with the other account's identity. The app does the same.
+    studio_core.sanitize_inherited_env()
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")    # session titles can be any script
         except (AttributeError, ValueError):
             pass
-    # list / best / switch best reuse any reading under 3 minutes old, from this or the app's process
-    studio_core.enable_shared_usage_cache(reuse_seconds=180)
+    out, err = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = _NoEmails(out), _NoEmails(err)
+    try:
+        return _run(argv)
+    finally:
+        sys.stdout, sys.stderr = out, err
+
+
+def _run(argv: list[str] | None) -> int:
+    # list / best / switch best reuse any reading under 5 minutes old, from this or the app's process:
+    # an agent that calls cladx in a loop must not turn into a stream of requests
+    studio_core.enable_shared_usage_cache(reuse_seconds=300)
     parser = argparse.ArgumentParser(prog="cladx", description="Cladx Switcher from the terminal.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("list", help="accounts and usage")

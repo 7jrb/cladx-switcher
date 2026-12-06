@@ -14,8 +14,8 @@ returns the rolling-window percentages directly — see the "Codex API" section.
 Decryption uses Windows DPAPI (``crypt32``) for the master key and AES-256-GCM
 via CNG/BCrypt (``bcrypt.dll``) for the cookie values — all through ``ctypes``,
 keeping the project on the standard library only. The ``sessionKey`` is a bearer
-token, so a plain HTTPS request carrying it plus a Chrome User-Agent clears
-Cloudflare and returns usage — no browser to spin up.
+token, so a plain HTTPS request carrying it (with the tool's own User-Agent, see
+_user_agent) returns usage — no browser to spin up.
 
 A running instance holds an *exclusive* lock on its own cookie store, so the
 profile in active use is the one we cannot read. We therefore cache the
@@ -322,8 +322,18 @@ def _read_session(profile_dir: Path) -> tuple[str, str | None, str | None]:
 
 
 # --- Claude API ------------------------------------------------------------ #
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36")
+# Every request says what it is: this tool, by name and version. It used to pose as Chrome (and pass
+# on the browser's cf_clearance cookie), a mismatch with the Python client and the Desktop app's token
+# that bot detection looks for. claude.ai and api.anthropic.com answer the honest name (checked 2026-12).
+def _user_agent() -> str:
+    try:
+        from updates import STUDIO_VERSION
+    except ImportError:
+        STUDIO_VERSION = "dev"
+    return f"CladxSwitcher/{STUDIO_VERSION} (+https://github.com/TevadYt/cladx-switcher)"
+
+
+_UA = _user_agent()
 _ORGS_URL = "https://claude.ai/api/organizations"
 _USAGE_URL = "https://claude.ai/api/organizations/{org}/usage"
 
@@ -331,8 +341,7 @@ _USAGE_URL = "https://claude.ai/api/organizations/{org}/usage"
 def _api_get(url: str, cookie_header: str, timeout: float = 20.0):
     req = urllib.request.Request(url, headers={
         "User-Agent": _UA,
-        "Accept": "*/*",
-        "Referer": "https://claude.ai/",
+        "Accept": "application/json",
     })
     req.add_unredirected_header("Cookie", cookie_header)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -412,17 +421,16 @@ def parse_subscription(data: object) -> dict:
 def _session_header(userdata_dir: Path) -> tuple[str | None, str]:
     """(Cookie header, store status). A running Claude locks its store: use the cached session then."""
     cache_key = str(userdata_dir.resolve())
-    status, session, cf = _read_session(userdata_dir)
+    status, session, _ = _read_session(userdata_dir)
     if status == "live":
         cookie_file = _cookie_file_id(cache_key)
         if cookie_file is not None and session:
             _cache_put_session(cache_key, session, cookie_file)
     else:
         session = _cache_get_session(cache_key) if status == "locked" else None
-        cf = None
     if not session:
         return None, status
-    return f"sessionKey={session}" + (f"; cf_clearance={cf}" if cf else ""), status
+    return f"sessionKey={session}", status
 
 
 def fetch_subscription(userdata_dir: Path, timeout: float = 10.0) -> tuple[dict | None, str]:
@@ -605,13 +613,12 @@ def _fetch_claude(name: str, profile_dir: Path) -> ProfileUsage:
     cache_key = str(profile_dir.resolve())
     cookie_file = _cookie_file_id(cache_key)
 
-    status, session, cf = _read_session(profile_dir)
+    status, session, _ = _read_session(profile_dir)
     if status == "live":
         if cookie_file is not None:
             _cache_put_session(cache_key, session, cookie_file)
     else:
         session = _cache_get_session(cache_key) if status == "locked" else None
-        cf = None
         if not session:
             res.error = {
                 "locked": "login data locked — close the instance and reload",
@@ -622,7 +629,7 @@ def _fetch_claude(name: str, profile_dir: Path) -> ProfileUsage:
             return res
 
     res.quota_key = _quota_key("claude", session)
-    cookie_header = f"sessionKey={session}" + (f"; cf_clearance={cf}" if cf else "")
+    cookie_header = f"sessionKey={session}"
     try:
         orgs = _api_get(_ORGS_URL, cookie_header)
         if not orgs:
@@ -667,9 +674,15 @@ def _fetch_claude(name: str, profile_dir: Path) -> ProfileUsage:
 _CODEX_USAGE_URL = "https://chatgpt.com/backend-api/codex/usage"
 
 
+# The old console manager's Codex readout (Cladx itself reads Claude only) keeps its browser name: an
+# honest one was not checked against chatgpt.com.
+_CODEX_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+             "(KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36")
+
+
 def _codex_get(url: str, access_token: str, account_id: str, timeout: float = 20.0):
     req = urllib.request.Request(url, headers={
-        "User-Agent": _UA,
+        "User-Agent": _CODEX_UA,
         "Accept": "*/*",
     })
     req.add_unredirected_header("Authorization", f"Bearer {access_token}")

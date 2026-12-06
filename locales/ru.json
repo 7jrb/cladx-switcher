@@ -246,7 +246,7 @@
   "Usage": "Расход",
   "Auto refresh": "Автообновление",
   "Every {0} minutes": "Каждые {0} мин.",
-  "Slows to every 10 minutes while the app is in the background.": "Замедляется до раза в 10 минут, пока приложение в фоне.",
+  "Slows to every {0} minutes while the app is in the background; closed accounts every {1} minutes.": "Замедляется до раза в {0} минут, пока приложение в фоне; закрытые аккаунты — раз в {1} минут.",
   "Default method": "Способ по умолчанию",
   "Shortcuts from anywhere": "Сочетания клавиш отовсюду",
   "Account by its order": "Аккаунт по порядку",

@@ -142,6 +142,8 @@ guide for agents working on the code, and [llms.txt](llms.txt) is the one-page s
 
 - **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself.
 - **Credentials stay put.** Sign-in data is never printed, logged or exported.
+- **Plain, sparing requests.** Usage is read every 10 minutes by default (20 in the tray, 30 for a
+  closed account), and each request names the app (`CladxSwitcher/<version>`) instead of posing as a browser.
 - **Main is protected.** Your original Claude Desktop profile is only read, never written.
 - **Your accounts, their rules.** Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
   and [Usage Policy](https://www.anthropic.com/legal/aup) still apply.

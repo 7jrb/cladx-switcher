@@ -146,6 +146,8 @@ guide for agents working on the code, and [llms.txt](https://github.com/TevadYt/
 
 - **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself.
 - **Credentials stay put.** Sign-in data is never printed, logged or exported.
+- **Plain, sparing requests.** Usage is read every 10 minutes by default (20 in the tray, 30 for a
+  closed account), and each request names the app (`CladxSwitcher/<version>`) instead of posing as a browser.
 - **Main is protected.** Your original Claude Desktop profile is only read, never written.
 - **Your accounts, their rules.** Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
   and [Usage Policy](https://www.anthropic.com/legal/aup) still apply.
@@ -308,8 +310,11 @@ Poll `cladx list --json` (or `cladx best --json`) every few minutes. Each accoun
 ```
 
 `list` and `best` ask Claude for fresh usage only when the last reading (by the app or another
-`cladx` run) is over 3 minutes old, and an account that failed or is signed out is left alone for
-its back-off time. Polling more often only returns the same numbers.
+`cladx` run) is over 5 minutes old (30 minutes for a closed account), and an account that failed or
+is signed out is left alone for its back-off time. Polling more often only returns the same numbers.
+
+An account folder named after an e-mail address prints as `name@…` in every `cladx` output, JSON
+included; `cladx switch name@…` and `--to name@…` accept it in that form.
 
 ## Start with Windows
 
@@ -366,6 +371,10 @@ Each account from `list` and `best` looks like this:
 - `best` exits with an error when no account has quota left. Say so, and give the earliest reset
   from `cladx list --json`.
 - `cladx statusline` prints one line from cached values up to six hours old. Use `list` for fresh numbers.
+- A `key` or `name` like `name@…` is an account folder named after an e-mail address, cut on purpose.
+  Pass it back as printed (`cladx switch name@…`) or use the number `n`. Don't try to recover the address.
+- Readings are reused for 5 minutes (30 for a closed account), so calling `list` in a loop gets the same
+  numbers without new requests.
 
 ## Act (ask the user first)
 

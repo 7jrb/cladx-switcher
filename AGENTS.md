@@ -68,6 +68,13 @@ window would not open on a user's PC.
   Keep placeholders such as `{0}` and `{1:,}` exactly as they are, then run `tools\i18n_export.py --check`.
 - **No telemetry.** The only network calls are each account's own claude.ai requests and one
   anonymous daily GitHub release check (`app/updates.py`). Don't add others.
+- **Honest, sparing requests.** Every request names the app (`usage._user_agent()`:
+  `CladxSwitcher/<version>`). Never pose as a browser or as Claude, and never forward browser cookies such
+  as `cf_clearance`. Don't shorten the usage intervals (`studio_dialogs.USAGE_INTERVALS_MIN`, the tray
+  pace, `studio_core.CLOSED_ACCOUNT_REUSE_SECONDS`) or the back-off.
+- **cladx prints no e-mail address.** `cladx.main()` filters every address to `name@…`, because profile
+  folders are often named after one; keep new output going through `print`, and match accounts with
+  `studio_core.account_names()` so the printed form still works as input.
 - **Setup build:** `packaging/cladx_setup_spec.py` drops unused Qt files. Don't drop anything
   `Qt6Quick.dll` links to (for example `Qt6QmlModels.dll`).
 - **Python 3.10 compatible:** no syntax or standard-library calls newer than 3.10.

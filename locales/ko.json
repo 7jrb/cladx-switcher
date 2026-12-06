@@ -246,7 +246,7 @@
   "Usage": "사용량",
   "Auto refresh": "자동 새로고침",
   "Every {0} minutes": "{0}분마다",
-  "Slows to every 10 minutes while the app is in the background.": "앱이 백그라운드에 있을 때는 10분마다로 느려집니다.",
+  "Slows to every {0} minutes while the app is in the background; closed accounts every {1} minutes.": "앱이 백그라운드에 있을 때는 {0}분마다, 닫힌 계정은 {1}분마다로 느려집니다.",
   "Default method": "기본 방식",
   "Shortcuts from anywhere": "어디서나 쓰는 단축키",
   "Account by its order": "순서대로 계정",

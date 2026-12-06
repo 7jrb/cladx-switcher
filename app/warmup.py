@@ -231,8 +231,7 @@ def select_accounts(snaps: list, refs: list[str], *, strict: bool = True) -> lis
             continue
         hit = next((s for s in snaps if s.key == ref), None)
         if hit is None:
-            hit = next((s for s in snaps if low in (s.display_name.casefold(),
-                                                     studio_core.short_account_label(s).casefold())), None)
+            hit = next((s for s in snaps if low in studio_core.account_names(s)), None)
         if hit is None:
             found = [s for s in snaps if low in s.display_name.casefold()]
             hit = found[0] if len(found) == 1 else None
