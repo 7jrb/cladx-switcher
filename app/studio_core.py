@@ -81,6 +81,10 @@ class AccountSnapshot:
     login_expires: float = 0.0          # epoch s when a new sign-in is needed; 0 = unknown
     user_note: str = ""                 # the user's own label, e.g. "Personal", "Client X"
     plan: str = ""                      # subscription read from the account profile: "Pro", "Max 20x", "Team"...
+    sub_status: str = ""                # billing state: "active", "trialing", "past_due", "canceled"... "" = unknown
+    sub_ends: float = 0.0               # epoch s of the next renewal, or of the end of paid access; 0 = unknown
+    sub_renews: bool = False            # True: sub_ends is a renewal; False: the plan stops then
+    sub_manual: bool = False            # sub_ends is the owner's own date (account menu), not claude.ai's
 
 
 @dataclass
@@ -780,6 +784,7 @@ def _load_shared_state(cache_key: str, now: float) -> None:
         if cache_key not in _OAUTH_EMAIL and isinstance(email_at, (int, float)) and isinstance(fp, str)                 and entry.get("email"):
             _OAUTH_EMAIL[cache_key] = (now - max(0.0, wall - email_at), fp, str(entry["email"]))
 _OAUTH_PLAN: dict[str, str] = {}                                # key -> plan label from the same profile call
+_OAUTH_SUB_STATUS: dict[str, str] = {}                          # key -> organization.subscription_status
 
 
 def plan_from_profile(prof: object) -> str:
@@ -854,9 +859,13 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False) -> t
                     _OAUTH_EMAIL[cache_key] = (now, fp, email)
                 _shared_update(cache_key, email=email, email_at=time.time(), token=fp)
             plan = plan_from_profile(prof)
-            if plan:
-                with _OAUTH_LOCK:
+            org = prof.get("organization") if isinstance(prof.get("organization"), dict) else {}
+            sub_status = str(org.get("subscription_status") or "").strip().lower()
+            with _OAUTH_LOCK:
+                if plan:
                     _OAUTH_PLAN[cache_key] = plan
+                if sub_status:
+                    _OAUTH_SUB_STATUS[cache_key] = sub_status
     if prof_code == 401:
         err = tr('انتهت الجلسة — أعد تسجيل الدخول في نافذة هذا الحساب')
         _note_failure(cache_key, email, err, signed_out=True)
@@ -1047,29 +1056,169 @@ def _apply_saved_labels(snapshots: list[AccountSnapshot]) -> None:
         note, plan = notes.get(key), plans.get(key)
         snap.user_note = note.strip() if isinstance(note, str) else ""
         snap.plan = plan if isinstance(plan, str) else ""
+    _apply_subscriptions(snapshots, meta)
 
 
 def _remember_plans(snapshots: list[AccountSnapshot]) -> None:
     """Keep the plans the profile calls just read, so the badge shows before the next fetch too."""
     found: dict[str, str] = {}
+    states: dict[str, str] = {}
     with _OAUTH_LOCK:
         for snap in snapshots:
-            plan = _OAUTH_PLAN.get(str(snap.userdata_dir)) if snap.userdata_dir is not None else None
+            ud = str(snap.userdata_dir) if snap.userdata_dir is not None else None
+            store = MAIN_KEY if snap.is_main else snap.key
+            plan = _OAUTH_PLAN.get(ud) if ud else None
             if plan:
                 snap.plan = plan
-                found[MAIN_KEY if snap.is_main else snap.key] = plan
-    if not found:
+                found[store] = plan
+            state = _OAUTH_SUB_STATUS.get(ud) if ud else None
+            if state:
+                states[store] = state
+    meta = load_studio_meta()
+    old_plans = meta.get("plans") if isinstance(meta.get("plans"), dict) else {}
+    old_states = meta.get("sub_status") if isinstance(meta.get("sub_status"), dict) else {}
+    if not any(old_plans.get(k) != v for k, v in found.items()) \
+            and not any(old_states.get(k) != v for k, v in states.items()):
+        if states:
+            _apply_subscriptions(snapshots, meta)
         return
 
     def _apply(meta: dict) -> None:
-        node = meta.get("plans")
-        if not isinstance(node, dict):
-            node = meta["plans"] = {}
-        changed = {k: v for k, v in found.items() if node.get(k) != v}
-        node.update(changed)
+        for name, values in (("plans", found), ("sub_status", states)):
+            node = meta.get(name)
+            if not isinstance(node, dict):
+                node = meta[name] = {}
+            node.update(values)
 
-    if any(load_studio_meta().get("plans", {}).get(k) != v for k, v in found.items()):
-        _mutate_studio_meta(_apply)
+    _apply_subscriptions(snapshots, _mutate_studio_meta(_apply))
+
+
+# --- Subscription dates ----------------------------------------------------- #
+# claude.ai's billing page knows when each plan renews or stops (usage.fetch_subscription). A date
+# changes about once a month, so each account is asked at most twice a day, and a failed read (Claude
+# open with no cached session yet, signed out, server error) waits a few hours. Results live in
+# studio_meta.json "subs"; the owner's own date for an account ("sub_manual", set from the account
+# menu, e.g. for a plan bought for a fixed term) always wins over claude.ai's.
+_SUB_TTL_SECONDS = 12 * 3600
+_SUB_RETRY_SECONDS = 3 * 3600
+_SUB_LOCAL_RETRY_SECONDS = 600
+
+
+def _subscription_due(entry: object, now: float) -> bool:
+    if not isinstance(entry, dict):
+        return True
+    at = entry.get("at") if isinstance(entry.get("at"), (int, float)) else 0.0
+    tried = entry.get("tried") if isinstance(entry.get("tried"), (int, float)) else 0.0
+    ends = entry.get("ends") if isinstance(entry.get("ends"), (int, float)) else 0.0
+    # a store that was locked or empty cost no request: look again soon (e.g. once Claude closes)
+    local = entry.get("error") in ("locked", "absent", "unreadable")
+    if now - tried < (_SUB_LOCAL_RETRY_SECONDS if local else _SUB_RETRY_SECONDS):
+        return False
+    if ends and ends < now and now - at > 3600:          # the date just passed: read the next one
+        return True
+    return now - at >= _SUB_TTL_SECONDS
+
+
+def days_until(when: float, now: float | None = None) -> int:
+    """Calendar days from today to the day of `when` (local time): 0 = today, -1 = yesterday."""
+    import datetime as _dt
+    now = time.time() if now is None else now
+    return (_dt.date.fromtimestamp(when) - _dt.date.fromtimestamp(now)).days
+
+
+def manual_end_epoch(text: str) -> float:
+    """The end of the day `text` ("YYYY-MM-DD") names, local time; 0 when it is not a date."""
+    import datetime as _dt
+    try:
+        day = _dt.date.fromisoformat(text.strip())
+    except (AttributeError, ValueError):
+        return 0.0
+    return _dt.datetime(day.year, day.month, day.day, 23, 59, 59).timestamp()
+
+
+def get_subscription_end(key: str) -> str:
+    node = load_studio_meta().get("sub_manual")
+    value = node.get(key) if isinstance(node, dict) else None
+    return value if isinstance(value, str) and manual_end_epoch(value) else ""
+
+
+def set_subscription_end(key: str, text: str) -> str:
+    """Save the owner's own end date ("YYYY-MM-DD"; "" removes it). Returns what was saved."""
+    clean = text.strip()
+    if clean and not manual_end_epoch(clean):
+        raise ValueError(clean)
+
+    def _apply(meta: dict) -> None:
+        node = meta.get("sub_manual")
+        if not isinstance(node, dict):
+            node = meta["sub_manual"] = {}
+        if clean:
+            node[key] = clean
+        else:
+            node.pop(key, None)
+
+    _mutate_studio_meta(_apply)
+    return clean
+
+
+def _apply_subscriptions(snapshots: list[AccountSnapshot], meta: dict) -> None:
+    subs = meta.get("subs") if isinstance(meta.get("subs"), dict) else {}
+    manual = meta.get("sub_manual") if isinstance(meta.get("sub_manual"), dict) else {}
+    states = meta.get("sub_status") if isinstance(meta.get("sub_status"), dict) else {}
+    for snap in snapshots:
+        store = MAIN_KEY if snap.is_main else snap.key
+        entry = subs.get(store) if isinstance(subs.get(store), dict) else {}
+        state = states.get(store)
+        snap.sub_status = str(entry.get("status") or (state if isinstance(state, str) else "") or "")
+        own = manual.get(store)
+        own_end = manual_end_epoch(own) if isinstance(own, str) else 0.0
+        if own_end:
+            snap.sub_ends, snap.sub_renews, snap.sub_manual = own_end, False, True
+            continue
+        ends = entry.get("ends")
+        snap.sub_ends = float(ends) if isinstance(ends, (int, float)) and ends > 0 else 0.0
+        snap.sub_renews = bool(entry.get("renews")) and snap.sub_ends > 0
+        snap.sub_manual = False
+
+
+def refresh_subscriptions(snapshots: list[AccountSnapshot], *, now: float | None = None,
+                          fetch=None) -> int:
+    """Ask claude.ai for the dates of every signed-in account whose saved ones are stale, then put
+    the (new or saved) dates on the snapshots. Returns how many accounts were asked."""
+    now = time.time() if now is None else now
+    fetch = fetch or usage.fetch_subscription
+    meta = load_studio_meta()
+    subs = meta.get("subs") if isinstance(meta.get("subs"), dict) else {}
+    due = [s for s in snapshots
+           if s.signed_in and s.userdata_dir is not None and s.userdata_dir.is_dir()
+           and _subscription_due(subs.get(MAIN_KEY if s.is_main else s.key), now)]
+    if not due:
+        _apply_subscriptions(snapshots, meta)
+        return 0
+    results: dict[str, tuple[dict | None, str]] = {}
+    with ThreadPoolExecutor(max_workers=min(4, len(due))) as pool:
+        futs = {MAIN_KEY if s.is_main else s.key: pool.submit(fetch, s.userdata_dir) for s in due}
+        for store, fut in futs.items():
+            try:
+                results[store] = fut.result()
+            except Exception as exc:                    # one account must never break the refresh
+                results[store] = (None, type(exc).__name__)
+
+    def _apply(meta: dict) -> None:
+        node = meta.get("subs")
+        if not isinstance(node, dict):
+            node = meta["subs"] = {}
+        for store, (parsed, error) in results.items():
+            entry = node.get(store) if isinstance(node.get(store), dict) else {}
+            if parsed is not None:
+                entry = {"status": parsed.get("status", ""), "ends": float(parsed.get("ends") or 0.0),
+                         "renews": bool(parsed.get("renews")), "at": now}
+            else:
+                entry = dict(entry, tried=now, error=error)
+            node[store] = entry
+
+    _apply_subscriptions(snapshots, _mutate_studio_meta(_apply))
+    return len(due)
 
 
 # --- Launch, Focus, Safe Sign-In & Protection ------------------------------ #

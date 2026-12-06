@@ -897,6 +897,109 @@ class LoginExpiryTests(unittest.TestCase):
         self.assertTrue(studio_quick.login_status(now - 1, now)[1])
 
 
+class SubscriptionDateTests(unittest.TestCase):
+    """When each plan renews or stops: claude.ai's billing answer, the owner's own date, the card text."""
+
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        self.ud = self.root / "ud"
+        self.ud.mkdir()
+        p = mock.patch.object(studio_core, "STUDIO_META_FILE", self.root / "studio_meta.json")
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(self.temp_dir.cleanup)
+
+    def _snap(self, key="acc1", **kw) -> studio_core.AccountSnapshot:
+        base = dict(key=key, display_name=key, is_main=False, profile_dir=self.ud, userdata_dir=self.ud,
+                    color_hex="#fff", signed_in=True)
+        base.update(kw)
+        return studio_core.AccountSnapshot(**base)
+
+    def test_parse_renewal_cancellation_and_trial(self):
+        renew = usage.parse_subscription({"status": "active", "next_charge_date": "2026-12-20",
+                                          "payment_method": {"brand": "visa"}})
+        self.assertTrue(renew["renews"])
+        self.assertEqual(datetime.date.fromtimestamp(renew["ends"]), datetime.date(2026, 12, 20))
+        stop = usage.parse_subscription({"status": "active", "next_charge_at": "2026-12-20T10:00:00Z",
+                                         "plan_ending_at": "2026-12-18T10:00:00Z"})
+        self.assertFalse(stop["renews"])               # a cancelled plan: its end wins over the next charge
+        self.assertEqual(stop["ends"], datetime.datetime(2026, 12, 18, 10, tzinfo=datetime.timezone.utc).timestamp())
+        trial = usage.parse_subscription({"status": "trialing", "next_charge_date": "2026-12-09", "payment_method": None})
+        self.assertFalse(trial["renews"])              # no card: the trial just stops
+        self.assertEqual(usage.parse_subscription({"status": "active"}), {"status": "active", "ends": 0.0, "renews": False})
+        self.assertEqual(usage.parse_subscription(None)["ends"], 0.0)
+        self.assertEqual(usage.parse_subscription({"next_charge_date": "soon"})["ends"], 0.0)
+
+    def test_refresh_saves_dates_and_waits_before_asking_again(self):
+        now = time.time()
+        calls = []
+
+        def fake(ud):
+            calls.append(ud)
+            return {"status": "active", "ends": now + 10 * 86400, "renews": True}, ""
+
+        snaps = [self._snap(), self._snap("out", signed_in=False)]
+        self.assertEqual(studio_core.refresh_subscriptions(snaps, now=now, fetch=fake), 1)
+        self.assertEqual(len(calls), 1)                 # the signed-out account is never asked
+        self.assertTrue(snaps[0].sub_renews)
+        self.assertAlmostEqual(snaps[0].sub_ends, now + 10 * 86400)
+        self.assertEqual(studio_core.refresh_subscriptions(snaps, now=now + 3600, fetch=fake), 0)
+        fresh = [self._snap()]
+        studio_core._apply_saved_labels(fresh)          # shown from disk before any new request
+        self.assertAlmostEqual(fresh[0].sub_ends, now + 10 * 86400)
+        self.assertEqual(studio_core.refresh_subscriptions(snaps, now=now + 13 * 3600, fetch=fake), 1)
+
+    def test_a_failed_read_keeps_the_last_date(self):
+        now = time.time()
+        snaps = [self._snap()]
+        studio_core.refresh_subscriptions(snaps, now=now, fetch=lambda ud: ({"status": "active", "ends": now + 86400 * 4,
+                                                                          "renews": False}, ""))
+        asked = studio_core.refresh_subscriptions(snaps, now=now + 13 * 3600, fetch=lambda ud: (None, "HTTP 500"))
+        self.assertEqual(asked, 1)
+        self.assertAlmostEqual(snaps[0].sub_ends, now + 86400 * 4)
+        # a server error waits hours; a locked store (Claude open) is local and looks again soon
+        self.assertEqual(studio_core.refresh_subscriptions(snaps, now=now + 14 * 3600, fetch=lambda ud: (None, "x")), 0)
+        studio_core.refresh_subscriptions(snaps, now=now + 17 * 3600, fetch=lambda ud: (None, "locked"))
+        self.assertEqual(studio_core.refresh_subscriptions(snaps, now=now + 17 * 3600 + 700,
+                                                           fetch=lambda ud: (None, "locked")), 1)
+
+    def test_owner_date_wins_and_can_be_cleared(self):
+        now = time.time()
+        snaps = [self._snap()]
+        studio_core.refresh_subscriptions(snaps, now=now, fetch=lambda ud: ({"status": "active", "ends": now + 20 * 86400,
+                                                                          "renews": True}, ""))
+        with self.assertRaises(ValueError):
+            studio_core.set_subscription_end("acc1", "31/12/2026")
+        studio_core.set_subscription_end("acc1", "2027-01-05")
+        studio_core._apply_saved_labels(snaps)
+        self.assertTrue(snaps[0].sub_manual)
+        self.assertFalse(snaps[0].sub_renews)
+        self.assertEqual(datetime.date.fromtimestamp(snaps[0].sub_ends), datetime.date(2027, 1, 5))
+        self.assertEqual(studio_core.get_subscription_end("acc1"), "2027-01-05")
+        studio_core.set_subscription_end("acc1", "")
+        studio_core._apply_saved_labels(snaps)
+        self.assertFalse(snaps[0].sub_manual)
+        self.assertTrue(snaps[0].sub_renews)
+
+    def test_card_text(self):
+        import studio_quick
+        now = datetime.datetime(2026, 12, 5, 12).timestamp()
+        day = 86400
+        text = lambda **kw: studio_quick.subscription_status(self._snap(**kw), now)
+        self.assertEqual(text(), ("", False))
+        renews, warn = text(sub_ends=now + 12 * day, sub_renews=True, sub_status="active")
+        self.assertEqual(renews, "الاشتراك يتجدد بعد 12 يوم (⁦2026-12-17⁩)")
+        self.assertFalse(warn)                          # a plan that renews never warns
+        self.assertEqual(text(sub_ends=now + 3 * day, sub_status="active"),
+                         ("الاشتراك ينتهي بعد 3 يوم (⁦2026-12-08⁩)", True))
+        self.assertFalse(text(sub_ends=now + 9 * day)[1])
+        self.assertEqual(text(sub_ends=now + 2 * day, sub_status="trialing")[0], "التجربة تنتهي بعد 2 يوم (⁦2026-12-07⁩)")
+        self.assertEqual(text(sub_ends=now + 3600), ("الاشتراك ينتهي اليوم", True))
+        self.assertEqual(text(sub_ends=now - day), ("انتهى الاشتراك", True))
+        self.assertEqual(text(sub_status="past_due"), ("الدفع متأخر — الاشتراك معلّق", True))
+
+
 class GracefulCloseTests(unittest.TestCase):
     def test_close_asks_first_and_forces_only_what_is_left(self):
         alive = {11: True, 12: True}

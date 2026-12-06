@@ -74,6 +74,7 @@ Item {
             }
         }
         Column {
+            id: header
             anchors { right: avatar.left; rightMargin: 14; left: parent.left; verticalCenter: avatar.verticalCenter }
             spacing: 6
             Row {
@@ -90,11 +91,19 @@ Item {
                 text: card.acc.login || ""; font.pixelSize: 12; elide: Text.ElideRight
                 color: card.acc.loginWarn ? Theme.warnA : Theme.inkFaint
             }
+            Text {        // when the plan renews or stops (warns when it stops within a few days)
+                visible: !!card.acc.subText
+                anchors.right: parent.right; width: parent.width; horizontalAlignment: Text.AlignRight
+                text: card.acc.subText || ""; font.pixelSize: 12; elide: Text.ElideRight
+                color: card.acc.subWarn ? Theme.warnA : Theme.inkFaint
+            }
         }
 
         Row {
             id: pills
-            anchors { top: avatar.bottom; topMargin: 14; left: parent.left; right: parent.right }
+            // below the icon, or below the header when its extra lines (sign-in, plan) make it taller
+            y: Math.max(avatar.y + avatar.height + 14, header.y + header.height + 12)
+            anchors { left: parent.left; right: parent.right }
             spacing: 10; layoutDirection: Qt.RightToLeft
             Pill {
                 width: (pills.width - 10) / 2; height: 36

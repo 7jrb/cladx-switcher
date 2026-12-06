@@ -7,6 +7,8 @@ slots coming back out.
 """
 from __future__ import annotations
 
+import time
+
 
 from PySide6.QtCore import Property, QObject, Qt, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QCursor, QKeySequence, QShortcut
@@ -74,6 +76,47 @@ def login_status(expires: float, now: float | None = None) -> tuple[str, bool]:
     return tr('الدخول صالح {0} يوم', days), False
 
 
+SUB_WARN_DAYS = 5
+
+
+def _payment_problem(state: str) -> str:
+    if state == "past_due":
+        return tr('الدفع متأخر — الاشتراك معلّق')
+    if state in ("unpaid", "incomplete"):
+        return tr('الاشتراك غير مدفوع')
+    return ""
+
+
+def subscription_status(snap: studio_core.AccountSnapshot, now: float | None = None) -> tuple[str, bool]:
+    """(text, warn) for when the plan renews or stops; ('', False) when nothing is known.
+
+    A plan that renews only says when; one that stops (cancelled, a trial with no card, or the
+    owner's own date) warns from SUB_WARN_DAYS days before."""
+    import datetime as _dt
+    state = (snap.sub_status or "").lower()
+    problem = "" if snap.sub_manual else _payment_problem(state)
+    if problem:
+        return problem, True
+    if not snap.sub_ends:
+        return "", False
+    days = studio_core.days_until(snap.sub_ends, now)
+    # isolated left-to-right, or an Arabic line shows 2026-12-17 as 17-12-2026
+    date = "⁦" + _dt.date.fromtimestamp(snap.sub_ends).isoformat() + "⁩"
+    trial = state == "trialing" and not snap.sub_manual
+    if snap.sub_renews:
+        if days <= 0:
+            return tr('الاشتراك يتجدد اليوم'), False
+        return (tr('التجربة تتحول لاشتراك بعد {0} يوم ({1})', days, date) if trial
+                else tr('الاشتراك يتجدد بعد {0} يوم ({1})', days, date)), False
+    if days < 0 or (days == 0 and snap.sub_ends <= (time.time() if now is None else now)):
+        return (tr('انتهت التجربة') if trial else tr('انتهى الاشتراك')), True
+    if days == 0:
+        return (tr('التجربة تنتهي اليوم') if trial else tr('الاشتراك ينتهي اليوم')), True
+    text = (tr('التجربة تنتهي بعد {0} يوم ({1})', days, date) if trial
+            else tr('الاشتراك ينتهي بعد {0} يوم ({1})', days, date))
+    return text, days <= SUB_WARN_DAYS
+
+
 def _icon_url(snap: studio_core.AccountSnapshot) -> str:
     try:
         path = studio_core.profile_icon_png(studio_core.MAIN_KEY if snap.is_main else snap.key, snap.color_hex)
@@ -112,6 +155,8 @@ def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) ->
         "hintWarn": hint_warn,
         "login": login_status(snap.login_expires)[0],
         "loginWarn": login_status(snap.login_expires)[1],
+        "subText": subscription_status(snap)[0],
+        "subWarn": subscription_status(snap)[1],
         # labels the card shows (already in the active language)
         "openLabel": tr("الانتقال للنافذة") if snap.running else tr("فتح الحساب"),
         "signInLabel": tr("تسجيل الدخول"),
@@ -373,6 +418,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         m.addSeparator()
         self._add(m, "tag", "#E9DFD2", tr('تغيير الاسم المختصر'), lambda: self._on_change_alias(key))
         self._add(m, "rename", "#E9DFD2", tr('ملاحظة على الحساب'), lambda: self._on_change_note(key))
+        self._add(m, "clock", "#E9DFD2", tr('تاريخ انتهاء الاشتراك'), lambda: self._on_set_subscription_end(key))
         if not snap.is_main:
             self._add(m, "palette", snap.color_hex, tr('تغيير الثيم'), lambda: self._on_change_color(key))
             self._add(m, "link", "#E9DFD2", tr('تسجيل / تمرير رابط الدخول'), lambda: self._on_signin_helper(key))

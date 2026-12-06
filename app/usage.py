@@ -354,6 +354,99 @@ def _account_label(org_name: str) -> str:
     return name or "—"
 
 
+# --- Subscription dates ------------------------------------------------------ #
+# The same call claude.ai's Settings > Billing page makes. Undocumented: every field is optional
+# and a shape we do not recognise gives "no date", never a guessed one.
+_SUB_URL = "https://claude.ai/api/organizations/{org}/subscription_details"
+_SUB_END_FIELDS = ("plan_ending_at", "plan_ending_before", "cancel_at", "ends_at")
+_SUB_NEXT_FIELDS = ("next_charge_at", "next_charge_date", "trial_end", "trial_ends_at", "current_period_end")
+
+
+def _to_epoch(value: object) -> float:
+    """Epoch seconds from an ISO date / datetime or a Unix number; 0 when unreadable."""
+    if isinstance(value, bool) or value is None:
+        return 0.0
+    if isinstance(value, (int, float)):
+        secs = float(value) / (1000.0 if value > 1e11 else 1.0)
+        return secs if isfinite(secs) and secs > 0 else 0.0
+    if not isinstance(value, str) or not value.strip():
+        return 0.0
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return 0.0
+    if dt.tzinfo is None and len(text) <= 10:        # a calendar date: that day, local time, noon
+        dt = dt.replace(hour=12)
+        return dt.timestamp()
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
+def parse_subscription(data: object) -> dict:
+    """{"status", "ends", "renews"} from a subscription_details answer.
+
+    `ends` is the end of paid access when the plan is cancelled (renews False), else the next
+    charge (renews True); 0 when the answer names no date. A trial with no payment method on file
+    has nothing to charge, so its "next charge" is really the day it stops.
+    """
+    if not isinstance(data, dict):
+        return {"status": "", "ends": 0.0, "renews": False}
+    status = str(data.get("status") or "").strip().lower()
+    for name in _SUB_END_FIELDS:
+        when = _to_epoch(data.get(name))
+        if when:
+            return {"status": status, "ends": when, "renews": False}
+    for name in _SUB_NEXT_FIELDS:
+        when = _to_epoch(data.get(name))
+        if when:
+            renews = status not in ("canceled", "cancelled", "incomplete_expired", "unpaid") \
+                and not data.get("cancel_at_period_end")
+            if status == "trialing" and "payment_method" in data and not data.get("payment_method"):
+                renews = False
+            return {"status": status, "ends": when, "renews": renews}
+    return {"status": status, "ends": 0.0, "renews": False}
+
+
+def _session_header(userdata_dir: Path) -> tuple[str | None, str]:
+    """(Cookie header, store status). A running Claude locks its store: use the cached session then."""
+    cache_key = str(userdata_dir.resolve())
+    status, session, cf = _read_session(userdata_dir)
+    if status == "live":
+        cookie_file = _cookie_file_id(cache_key)
+        if cookie_file is not None and session:
+            _cache_put_session(cache_key, session, cookie_file)
+    else:
+        session = _cache_get_session(cache_key) if status == "locked" else None
+        cf = None
+    if not session:
+        return None, status
+    return f"sessionKey={session}" + (f"; cf_clearance={cf}" if cf else ""), status
+
+
+def fetch_subscription(userdata_dir: Path, timeout: float = 10.0) -> tuple[dict | None, str]:
+    """(parse_subscription(...), "") or (None, why): "locked" (Claude is open and no session is
+    cached yet), "absent" (signed out), or the request error. Reads only; changes nothing."""
+    header, status = _session_header(userdata_dir)
+    if header is None:
+        return None, status
+    try:
+        orgs = _api_get(_ORGS_URL, header, timeout)
+        if not isinstance(orgs, list) or not orgs:
+            return None, "no organizations"
+        org = _pick_org(orgs)
+        org_id = org.get("uuid") or org.get("id")
+        if not org_id:
+            return None, "no organization id"
+        data = _api_get(_SUB_URL.format(org=org_id), header, timeout)
+    except urllib.error.HTTPError as exc:
+        return None, f"HTTP {exc.code}"
+    except (urllib.error.URLError, HTTPException, OSError, ValueError) as exc:
+        return None, type(exc).__name__
+    return parse_subscription(data), ""
+
+
 def _percent(value: object) -> float | None:
     if isinstance(value, bool):
         return None

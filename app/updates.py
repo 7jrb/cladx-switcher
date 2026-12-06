@@ -11,7 +11,7 @@ import sys
 import time
 import urllib.request
 
-STUDIO_VERSION = "1.0.2"
+STUDIO_VERSION = "1.0.3"
 # Public "owner/repo" whose releases carry the Setup (the source repository is private); empty turns the check off.
 UPDATE_REPO = "TevadYt/cladx-switcher"
 _CHECK_EVERY = 24 * 3600

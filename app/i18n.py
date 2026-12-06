@@ -727,3 +727,26 @@ EN.update({
     'جلسات من الطرفية (خارج الحسابات)': 'Terminal sessions (no account)',
     'جلسات Claude Code التي بدأت من سطر الأوامر لا تتبع ملف حساب، فلا تدخل في الإجمالي.': 'Claude Code sessions started from the command line belong to no account profile, so they are not in the total.',
 })
+
+# --- subscription dates --- #
+EN.update({
+    'ينتهي اليوم.': 'Ends today.',
+    'يبقى {0} يوم.': '{0} days left.',
+    '{0}: الاشتراك ينتهي قريباً': '{0}: plan ends soon',
+    'تاريخ انتهاء الاشتراك': 'Plan end date',
+    'إذا كنت تعرف متى ينتهي اشتراك هذا الحساب (مثلاً اشتراك مشترى لمدة محددة)، اكتب التاريخ بصيغة YYYY-MM-DD. اتركه فارغاً ليعود البرنامج إلى تاريخ claude.ai.': "If you know when this account's plan ends (for example a plan bought for a fixed term), type the date as YYYY-MM-DD. Leave it empty to go back to claude.ai's date.",
+    'تاريخ غير صالح': 'Invalid date',
+    'اكتب التاريخ هكذا: 2026-12-31': 'Type the date like this: 2026-12-31',
+    'ذكّرني قبل انتهاء الاشتراك بثلاثة أيام': 'Remind me three days before a plan ends',
+    'الدفع متأخر — الاشتراك معلّق': 'Payment overdue — plan on hold',
+    'الاشتراك غير مدفوع': 'Plan unpaid',
+    'الاشتراك يتجدد اليوم': 'Plan renews today',
+    'التجربة تتحول لاشتراك بعد {0} يوم ({1})': 'Trial turns paid in {0} days ({1})',
+    'الاشتراك يتجدد بعد {0} يوم ({1})': 'Plan renews in {0} days ({1})',
+    'انتهت التجربة': 'Trial ended',
+    'انتهى الاشتراك': 'Plan ended',
+    'التجربة تنتهي اليوم': 'Trial ends today',
+    'الاشتراك ينتهي اليوم': 'Plan ends today',
+    'التجربة تنتهي بعد {0} يوم ({1})': 'Trial ends in {0} days ({1})',
+    'الاشتراك ينتهي بعد {0} يوم ({1})': 'Plan ends in {0} days ({1})',
+})

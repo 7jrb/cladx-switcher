@@ -325,6 +325,10 @@ class RefreshWorker(QObject):
                     usage_history.record(snaps)
                 except Exception:
                     pass
+                try:
+                    studio_core.refresh_subscriptions(snaps)
+                except Exception:
+                    pass
             self._watch_limits()
             self.finished.emit(snaps, self.fetch_usage)
         except Exception as exc:
@@ -1505,6 +1509,7 @@ def _snapshots_signature(snapshots: list[studio_core.AccountSnapshot]) -> tuple:
             s.key, s.display_name, s.color_hex, s.running, s.window_count, s.signed_in,
             s.account_label, tuple((l, round(float(p), 1), r) for l, p, r in s.rows),
             s.usage_error, s.usage_fetched, s.user_note,
+            s.plan, s.sub_status, int(s.sub_ends // 86400) if s.sub_ends else 0, s.sub_renews, s.sub_manual,
         )
         for s in snapshots
     )
@@ -2076,6 +2081,22 @@ class StudioWindow(QMainWindow):
                              tr('يبقى {0} يوم. اضغط هنا لفتح الحساب فيتجدد تلقائياً.', days), ("open", s.key))
                 return
 
+    def _remind_subscriptions(self, snapshots: list[studio_core.AccountSnapshot]) -> None:
+        """Once a day, the first account whose plan stops (not renews) within 3 days."""
+        if not studio_core.get_studio_pref("sub_reminder", True):
+            return
+        now = time.time()
+        today = time.strftime("%Y-%m-%d")
+        for s in snapshots:
+            if not s.sub_ends or s.sub_renews or ("sub", s.key, today) in self._reminded:
+                continue
+            days = studio_core.days_until(s.sub_ends, now)
+            if 0 <= days <= 3:
+                self._reminded.add(("sub", s.key, today))
+                body = tr('ينتهي اليوم.') if days == 0 else tr('يبقى {0} يوم.', days)
+                self._notify(tr('{0}: الاشتراك ينتهي قريباً', s.display_name), body, ("open", s.key))
+                return
+
     def _maybe_weekly_report(self, snapshots: list[studio_core.AccountSnapshot]) -> None:
         import studio_dialogs
         import usage_history
@@ -2446,6 +2467,7 @@ class StudioWindow(QMainWindow):
         if fetched:
             self._announce_quota_changes(snapshots)
             self._remind_sign_ins(snapshots)
+            self._remind_subscriptions(snapshots)
             self._maybe_weekly_report(snapshots)
             self.update_tray_ring()
         # The 8 s poll used to tear down and rebuild every card, the floating bar and the
@@ -2684,6 +2706,26 @@ class StudioWindow(QMainWindow):
             studio_core.set_profile_note(store, note)
             self._last_sig = None
             self.refresh_accounts(fetch_usage=False)
+
+    def _on_set_subscription_end(self, key: str) -> None:
+        store = studio_core.MAIN_KEY if any(s.key == key and s.is_main for s in self._snapshots) else key
+        cur = studio_core.get_subscription_end(store)
+        while True:
+            text, ok = QInputDialog.getText(
+                self, tr('تاريخ انتهاء الاشتراك'),
+                tr('إذا كنت تعرف متى ينتهي اشتراك هذا الحساب (مثلاً اشتراك مشترى لمدة محددة)، اكتب التاريخ بصيغة YYYY-MM-DD. '
+                   'اتركه فارغاً ليعود البرنامج إلى تاريخ claude.ai.'),
+                text=cur)
+            if not ok:
+                return
+            try:
+                studio_core.set_subscription_end(store, text)
+                break
+            except ValueError:
+                notify(self, tr('تاريخ غير صالح'), tr('اكتب التاريخ هكذا: 2026-12-31'))
+                cur = text
+        self._last_sig = None
+        self.refresh_accounts(fetch_usage=False)
 
     def _on_create_shortcut(self) -> None:
         try:

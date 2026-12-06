@@ -161,6 +161,8 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         grid.addWidget(self.alert, row, 1); row += 1
         self.login_reminder = self._pref_check(tr('ذكّرني قبل انتهاء تسجيل الدخول بثلاثة أيام'), "login_reminder", True)
         grid.addWidget(self.login_reminder, row, 0, 1, 2); row += 1
+        self.sub_reminder = self._pref_check(tr('ذكّرني قبل انتهاء الاشتراك بثلاثة أيام'), "sub_reminder", True)
+        grid.addWidget(self.sub_reminder, row, 0, 1, 2); row += 1
         self.weekly = self._pref_check(tr('ملخص أسبوعي كل يوم اثنين'), "weekly_report", True)
         grid.addWidget(self.weekly, row, 0, 1, 2); row += 1
         self.tray_ring = self._pref_check(tr('أيقونة الساعة تعرض رصيد الحساب الأنسب'), "tray_ring", True,

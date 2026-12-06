@@ -1,10 +1,9 @@
 import QtQuick
-import QtQuick.Shapes
 import Studio
 
 // Quota ring: thick round-capped arc from 12 o'clock, clockwise, glowing in its own colour.
-// The glow is stacked translucent strokes (no shader effects), so it renders identically with the
-// low-memory software renderer.
+// The glow is stacked translucent strokes (no shader effects), drawn on a Canvas so it renders and
+// clips correctly with the low-memory software renderer.
 Item {
     id: root
     property real pct: 0
@@ -21,38 +20,37 @@ Item {
     readonly property real sweep: 360 * Math.min(shown, 99.99) / 100
     implicitWidth: 128; implicitHeight: 128
 
-    Shape {
-        anchors.fill: parent
-        ShapePath {
-            strokeWidth: root.stroke; fillColor: "transparent"
-            strokeGradient: LinearGradient { x1: root.width * 0.25; y1: 0; x2: root.width * 0.75; y2: root.height   // lit from top-left
-                GradientStop { position: 0; color: "#3F4046" } GradientStop { position: 0.5; color: "#28292D" } GradientStop { position: 1; color: "#1F2024" } }
-            PathAngleArc { centerX: root.width / 2; centerY: root.height / 2; radiusX: root.r; radiusY: root.r; startAngle: 0; sweepAngle: 360 }
-        }
-    }
-    // glow: wide, faint strokes under the arc
-    Repeater {
-        model: [{ w: 2.6, a: 0.07 }, { w: 1.9, a: 0.12 }, { w: 1.4, a: 0.20 }]
-        Shape {
-            anchors.fill: parent; visible: root.shown > 0.4
-            ShapePath {
-                strokeWidth: root.stroke * modelData.w; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-                strokeColor: Qt.rgba(root.cA.r, root.cA.g, root.cA.b, modelData.a)
-                PathAngleArc { centerX: root.width / 2; centerY: root.height / 2; radiusX: root.r; radiusY: root.r; startAngle: -90; sweepAngle: root.sweep }
+    // Drawn on a Canvas: the app uses the software renderer, which does not clip Shape items (render
+    // nodes) to a scrolling parent, so rings of cards scrolled up out of the grid were drawn over the
+    // header. A Canvas is an image, and images are clipped like everything else.
+    readonly property int pad: Math.ceil(stroke * 0.8) + 2      // room for the glow outside the ring
+    onShownChanged: art.requestPaint()
+    onWidthChanged: art.requestPaint()
+    Canvas {
+        id: art
+        x: -root.pad; y: -root.pad; width: root.width + 2 * root.pad; height: root.height + 2 * root.pad
+        function rgba(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            const w = root.width, h = root.height, p = root.pad, cx = p + w / 2, cy = p + h / 2, s = root.stroke
+            // track, lit from top-left
+            let g = ctx.createLinearGradient(p + w * 0.25, p, p + w * 0.75, p + h)
+            g.addColorStop(0, "#3F4046"); g.addColorStop(0.5, "#28292D"); g.addColorStop(1, "#1F2024")
+            ctx.lineWidth = s; ctx.strokeStyle = g
+            ctx.beginPath(); ctx.arc(cx, cy, root.r, 0, 2 * Math.PI, false); ctx.stroke()
+            if (root.shown <= 0.4) return
+            const a0 = -Math.PI / 2, a1 = a0 + root.sweep * Math.PI / 180
+            ctx.lineCap = "round"
+            // glow: wide, faint strokes under the arc
+            for (const m of [{ w: 2.6, a: 0.07 }, { w: 1.9, a: 0.12 }, { w: 1.4, a: 0.20 }]) {
+                ctx.lineWidth = s * m.w; ctx.strokeStyle = rgba(root.cA, m.a)
+                ctx.beginPath(); ctx.arc(cx, cy, root.r, a0, a1, false); ctx.stroke()
             }
-        }
-    }
-    Shape {
-        anchors.fill: parent; visible: root.shown > 0.4
-        ShapePath {
-            strokeWidth: root.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-            strokeGradient: LinearGradient {
-                x1: root.width * 0.4; y1: 0; x2: root.width * 0.6; y2: root.height
-                GradientStop { position: 0; color: Qt.lighter(root.cA, 1.15) }
-                GradientStop { position: 0.45; color: root.cA }
-                GradientStop { position: 1; color: root.cB }
-            }
-            PathAngleArc { centerX: root.width / 2; centerY: root.height / 2; radiusX: root.r; radiusY: root.r; startAngle: -90; sweepAngle: root.sweep }
+            g = ctx.createLinearGradient(p + w * 0.4, p, p + w * 0.6, p + h)
+            g.addColorStop(0, Qt.lighter(root.cA, 1.15)); g.addColorStop(0.45, root.cA); g.addColorStop(1, root.cB)
+            ctx.lineWidth = s; ctx.strokeStyle = g
+            ctx.beginPath(); ctx.arc(cx, cy, root.r, a0, a1, false); ctx.stroke()
         }
     }
     Column {
