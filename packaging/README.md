@@ -24,8 +24,12 @@ the local `data\` folder. The PyInstaller spec is `packaging\cladx_switcher_spec
 `scoop bucket add cladx https://github.com/7jrb/scoop-bucket` and `scoop install cladx-switcher`.
 It installs the `cladx` command and a Start Menu shortcut.
 
-**winget** (`winget/CladxSwitcher.yaml`): run `winget validate packaging\winget\CladxSwitcher.yaml`,
-then open a pull request to `microsoft/winget-pkgs` (or use `wingetcreate submit`). winget needs an
-installer `.exe`/`.msi`, so publish the setup file with every release first.
+**winget** (`winget/7jrb.CladxSwitcher*.yaml`, package `7jrb.CladxSwitcher`): the three manifest
+files of the last version sent to `microsoft/winget-pkgs` (first one: 1.0.5, PR #499271). For a new
+release, set `PackageVersion`, `ReleaseDate`, the Setup URL and its SHA256 (from `SHA256SUMS.txt`),
+run `winget validate --manifest packaging\winget`, then add the files under
+`manifests/7/7jrb/CladxSwitcher/<version>/` in a pull request (or `wingetcreate update 7jrb.CladxSwitcher`).
+The Setup installs silently with `--silent` and into a chosen folder with `--dir "<path>"`.
+People who install through winget usually get no SmartScreen prompt.
 
 Also set `UPDATE_REPO` in `updates.py` to the same `7jrb/cladx-switcher` so the app can tell users about new releases.
