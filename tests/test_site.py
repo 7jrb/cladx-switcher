@@ -36,7 +36,7 @@ class _Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         self.h1 += tag == "h1"
-        self.details += tag == "details"
+        self.details += tag == "details" and "langs" not in (a.get("class") or "")   # the language menu is no question
         for key in ("href", "src"):
             if a.get(key):
                 self.links.append(a[key])
@@ -90,7 +90,7 @@ class SiteTest(unittest.TestCase):
             for link in p.links:
                 if re.match(r"(https?:|mailto:|#)", link):
                     continue
-                target = (page.parent / link.split("#")[0]).resolve()
+                target = (page.parent / re.split(r"[?#]", link)[0]).resolve()   # site.css?v=… is site.css
                 if target.name in GENERATED:
                     continue
                 if link.endswith("/") or link in ("./", ""):
