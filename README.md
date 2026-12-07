@@ -17,7 +17,7 @@
   <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white">
   <!-- source-only --><img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white"><!-- /source-only -->
   <img alt="10 languages" src="https://img.shields.io/badge/Languages-10-E07A5F?style=for-the-badge">
-  <img alt="MIT" src="https://img.shields.io/badge/License-MIT-D8B98A?style=for-the-badge">
+  <img alt="GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-D8B98A?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -199,7 +199,7 @@ claude.ai for itself. Sign-in data is never logged or exported, and the source c
 <details>
 <summary><b>Is it free? Does it work on macOS or Linux?</b></summary>
 
-It is free and MIT-licensed. It runs on Windows 10 and 11 only.
+It is free and open source under the GPL-3.0 license. It runs on Windows 10 and 11 only.
 </details>
 
 <details>
@@ -241,7 +241,10 @@ AGENTS.md     guide for AI coding agents working on this repository
 
 ## License
 
-[MIT](LICENSE). The full source code is open at [TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher);
+[GPL-3.0](LICENSE): you may use, change and share the code, and a shared changed version must stay open
+under the same license and keep the author's notice. The name "Cladx Switcher" and its logo are not
+covered by the license ([NOTICE.md](NOTICE.md)); versions up to 1.0.4 were MIT. The full source code is open at
+[TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher);
 security reports go through its [security policy](https://github.com/TevadYt/cladx-switcher/security/policy).
 An independent project, not affiliated with or endorsed by Anthropic.
 "Claude" is a trademark of Anthropic, PBC.

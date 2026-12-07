@@ -84,7 +84,7 @@
   "yes": "Sim",
   "no": "Não",
   "yes_browser": "Sim, no navegador",
-  "free_mit": "Gratuito (MIT)",
+  "free_mit": "Gratuito (GPL-3.0)",
   "free": "Gratuito",
   "note": "Suas assinaturas do Claude não mudam. Os <a href=\"https://www.anthropic.com/legal/consumer-terms\">Termos do consumidor</a> e a <a href=\"https://www.anthropic.com/legal/aup\">Política de uso</a> da Anthropic valem para todas as contas.",
   "cli_h": "Linha de comando e agentes de IA",
@@ -120,7 +120,7 @@
   "q7": "Por que o Windows diz “O Windows protegeu o computador”?",
   "a7": "O instalador é novo e ainda não tem assinatura de código, então o Windows SmartScreen não o reconhece. Escolha <strong>Mais informações</strong> e depois <strong>Executar assim mesmo</strong>. O código-fonte e as somas SHA-256 de cada download estão publicados no GitHub.",
   "q8": "É gratuito? Funciona no macOS ou no Linux?",
-  "a8": "É gratuito e tem licença MIT. Funciona apenas no Windows 10 e 11.",
+  "a8": "É gratuito e de código aberto, com licença GPL-3.0. Funciona apenas no Windows 10 e 11.",
   "q9": "Um agente de IA como o Claude Code pode usar o Cladx Switcher?",
   "a9": "Sim. O comando <code translate=\"no\">cladx</code> imprime em JSON o uso de cada conta, e a <a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">skill do cladx</a> ensina o Claude Code e outros agentes a verificar qual conta tem folga e a mover uma sessão depois de perguntar a você.",
   "dl_h": "Todas as suas contas do Claude. Um só seletor.",
@@ -129,5 +129,5 @@
   "foot_releases": "Versões",
   "foot_integrations": "Integrações",
   "foot_security": "Segurança",
-  "foot_small": "Licença MIT. O Cladx Switcher é um projeto independente, sem vínculo com a Anthropic e sem o endosso dela. “Claude” é uma marca da Anthropic, PBC."
+  "foot_small": "Licença GPL-3.0; o nome e o logotipo do Cladx Switcher não estão incluídos. O Cladx Switcher é um projeto independente, sem vínculo com a Anthropic e sem o endosso dela. “Claude” é uma marca da Anthropic, PBC."
 }

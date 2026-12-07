@@ -2,7 +2,7 @@
     "version": "1.0.0",
     "description": "Run several Claude Desktop accounts side by side and move Code sessions between them.",
     "homepage": "https://github.com/TevadYt/cladx-switcher",
-    "license": "MIT",
+    "license": "GPL-3.0-only",
     "notes": "Unofficial tool, not affiliated with Anthropic.",
     "depends": "python",
     "url": "https://github.com/TevadYt/cladx-switcher/archive/refs/tags/v1.0.0.zip",

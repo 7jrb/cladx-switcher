@@ -84,7 +84,7 @@
   "yes": "예",
   "no": "아니요",
   "yes_browser": "예, 브라우저에서",
-  "free_mit": "무료(MIT)",
+  "free_mit": "무료(GPL-3.0)",
   "free": "무료",
   "note": "Claude 구독은 그대로입니다. 모든 계정에 Anthropic의 <a href=\"https://www.anthropic.com/legal/consumer-terms\">소비자 약관</a>과 <a href=\"https://www.anthropic.com/legal/aup\">사용 정책</a>이 적용됩니다.",
   "cli_h": "명령줄과 AI 에이전트",
@@ -120,7 +120,7 @@
   "q7": "Windows가 “Windows의 PC 보호”라고 표시하는 이유는 무엇인가요?",
   "a7": "설치 프로그램이 새로 나왔고 아직 코드 서명이 되지 않아 Windows SmartScreen이 알아보지 못하기 때문입니다. <strong>추가 정보</strong>를 누른 다음 <strong>실행</strong>을 누르세요. 소스 코드와 모든 다운로드의 SHA-256 값은 GitHub에 공개되어 있습니다.",
   "q8": "무료인가요? macOS나 Linux에서도 되나요?",
-  "a8": "무료이며 MIT 라이선스입니다. Windows 10과 11에서만 실행됩니다.",
+  "a8": "무료 오픈 소스이며 GPL-3.0 라이선스입니다. Windows 10과 11에서만 실행됩니다.",
   "q9": "Claude Code 같은 AI 에이전트가 Cladx Switcher를 쓸 수 있나요?",
   "a9": "네. <code translate=\"no\">cladx</code> 명령은 계정별 사용량을 JSON으로 출력하고, <a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">cladx 스킬</a>은 Claude Code와 다른 에이전트에게 어느 계정에 여유가 있는지 확인하고, 먼저 물어본 뒤 세션을 옮기는 방법을 알려 줍니다.",
   "dl_h": "모든 Claude 계정을, 하나의 스위처로.",
@@ -129,5 +129,5 @@
   "foot_releases": "릴리스",
   "foot_integrations": "연동",
   "foot_security": "보안",
-  "foot_small": "MIT 라이선스. Cladx Switcher는 독립 프로젝트로, Anthropic과 제휴하거나 Anthropic의 승인을 받지 않았습니다. “Claude”는 Anthropic, PBC의 상표입니다."
+  "foot_small": "GPL-3.0 라이선스(Cladx Switcher 이름과 로고는 제외). Cladx Switcher는 독립 프로젝트로, Anthropic과 제휴하거나 Anthropic의 승인을 받지 않았습니다. “Claude”는 Anthropic, PBC의 상표입니다."
 }

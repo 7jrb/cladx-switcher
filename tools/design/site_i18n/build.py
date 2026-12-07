@@ -192,7 +192,7 @@ def head(code, folder, hl, locale, s, version, date):
          "operatingSystem": "Windows 10, Windows 11", "softwareVersion": version, "dateModified": date,
          "inLanguage": [c for c, *_ in LANGS], "isAccessibleForFree": True,
          "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-         "license": "https://opensource.org/licenses/MIT", "url": BASE,
+         "license": "https://www.gnu.org/licenses/gpl-3.0.html", "url": BASE,
          "downloadUrl": "https://github.com/TevadYt/cladx-switcher/releases/latest",
          "softwareRequirements": h["requirements"], "image": BASE + "images/social-preview.jpg",
          "sameAs": ["https://github.com/TevadYt/cladx-switcher"]},

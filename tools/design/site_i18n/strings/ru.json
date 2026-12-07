@@ -84,7 +84,7 @@
   "yes": "Да",
   "no": "Нет",
   "yes_browser": "Да, в браузере",
-  "free_mit": "Бесплатно (MIT)",
+  "free_mit": "Бесплатно (GPL-3.0)",
   "free": "Бесплатно",
   "note": "Ваши подписки Claude не меняются. <a href=\"https://www.anthropic.com/legal/consumer-terms\">Условия для потребителей</a> и <a href=\"https://www.anthropic.com/legal/aup\">Правила использования</a> Anthropic действуют для каждого аккаунта.",
   "cli_h": "Командная строка и ИИ-агенты",
@@ -120,7 +120,7 @@
   "q7": "Почему Windows пишет «Система Windows защитила ваш компьютер»?",
   "a7": "Установщик новый и ещё не подписан, поэтому Windows SmartScreen его не знает. Выберите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>. Исходный код и суммы SHA-256 каждой загрузки опубликованы на GitHub.",
   "q8": "Это бесплатно? Работает ли на macOS или Linux?",
-  "a8": "Бесплатно, под лицензией MIT. Работает только в Windows 10 и 11.",
+  "a8": "Бесплатно и с открытым кодом, под лицензией GPL-3.0. Работает только в Windows 10 и 11.",
   "q9": "Может ли ИИ-агент вроде Claude Code пользоваться Cladx Switcher?",
   "a9": "Да. Команда <code translate=\"no\">cladx</code> выводит в JSON расход каждого аккаунта, а <a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">навык cladx</a> учит Claude Code и других агентов проверять, у какого аккаунта есть запас, и переносить сессию, сначала спросив вас.",
   "dl_h": "Все аккаунты Claude. Один переключатель.",
@@ -129,5 +129,5 @@
   "foot_releases": "Релизы",
   "foot_integrations": "Интеграции",
   "foot_security": "Безопасность",
-  "foot_small": "Лицензия MIT. Cladx Switcher — независимый проект, не связанный с Anthropic и не одобренный ею. «Claude» — товарный знак Anthropic, PBC."
+  "foot_small": "Лицензия GPL-3.0; название и логотип Cladx Switcher под неё не подпадают. Cladx Switcher — независимый проект, не связанный с Anthropic и не одобренный ею. «Claude» — товарный знак Anthropic, PBC."
 }

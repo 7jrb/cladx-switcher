@@ -84,7 +84,7 @@
   "yes": "Oui",
   "no": "Non",
   "yes_browser": "Oui, dans le navigateur",
-  "free_mit": "Gratuit (MIT)",
+  "free_mit": "Gratuit (GPL-3.0)",
   "free": "Gratuit",
   "note": "Vos abonnements Claude ne changent pas. Les <a href=\"https://www.anthropic.com/legal/consumer-terms\">Conditions grand public</a> et la <a href=\"https://www.anthropic.com/legal/aup\">Politique d’utilisation</a> d’Anthropic s’appliquent à chaque compte.",
   "cli_h": "Ligne de commande et agents IA",
@@ -120,7 +120,7 @@
   "q7": "Pourquoi Windows affiche-t-il « Windows a protégé votre ordinateur » ?",
   "a7": "Le programme d’installation est récent et pas encore signé, donc Windows SmartScreen ne le connaît pas. Choisissez <strong>Informations complémentaires</strong>, puis <strong>Exécuter quand même</strong>. Le code source et les sommes SHA-256 de chaque téléchargement sont publiés sur GitHub.",
   "q8": "Est-ce gratuit ? Est-ce que ça marche sur macOS ou Linux ?",
-  "a8": "C’est gratuit et sous licence MIT. Il fonctionne uniquement sous Windows 10 et 11.",
+  "a8": "C’est gratuit et open source sous licence GPL-3.0. Il fonctionne uniquement sous Windows 10 et 11.",
   "q9": "Un agent IA comme Claude Code peut-il utiliser Cladx Switcher ?",
   "a9": "Oui. La commande <code translate=\"no\">cladx</code> affiche en JSON l’utilisation de chaque compte, et la <a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">skill cladx</a> apprend à Claude Code et aux autres agents à vérifier quel compte a de la marge et à déplacer une session après vous avoir demandé.",
   "dl_h": "Tous vos comptes Claude. Un seul sélecteur.",
@@ -129,5 +129,5 @@
   "foot_releases": "Versions",
   "foot_integrations": "Intégrations",
   "foot_security": "Sécurité",
-  "foot_small": "Licence MIT. Cladx Switcher est un projet indépendant, sans lien avec Anthropic et non approuvé par elle. « Claude » est une marque d’Anthropic, PBC."
+  "foot_small": "Licence GPL-3.0 ; le nom et le logo de Cladx Switcher n’en font pas partie. Cladx Switcher est un projet indépendant, sans lien avec Anthropic et non approuvé par elle. « Claude » est une marque d’Anthropic, PBC."
 }

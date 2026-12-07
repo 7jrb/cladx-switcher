@@ -92,12 +92,14 @@
 <details>
 <summary><b>هل هو مجاني؟ هل يعمل على ماك أو لينكس؟</b></summary>
 
-مجاني بترخيص MIT، ويعمل على ويندوز 10 و11 فقط.
+مجاني ومفتوح المصدر بترخيص GPL-3.0، ويعمل على ويندوز 10 و11 فقط.
 </details>
 
 ## الترخيص
 
-[MIT](LICENSE). الكود المصدري كامل في [TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher).
+[GPL-3.0](LICENSE): لك أن تستخدم الكود وتعدّله وتشاركه، ومن ينشر نسخة معدّلة يلزمه أن يبقيها مفتوحة بنفس الترخيص
+مع ذكر صاحبها. اسم «Cladx Switcher» وشعاره لا يشملهما الترخيص ([NOTICE.md](NOTICE.md))، والإصدارات حتى 1.0.4 كانت بترخيص MIT.
+الكود المصدري كامل في [TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher).
 مشروع مستقل، غير تابع لـ Anthropic ولا معتمد منها. «Claude» علامة تجارية لشركة Anthropic, PBC.
 
 </div>

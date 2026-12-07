@@ -84,7 +84,7 @@
   "yes": "Ja",
   "no": "Nein",
   "yes_browser": "Ja, im Browser",
-  "free_mit": "Kostenlos (MIT)",
+  "free_mit": "Kostenlos (GPL-3.0)",
   "free": "Kostenlos",
   "note": "Deine Claude-Abos bleiben unverändert. Für jedes Konto gelten die <a href=\"https://www.anthropic.com/legal/consumer-terms\">Verbraucherbedingungen</a> und die <a href=\"https://www.anthropic.com/legal/aup\">Nutzungsrichtlinie</a> von Anthropic.",
   "cli_h": "Kommandozeile und KI-Agenten",
@@ -120,7 +120,7 @@
   "q7": "Warum sagt Windows „Der Computer wurde durch Windows geschützt“?",
   "a7": "Das Installationsprogramm ist neu und noch nicht signiert, daher kennt Windows SmartScreen es nicht. Wähle <strong>Weitere Informationen</strong> und dann <strong>Trotzdem ausführen</strong>. Quellcode und SHA-256-Prüfsummen jedes Downloads sind auf GitHub veröffentlicht.",
   "q8": "Ist es kostenlos? Läuft es unter macOS oder Linux?",
-  "a8": "Es ist kostenlos und steht unter der MIT-Lizenz. Es läuft nur unter Windows 10 und 11.",
+  "a8": "Es ist kostenlos und quelloffen unter der GPL-3.0-Lizenz. Es läuft nur unter Windows 10 und 11.",
   "q9": "Kann ein KI-Agent wie Claude Code Cladx Switcher nutzen?",
   "a9": "Ja. Der Befehl <code translate=\"no\">cladx</code> gibt die Nutzung jedes Kontos als JSON aus, und der <a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">cladx-Skill</a> bringt Claude Code und anderen Agenten bei, zu prüfen, welches Konto Luft hat, und eine Sitzung nach Rückfrage zu verschieben.",
   "dl_h": "Alle Claude-Konten. Ein Umschalter.",
@@ -129,5 +129,5 @@
   "foot_releases": "Releases",
   "foot_integrations": "Integrationen",
   "foot_security": "Sicherheit",
-  "foot_small": "MIT-Lizenz. Cladx Switcher ist ein unabhängiges Projekt, nicht mit Anthropic verbunden und nicht von Anthropic unterstützt. „Claude“ ist eine Marke von Anthropic, PBC."
+  "foot_small": "GPL-3.0-Lizenz; Name und Logo von Cladx Switcher sind davon ausgenommen. Cladx Switcher ist ein unabhängiges Projekt, nicht mit Anthropic verbunden und nicht von Anthropic unterstützt. „Claude“ ist eine Marke von Anthropic, PBC."
 }

@@ -84,7 +84,7 @@
   "yes": "支持",
   "no": "不支持",
   "yes_browser": "支持，在浏览器中",
-  "free_mit": "免费（MIT）",
+  "free_mit": "免费（GPL-3.0）",
   "free": "免费",
   "note": "你的 Claude 订阅不受影响。Anthropic 的<a href=\"https://www.anthropic.com/legal/consumer-terms\">消费者条款</a>和<a href=\"https://www.anthropic.com/legal/aup\">使用政策</a>适用于每个账号。",
   "cli_h": "命令行与 AI 智能体",
@@ -120,7 +120,7 @@
   "q7": "为什么 Windows 提示“Windows 已保护你的电脑”？",
   "a7": "安装程序是新的，还没有代码签名，所以 Windows SmartScreen 不认识它。选择 <strong>更多信息</strong>，然后点 <strong>仍要运行</strong>。源代码和每个下载的 SHA-256 校验值都发布在 GitHub 上。",
   "q8": "免费吗？能在 macOS 或 Linux 上用吗？",
-  "a8": "免费，采用 MIT 许可证。只能在 Windows 10 和 11 上运行。",
+  "a8": "免费开源，采用 GPL-3.0 许可证。只能在 Windows 10 和 11 上运行。",
   "q9": "像 Claude Code 这样的 AI 智能体能使用 Cladx Switcher 吗？",
   "a9": "可以。<code translate=\"no\">cladx</code> 命令会以 JSON 输出每个账号的用量，<a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">cladx 技能</a>会教 Claude Code 和其他智能体检查哪个账号有余量，并在征得你同意后迁移会话。",
   "dl_h": "所有 Claude 账号，一个切换器。",
@@ -129,5 +129,5 @@
   "foot_releases": "版本发布",
   "foot_integrations": "集成",
   "foot_security": "安全",
-  "foot_small": "MIT 许可证。Cladx Switcher 是独立项目，与 Anthropic 无关联，也未获其认可。“Claude”是 Anthropic, PBC 的商标。"
+  "foot_small": "GPL-3.0 许可证（不含 Cladx Switcher 的名称和标志）。Cladx Switcher 是独立项目，与 Anthropic 无关联，也未获其认可。“Claude”是 Anthropic, PBC 的商标。"
 }

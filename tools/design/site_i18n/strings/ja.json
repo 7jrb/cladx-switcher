@@ -84,7 +84,7 @@
   "yes": "あり",
   "no": "なし",
   "yes_browser": "あり（ブラウザー内）",
-  "free_mit": "無料（MIT）",
+  "free_mit": "無料（GPL-3.0）",
   "free": "無料",
   "note": "Claude のサブスクリプションはそのままです。各アカウントには Anthropic の<a href=\"https://www.anthropic.com/legal/consumer-terms\">消費者向け利用規約</a>と<a href=\"https://www.anthropic.com/legal/aup\">利用ポリシー</a>が適用されます。",
   "cli_h": "コマンドラインと AI エージェント",
@@ -120,7 +120,7 @@
   "q7": "Windows に「Windows によって PC が保護されました」と表示されるのはなぜですか？",
   "a7": "インストーラーが新しく、まだコード署名されていないため、Windows SmartScreen が認識していないからです。<strong>詳細情報</strong> を選び、<strong>実行</strong> を押してください。ソースコードと各ダウンロードの SHA-256 は GitHub で公開しています。",
   "q8": "無料ですか？macOS や Linux でも動きますか？",
-  "a8": "無料で、MIT ライセンスです。動作するのは Windows 10 と 11 のみです。",
+  "a8": "無料のオープンソースで、GPL-3.0 ライセンスです。動作するのは Windows 10 と 11 のみです。",
   "q9": "Claude Code のような AI エージェントは Cladx Switcher を使えますか？",
   "a9": "はい。<code translate=\"no\">cladx</code> コマンドは各アカウントの使用量を JSON で出力し、<a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">cladx スキル</a>は Claude Code などのエージェントに、どのアカウントに余裕があるかを確認し、確認を取ってからセッションを移す方法を教えます。",
   "dl_h": "すべての Claude アカウントを、ひとつのスイッチャーで。",
@@ -129,5 +129,5 @@
   "foot_releases": "リリース",
   "foot_integrations": "連携",
   "foot_security": "セキュリティ",
-  "foot_small": "MIT ライセンス。Cladx Switcher は独立したプロジェクトで、Anthropic とは提携しておらず、その承認も受けていません。「Claude」は Anthropic, PBC の商標です。"
+  "foot_small": "GPL-3.0 ライセンス（Cladx Switcher の名称とロゴは対象外）。Cladx Switcher は独立したプロジェクトで、Anthropic とは提携しておらず、その承認も受けていません。「Claude」は Anthropic, PBC の商標です。"
 }

@@ -84,7 +84,7 @@
   "yes": "Sí",
   "no": "No",
   "yes_browser": "Sí, en el navegador",
-  "free_mit": "Gratis (MIT)",
+  "free_mit": "Gratis (GPL-3.0)",
   "free": "Gratis",
   "note": "Tus suscripciones de Claude no cambian. Las <a href=\"https://www.anthropic.com/legal/consumer-terms\">Condiciones para consumidores</a> y la <a href=\"https://www.anthropic.com/legal/aup\">Política de uso</a> de Anthropic se aplican a cada cuenta.",
   "cli_h": "Línea de comandos y agentes de IA",
@@ -120,7 +120,7 @@
   "q7": "¿Por qué Windows dice «Windows protegió su PC»?",
   "a7": "El instalador es nuevo y aún no está firmado, así que Windows SmartScreen no lo conoce. Elige <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>. El código fuente y las sumas SHA-256 de cada descarga están publicados en GitHub.",
   "q8": "¿Es gratis? ¿Funciona en macOS o Linux?",
-  "a8": "Es gratis y con licencia MIT. Solo funciona en Windows 10 y 11.",
+  "a8": "Es gratis y de código abierto con licencia GPL-3.0. Solo funciona en Windows 10 y 11.",
   "q9": "¿Puede un agente de IA como Claude Code usar Cladx Switcher?",
   "a9": "Sí. El comando <code translate=\"no\">cladx</code> imprime en JSON el uso de cada cuenta, y la <a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">skill de cladx</a> enseña a Claude Code y a otros agentes a comprobar qué cuenta tiene margen y a mover una sesión después de preguntarte.",
   "dl_h": "Todas tus cuentas de Claude. Un solo selector.",
@@ -129,5 +129,5 @@
   "foot_releases": "Versiones",
   "foot_integrations": "Integraciones",
   "foot_security": "Seguridad",
-  "foot_small": "Licencia MIT. Cladx Switcher es un proyecto independiente, sin relación con Anthropic ni respaldado por ella. «Claude» es una marca de Anthropic, PBC."
+  "foot_small": "Licencia GPL-3.0; no incluye el nombre ni el logotipo de Cladx Switcher. Cladx Switcher es un proyecto independiente, sin relación con Anthropic ni respaldado por ella. «Claude» es una marca de Anthropic, PBC."
 }

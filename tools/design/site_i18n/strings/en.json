@@ -84,7 +84,7 @@
   "yes": "Yes",
   "no": "No",
   "yes_browser": "Yes, in the browser",
-  "free_mit": "Free (MIT)",
+  "free_mit": "Free (GPL-3.0)",
   "free": "Free",
   "note": "Your Claude subscriptions are unchanged. Anthropic’s <a href=\"https://www.anthropic.com/legal/consumer-terms\">Consumer Terms</a> and <a href=\"https://www.anthropic.com/legal/aup\">Usage Policy</a> apply to every account.",
   "cli_h": "Command line and AI agents",
@@ -120,7 +120,7 @@
   "q7": "Why does Windows say “Windows protected your PC”?",
   "a7": "The installer is new and not yet code-signed, so Windows SmartScreen does not know it. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. The source code and SHA-256 sums of every download are published on GitHub.",
   "q8": "Is it free? Does it work on macOS or Linux?",
-  "a8": "It is free and MIT-licensed. It runs on Windows 10 and 11 only.",
+  "a8": "It is free and open source under the GPL-3.0 license. It runs on Windows 10 and 11 only.",
   "q9": "Can an AI agent like Claude Code use Cladx Switcher?",
   "a9": "Yes. The <code translate=\"no\">cladx</code> command prints JSON with every account’s usage, and the <a href=\"https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md\">cladx skill</a> teaches Claude Code and other agents to check which account has room and to move a session after asking you.",
   "dl_h": "Every Claude account. One switcher.",
@@ -129,5 +129,5 @@
   "foot_releases": "Releases",
   "foot_integrations": "Integrations",
   "foot_security": "Security",
-  "foot_small": "MIT license. Cladx Switcher is an independent project, not affiliated with or endorsed by Anthropic. “Claude” is a trademark of Anthropic, PBC."
+  "foot_small": "GPL-3.0 license; the Cladx Switcher name and logo are not covered by it. Cladx Switcher is an independent project, not affiliated with or endorsed by Anthropic. “Claude” is a trademark of Anthropic, PBC."
 }

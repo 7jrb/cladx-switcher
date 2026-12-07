@@ -5,7 +5,7 @@ PackageVersion: 1.0.0
 PackageLocale: en-US
 Publisher: TevadYt
 PackageName: Cladx Switcher
-License: MIT
+License: GPL-3.0
 ShortDescription: Run several Claude Desktop accounts side by side and move Code sessions between them.
 Description: Unofficial tool, not affiliated with Anthropic. Isolated profiles per account, usage rings, a floating switcher and compact session relay.
 Tags: [claude, claude-desktop, multi-account, productivity]
