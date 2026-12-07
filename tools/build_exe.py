@@ -53,7 +53,8 @@ def main() -> int:
     if (folder / "data").exists():                   # never ship anyone's state
         shutil.rmtree(folder / "data")
     for name in ("LICENSE", "NOTICE.md"):            # GPL-3.0: the license and notices travel with the program
-        shutil.copy2(ROOT / "packaging" / "github" / name, folder / name)
+        source = ROOT / "packaging" / "github" / name
+        shutil.copy2(source if source.is_file() else ROOT / name, folder / name)   # the public repo has them at its root
     zip_base = out / f"CladxSwitcher-{updates.STUDIO_VERSION}-win64"
     archive = Path(shutil.make_archive(str(zip_base), "zip", out, "CladxSwitcher"))
     shutil.rmtree(work, ignore_errors=True)

@@ -71,6 +71,7 @@
 - **طلبات قليلة وصريحة.** يُقرأ الاستهلاك كل 10 دقائق افتراضياً (20 دقيقة والبرنامج في الخلفية، و30 للحساب المغلق)، وكل طلب يحمل اسم البرنامج (`CladxSwitcher/<version>`) بدل أن يتنكر كمتصفح.
 - **الحساب الرئيسي محمي.** ملف Claude Desktop الأصلي يُقرأ فقط ولا يُكتب فيه.
 - **حساباتك وقواعدها.** [شروط Anthropic](https://www.anthropic.com/legal/consumer-terms) و[سياسة الاستخدام](https://www.anthropic.com/legal/aup) ما زالت تنطبق.
+- **يُبنى علناً.** ملفات كل إصدار تُبنى من هذا المستودع على GitHub Actions ([ملف البناء](.github/workflows/release.yml)). ما الذي يُوقَّع ومن يوافق عليه وكل اتصال يجريه البرنامج في [Code signing policy](CODE_SIGNING_POLICY.md).
 
 ## أسئلة شائعة
 

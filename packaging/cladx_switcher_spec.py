@@ -8,10 +8,16 @@
 # install into a folder the user can write to, e.g. %LOCALAPPDATA%\Programs\CladxSwitcher.
 # Promo art (assets/brand, assets/identity) is left out; the app never loads it.
 import os
+import re
+import sys
 from pathlib import Path
 
 ROOT = Path(os.environ["CLADX_ROOT"]).resolve()
 ICON = ROOT / "data" / "icons" / "_studio_app.ico"
+sys.path.insert(0, str(ROOT / "packaging"))
+from version_info import version_info  # noqa: E402
+
+VERSION = re.search(r'STUDIO_VERSION = "([^"]+)"', (ROOT / "app" / "updates.py").read_text(encoding="utf-8")).group(1)
 
 datas = [
     (str(ROOT / "qml"), "qml"),
@@ -51,9 +57,11 @@ for _a in (app_a, cli_a):
     _a.datas = _keep(_a.datas)
 
 app_exe = EXE(PYZ(app_a.pure), app_a.scripts, [], exclude_binaries=True,               # noqa: F821
-              name="CladxSwitcher", console=False, icon=str(ICON) if ICON.is_file() else None)
+              name="CladxSwitcher", console=False, icon=str(ICON) if ICON.is_file() else None,
+              version=version_info(VERSION, "Cladx Switcher", "CladxSwitcher.exe"))
 cli_exe = EXE(PYZ(cli_a.pure), cli_a.scripts, [], exclude_binaries=True,               # noqa: F821
-              name="cladx", console=True, icon=str(ICON) if ICON.is_file() else None)
+              name="cladx", console=True, icon=str(ICON) if ICON.is_file() else None,
+              version=version_info(VERSION, "Cladx Switcher command line", "cladx.exe"))
 
 COLLECT(app_exe, app_a.binaries, app_a.datas, cli_exe, cli_a.binaries, cli_a.datas,   # noqa: F821
         name="CladxSwitcher")

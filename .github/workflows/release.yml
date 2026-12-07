@@ -1,0 +1,135 @@
+name: release
+
+# Builds the release files from this repository's source on GitHub's own Windows machines:
+#   CladxSwitcher-<version>-win64.zip   the app folder (CladxSwitcher.exe + cladx.exe)
+#   CladxSwitcher-Setup-<version>.exe   the installer around that zip
+#   SHA256SUMS.txt
+# and attaches them to a draft release for the pushed tag, for a maintainer to check and publish.
+#
+# Code signing (see CODE_SIGNING_POLICY.md): when the repository variable SIGNPATH_ORGANIZATION_ID
+# and the secret SIGNPATH_API_TOKEN are set, the programs inside the zip are signed through SignPath
+# before the Setup is built around it, and then the Setup itself. Each signing request waits for a
+# maintainer's manual approval in SignPath. Without them the files are built unsigned.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Translations complete
+        run: python tools/i18n_export.py --check
+
+      - name: Unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests
+
+      - name: Build the app and its zip
+        run: python tools/build_exe.py --out dist
+
+      - name: Upload the zip for signing
+        id: zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-zip
+          path: dist/CladxSwitcher-*-win64.zip
+          if-no-files-found: error
+
+      - name: Sign the programs in the zip
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: cladx-switcher
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: app-zip
+          github-artifact-id: ${{ steps.zip.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-zip
+
+      - name: Use the signed zip
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: Copy-Item signed-zip\*.zip dist\ -Force
+
+      - name: Build the Setup around the zip
+        run: python tools/build_setup.py --out dist
+
+      - name: Upload the Setup for signing
+        id: setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: dist/CladxSwitcher-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Sign the Setup
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: cladx-switcher
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-setup
+
+      - name: Use the signed Setup
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: Copy-Item signed-setup\*.exe dist\ -Force
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist\CladxSwitcher-Setup-*.exe, dist\CladxSwitcher-*-win64.zip
+          $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash, $_.Name } |
+            Set-Content dist\SHA256SUMS.txt -Encoding ascii
+          Get-Content dist\SHA256SUMS.txt
+
+      - name: Keep the release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            dist/CladxSwitcher-Setup-*.exe
+            dist/CladxSwitcher-*-win64.zip
+            dist/SHA256SUMS.txt
+
+      - name: Attach to a draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $draft = gh release view $tag --json isDraft -q .isDraft 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --draft --title "Cladx Switcher $($tag.TrimStart('v'))" --notes "Built by GitHub Actions from $env:GITHUB_SHA. Code signing policy: https://github.com/7jrb/cladx-switcher/blob/main/CODE_SIGNING_POLICY.md"
+          } elseif ($draft -ne "true") {
+            Write-Host "Release $tag is already published; its files are left as they are."
+            exit 0
+          }
+          $files = (Get-ChildItem dist\CladxSwitcher-Setup-*.exe, dist\CladxSwitcher-*-win64.zip, dist\SHA256SUMS.txt).FullName
+          gh release upload $tag @files --clobber

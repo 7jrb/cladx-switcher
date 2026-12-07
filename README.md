@@ -155,6 +155,9 @@ guide for agents working on the code, and [llms.txt](llms.txt) is the one-page s
 - **Main is protected.** Your original Claude Desktop profile is only read, never written.
 - **Your accounts, their rules.** Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
   and [Usage Policy](https://www.anthropic.com/legal/aup) still apply.
+- **Built in the open.** Release files are built from this repository by GitHub Actions
+  ([release workflow](.github/workflows/release.yml)). See the [Code signing policy](CODE_SIGNING_POLICY.md)
+  for what is signed, by whom, and every network request the app makes.
 
 ## FAQ
 

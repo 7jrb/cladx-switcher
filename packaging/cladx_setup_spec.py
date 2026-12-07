@@ -5,12 +5,15 @@
 #
 # Kept as .py because the project's .gitignore ignores *.spec.
 import os
+import sys
 from pathlib import Path
 
 ROOT = Path(os.environ["CLADX_ROOT"]).resolve()
 PAYLOAD = Path(os.environ["CLADX_PAYLOAD"]).resolve()
 VERSION = os.environ.get("CLADX_VERSION", "1.0.5")
 ICON = ROOT / "data" / "icons" / "_studio_app.ico"
+sys.path.insert(0, str(ROOT / "packaging"))
+from version_info import version_info  # noqa: E402
 
 datas = [
     (str(ROOT / "installer" / "Setup.qml"), "installer"),
@@ -45,4 +48,5 @@ a.datas = _keep(a.datas)
 
 exe = EXE(PYZ(a.pure), a.scripts, a.binaries, a.datas, [],                              # noqa: F821
           name=f"CladxSwitcher-Setup-{VERSION}", console=False, upx=False,
-          icon=str(ICON) if ICON.is_file() else None)
+          icon=str(ICON) if ICON.is_file() else None,
+          version=version_info(VERSION, "Cladx Switcher Setup", f"CladxSwitcher-Setup-{VERSION}.exe"))
