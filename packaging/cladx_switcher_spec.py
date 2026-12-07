@@ -26,7 +26,7 @@ for name in ("studio_emblem.png", "empty_state.png", "relay_orb.png", "tray_mark
     datas.append((str(ROOT / "assets" / name), "assets"))
 
 hidden = ["crash_log", "shared_sessions", "studio_features", "studio_extras", "studio_dialogs", "updates", "global_hotkeys",
-          "limit_watch", "usage_history", "warmup", "warmup_dialog", "token_usage", "token_dialog", "glass", "command_palette",
+          "limit_watch", "usage_history", "warmup", "warmup_dialog", "token_usage", "token_dialog", "glass", "command_palette", "claude_finder",
           "motion", "motion_fx", "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtSvg"]
 excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
             "PySide6.QtMultimedia", "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.QtPdf"]

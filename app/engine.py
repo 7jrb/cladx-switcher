@@ -91,6 +91,25 @@ DETACHED_FLAGS = 0x00000008 | 0x00000200
 _exe_cache: dict[str, Path | None] = {}
 
 
+class AppNotFound(RuntimeError):
+    """The desktop app is not on this PC, or not where it is looked for. The GUI answers it with
+    install / locate / search again instead of a bare error."""
+
+    def __init__(self, app: "App"):
+        self.app = app
+        super().__init__(f"{app.display} not found. Is the desktop app installed?")
+
+    def __str__(self) -> str:
+        if self.app.key == "claude":
+            try:
+                from i18n import tr
+
+                return tr('لم يتم العثور على تطبيق Claude Desktop المثبت.')
+            except Exception:
+                pass
+        return super().__str__()
+
+
 def _app_dir() -> Path:
     """Directory holding state files. Frozen exe: next to .exe. Source: the repository root."""
     if getattr(sys, "frozen", False):
@@ -278,7 +297,10 @@ def find_app_exe(refresh: bool = False, app: App | None = None) -> Path | None:
     if not refresh and cached is not None and cached.is_file():
         return cached
 
-    exe: Path | None = None
+    exe: Path | None = custom_app_exe(app)              # a claude.exe the user pointed at by hand
+    if exe is not None:
+        _exe_cache[app.key] = exe
+        return exe
     try:
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
@@ -305,13 +327,73 @@ def find_app_exe(refresh: bool = False, app: App | None = None) -> Path | None:
         except OSError:
             pass
 
+    if exe is None and app.key == "claude":
+        exe = _legacy_claude_exe()
+
     _exe_cache[app.key] = exe
     return exe
+
+
+def is_desktop_exe(path: Path, app: App | None = None) -> bool:
+    """The app's own Electron exe, not something with the same name. Claude Code's command line is
+    also called claude.exe, but only Claude Desktop has resources\\app.asar next to it."""
+    app = app or _current
+    try:
+        return (path.name.lower() == app.exe_name.lower() and path.is_file()
+                and (path.parent / "resources" / "app.asar").is_file())
+    except OSError:
+        return False
+
+
+def custom_app_exe(app: App | None = None) -> Path | None:
+    """The exe the user chose by hand ("Locate it"), while it is still there and still the app."""
+    app = app or _current
+    saved = _load_state().get(f"{app.key}_exe_path")
+    if isinstance(saved, str) and saved:
+        path = Path(saved)
+        if is_desktop_exe(path, app):
+            return path
+    return None
+
+
+def set_custom_app_exe(path: Path | None, app: App | None = None) -> None:
+    """Remember where the app is (None forgets it). Raises ValueError for a file that is not the app."""
+    app = app or _current
+    if path is not None and not is_desktop_exe(path, app):
+        raise ValueError(f"{path} is not {app.display} Desktop")
+    with file_lock(STATE_FILE.with_suffix(".lock")):
+        state = _load_state()
+        if path is None:
+            state.pop(f"{app.key}_exe_path", None)
+        else:
+            state[f"{app.key}_exe_path"] = str(path)
+        _save_state(state)
+    _exe_cache.pop(app.key, None)
+
+
+def _version_key(name: str) -> tuple:
+    return tuple(int(p) if p.isdigit() else -1 for p in re.split(r"[.\-]", name.removeprefix("app-")))
+
+
+def _legacy_claude_exe() -> Path | None:
+    """Claude Desktop from before the MSIX package lived in %LOCALAPPDATA%\\AnthropicClaude\\app-<version>."""
+    root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "AnthropicClaude"
+    try:
+        folders = sorted((p for p in root.glob("app-*") if p.is_dir()), key=lambda p: _version_key(p.name), reverse=True)
+    except OSError:
+        return None
+    for folder in folders:
+        candidate = folder / "claude.exe"
+        if is_desktop_exe(candidate, CLAUDE):
+            return candidate
+    return None
 
 
 def app_version(exe: Path | None) -> str:
     if exe is None:
         return ""
+    if exe.parent.name.startswith("app-"):                  # %LOCALAPPDATA%\AnthropicClaude\app-1.2.3
+        return exe.parent.name[4:]
     try:
         return exe.parent.parent.name.split("_")[1]
     except IndexError:
@@ -703,7 +785,7 @@ def profile_env(name: str) -> dict[str, str]:
 def launch_profile(name: str, exe: Path | None = None) -> None:
     exe = exe or find_app_exe()
     if exe is None:
-        raise RuntimeError(f"{_current.display} not found. Is the desktop app installed?")
+        raise AppNotFound(_current)
     data_dir = _profile_path(name)
     data_dir.mkdir(parents=True, exist_ok=True)
     env = profile_env(name)
@@ -1290,7 +1372,7 @@ def launch_default_slot(exe: Path | None = None, *, codex_chat: str | None = Non
     app = CODEX if codex_chat else _current
     exe = exe or (find_app_exe(app=app) if codex_chat else find_app_exe())
     if exe is None:
-        raise RuntimeError(f"{app.display} not found. Is the desktop app installed?")
+        raise AppNotFound(app)
     args = [str(exe)]
     if app is CODEX:
         args.append("--force-renderer-accessibility")

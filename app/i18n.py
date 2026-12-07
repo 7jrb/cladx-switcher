@@ -864,3 +864,21 @@ EN.update({
     'التجديدات خلال 24 ساعة': 'Renewals in the next 24 hours',
     'لا تجديد خلال 24 ساعة': 'Nothing renews in 24 hours',
 })
+
+
+# Claude Desktop not on this PC (claude_finder)
+EN.update({
+    'تطبيق Claude Desktop غير مثبت على هذا الجهاز. كل حساب يفتح فيه، فثبّته أو حدّد مكانه.': 'Claude Desktop is not installed on this PC. Every account opens in it, so install it or show where it is.',
+    'تطبيق Claude Desktop غير مثبت': 'Claude Desktop is not installed',
+    'ثبّت Claude': 'Install Claude',
+    'جارٍ التثبيت…': 'Installing…',
+    'حدّد مكانه': 'Locate it',
+    'ابحث مرة ثانية': 'Search again',
+    'وجدنا Claude Desktop. يمكنك فتح حساباتك الآن.': 'Claude Desktop found. You can open your accounts now.',
+    'لم يكتمل تثبيت Claude Desktop. جرّب مرة ثانية أو ثبّته من موقعه.': 'Claude Desktop did not finish installing. Try again, or install it from its website.',
+    'ما زال Claude Desktop غير موجود.': 'Claude Desktop is still not found.',
+    'يُثبَّت Claude Desktop في نافذة ويندوز المفتوحة. وافق على الشروط هناك إن طُلب منك، وسنكمل تلقائياً عند انتهائه.': 'Claude Desktop is installing in the Windows window that opened. Accept the terms there if asked; we carry on by ourselves when it finishes.',
+    'فُتحت صفحة تحميل Claude. ثبّته ثم ارجع هنا، وسنجده تلقائياً.': 'The Claude download page is open. Install it, then come back here: we find it by ourselves.',
+    'اختر ملف claude.exe': 'Choose claude.exe',
+    'هذا ليس تطبيق Claude Desktop. اختر claude.exe من مجلد تثبيت Claude Desktop، وليس Claude Code.': 'That is not the Claude Desktop app. Choose claude.exe from the Claude Desktop install folder, not Claude Code.',
+})

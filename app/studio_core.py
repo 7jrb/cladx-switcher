@@ -1699,7 +1699,7 @@ def launch_with_callback(name: str, callback_url: str) -> None:
 
     exe = engine.find_app_exe(app=engine.CLAUDE)
     if exe is None:
-        raise RuntimeError(tr('لم يتم العثور على تطبيق Claude Desktop المثبت.'))
+        raise engine.AppNotFound(engine.CLAUDE)
     data_dir = engine._profile_path(name)
     data_dir.mkdir(parents=True, exist_ok=True)
     env = engine.profile_env(name)
@@ -2888,7 +2888,7 @@ def open_link_in_account(key: str, url: str) -> None:
     engine.set_app(engine.CLAUDE, persist=False)
     exe = engine.find_app_exe(app=engine.CLAUDE)
     if exe is None:
-        raise RuntimeError(tr('لم يتم العثور على تطبيق Claude Desktop المثبت.'))
+        raise engine.AppNotFound(engine.CLAUDE)
     subprocess.Popen([str(exe), "--", normalize_callback_url(url)], creationflags=engine.DETACHED_FLAGS,
                      close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL)

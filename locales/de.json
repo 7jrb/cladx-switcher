@@ -567,5 +567,18 @@
   "Ready now: {0}": "Jetzt bereit: {0}",
   "No account ready now": "Kein Konto jetzt bereit",
   "And before that, when an account nears its limit while a session works there, it offers to move it before it stops.": "Und schon vorher: Nähert sich ein Konto seinem Limit, während dort eine Sitzung läuft, bietet es an, sie vorher zu verschieben.",
-  "Drop here to move it": "Hier ablegen zum Verschieben"
+  "Drop here to move it": "Hier ablegen zum Verschieben",
+  "Claude Desktop is not installed on this PC. Every account opens in it, so install it or show where it is.": "Claude Desktop ist auf diesem PC nicht installiert. Jedes Konto öffnet sich darin, also installiere es oder zeig, wo es liegt.",
+  "Claude Desktop is not installed": "Claude Desktop ist nicht installiert",
+  "Install Claude": "Claude installieren",
+  "Installing…": "Wird installiert…",
+  "Locate it": "Speicherort wählen",
+  "Search again": "Erneut suchen",
+  "Claude Desktop found. You can open your accounts now.": "Claude Desktop gefunden. Du kannst deine Konten jetzt öffnen.",
+  "Claude Desktop did not finish installing. Try again, or install it from its website.": "Die Installation von Claude Desktop wurde nicht abgeschlossen. Versuche es erneut oder installiere es von der Website.",
+  "Claude Desktop is still not found.": "Claude Desktop wurde weiterhin nicht gefunden.",
+  "Claude Desktop is installing in the Windows window that opened. Accept the terms there if asked; we carry on by ourselves when it finishes.": "Claude Desktop wird im geöffneten Windows-Fenster installiert. Stimm dort den Bedingungen zu, falls gefragt; danach geht es von selbst weiter.",
+  "The Claude download page is open. Install it, then come back here: we find it by ourselves.": "Die Claude-Downloadseite ist geöffnet. Installiere es und komm zurück: Wir finden es von selbst.",
+  "Choose claude.exe": "claude.exe auswählen",
+  "That is not the Claude Desktop app. Choose claude.exe from the Claude Desktop install folder, not Claude Code.": "Das ist nicht die Claude-Desktop-App. Wähle claude.exe aus dem Installationsordner von Claude Desktop, nicht von Claude Code."
 }

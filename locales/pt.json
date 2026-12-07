@@ -567,5 +567,18 @@
   "Ready now: {0}": "Prontas agora: {0}",
   "No account ready now": "Nenhuma conta pronta agora",
   "And before that, when an account nears its limit while a session works there, it offers to move it before it stops.": "E antes disso: quando uma conta se aproxima do limite com uma sessão em andamento, oferece movê-la antes que pare.",
-  "Drop here to move it": "Solte aqui para movê-la"
+  "Drop here to move it": "Solte aqui para movê-la",
+  "Claude Desktop is not installed on this PC. Every account opens in it, so install it or show where it is.": "O Claude Desktop não está instalado neste PC. Toda conta abre nele, então instale-o ou mostre onde ele está.",
+  "Claude Desktop is not installed": "O Claude Desktop não está instalado",
+  "Install Claude": "Instalar o Claude",
+  "Installing…": "Instalando…",
+  "Locate it": "Indicar local",
+  "Search again": "Procurar de novo",
+  "Claude Desktop found. You can open your accounts now.": "Claude Desktop encontrado. Agora você pode abrir suas contas.",
+  "Claude Desktop did not finish installing. Try again, or install it from its website.": "A instalação do Claude Desktop não terminou. Tente de novo ou instale pelo site dele.",
+  "Claude Desktop is still not found.": "O Claude Desktop ainda não foi encontrado.",
+  "Claude Desktop is installing in the Windows window that opened. Accept the terms there if asked; we carry on by ourselves when it finishes.": "O Claude Desktop está sendo instalado na janela do Windows que abriu. Aceite os termos lá se pedir; seguimos sozinhos quando terminar.",
+  "The Claude download page is open. Install it, then come back here: we find it by ourselves.": "A página de download do Claude está aberta. Instale-o e volte aqui: encontramos sozinhos.",
+  "Choose claude.exe": "Escolher claude.exe",
+  "That is not the Claude Desktop app. Choose claude.exe from the Claude Desktop install folder, not Claude Code.": "Esse não é o app Claude Desktop. Escolha o claude.exe da pasta de instalação do Claude Desktop, não do Claude Code."
 }

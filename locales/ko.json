@@ -567,5 +567,18 @@
   "Ready now: {0}": "지금 사용 가능: {0}",
   "No account ready now": "지금 사용 가능한 계정 없음",
   "And before that, when an account nears its limit while a session works there, it offers to move it before it stops.": "또한 세션이 실행 중인 계정이 한도에 가까워지면, 멈추기 전에 옮기기를 제안합니다.",
-  "Drop here to move it": "여기에 놓아 옮기기"
+  "Drop here to move it": "여기에 놓아 옮기기",
+  "Claude Desktop is not installed on this PC. Every account opens in it, so install it or show where it is.": "이 PC에 Claude Desktop이 설치되어 있지 않습니다. 모든 계정이 여기서 열리니 설치하거나 위치를 지정하세요.",
+  "Claude Desktop is not installed": "Claude Desktop이 설치되어 있지 않습니다",
+  "Install Claude": "Claude 설치",
+  "Installing…": "설치 중…",
+  "Locate it": "위치 지정",
+  "Search again": "다시 찾기",
+  "Claude Desktop found. You can open your accounts now.": "Claude Desktop을 찾았습니다. 이제 계정을 열 수 있습니다.",
+  "Claude Desktop did not finish installing. Try again, or install it from its website.": "Claude Desktop 설치가 완료되지 않았습니다. 다시 시도하거나 공식 사이트에서 설치하세요.",
+  "Claude Desktop is still not found.": "아직 Claude Desktop을 찾지 못했습니다.",
+  "Claude Desktop is installing in the Windows window that opened. Accept the terms there if asked; we carry on by ourselves when it finishes.": "열린 Windows 창에서 Claude Desktop을 설치하고 있습니다. 요청되면 그곳에서 약관에 동의하세요. 끝나면 자동으로 이어집니다.",
+  "The Claude download page is open. Install it, then come back here: we find it by ourselves.": "Claude 다운로드 페이지를 열었습니다. 설치한 뒤 여기로 돌아오면 자동으로 찾습니다.",
+  "Choose claude.exe": "claude.exe 선택",
+  "That is not the Claude Desktop app. Choose claude.exe from the Claude Desktop install folder, not Claude Code.": "Claude Desktop 앱이 아닙니다. Claude Code가 아니라 Claude Desktop 설치 폴더의 claude.exe를 선택하세요."
 }

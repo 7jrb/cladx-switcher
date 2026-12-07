@@ -72,6 +72,9 @@ def main() -> None:
     import studio_ui
     import usage_history
     studio_ui.apply_brand_font(app)
+    if "--no-claude" in sys.argv:          # the bar shown when Claude Desktop is not on the PC
+        import engine
+        engine.find_app_exe = lambda *a, **k: None
     with mock.patch.object(studio_core, "list_account_snapshots", side_effect=lambda **_: sample(n)), \
          mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None: default),          mock.patch.object(studio_core, "set_studio_pref"),          mock.patch.object(studio_core, "list_code_sessions", side_effect=lambda **_: sample_sessions()),          mock.patch.object(usage_history, "record"):         # sample accounts never reach the real history
         win = studio_quick.StudioQuickWindow(enable_tray=False)

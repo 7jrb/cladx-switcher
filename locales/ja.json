@@ -567,5 +567,18 @@
   "Ready now: {0}": "今すぐ使える: {0}",
   "No account ready now": "今すぐ使えるアカウントなし",
   "And before that, when an account nears its limit while a session works there, it offers to move it before it stops.": "さらに、セッション実行中のアカウントが上限に近づくと、止まる前に移動を提案します。",
-  "Drop here to move it": "ここにドロップして移動"
+  "Drop here to move it": "ここにドロップして移動",
+  "Claude Desktop is not installed on this PC. Every account opens in it, so install it or show where it is.": "この PC に Claude Desktop がインストールされていません。どのアカウントもこのアプリで開くので、インストールするか場所を指定してください。",
+  "Claude Desktop is not installed": "Claude Desktop がインストールされていません",
+  "Install Claude": "Claude をインストール",
+  "Installing…": "インストール中…",
+  "Locate it": "場所を指定",
+  "Search again": "もう一度探す",
+  "Claude Desktop found. You can open your accounts now.": "Claude Desktop が見つかりました。アカウントを開けます。",
+  "Claude Desktop did not finish installing. Try again, or install it from its website.": "Claude Desktop のインストールが完了しませんでした。もう一度試すか、公式サイトからインストールしてください。",
+  "Claude Desktop is still not found.": "Claude Desktop はまだ見つかりません。",
+  "Claude Desktop is installing in the Windows window that opened. Accept the terms there if asked; we carry on by ourselves when it finishes.": "開いた Windows のウィンドウで Claude Desktop をインストールしています。求められたら条件に同意してください。完了すると自動で続行します。",
+  "The Claude download page is open. Install it, then come back here: we find it by ourselves.": "Claude のダウンロードページを開きました。インストールしてここに戻ってください。自動で見つけます。",
+  "Choose claude.exe": "claude.exe を選択",
+  "That is not the Claude Desktop app. Choose claude.exe from the Claude Desktop install folder, not Claude Code.": "これは Claude Desktop アプリではありません。Claude Code ではなく、Claude Desktop のインストールフォルダーの claude.exe を選んでください。"
 }

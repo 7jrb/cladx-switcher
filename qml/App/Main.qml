@@ -91,8 +91,8 @@ Rectangle {
                        font.family: Theme.display; font.letterSpacing: 0.4 }
             }
             Text { anchors.right: parent.right; color: "#B5AA9C"; font.pixelSize: 12
-                   text: studio.version ? "Claude Desktop v" + studio.version
-                                         : "Claude Desktop" }
+                   text: studio.claudeMissing ? root.t("تطبيق Claude Desktop غير مثبت")
+                         : studio.version ? "Claude Desktop v" + studio.version : "Claude Desktop" }
         }
         Row {
             anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
@@ -131,13 +131,36 @@ Rectangle {
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             source: studio.asset("vault_shield.png"); width: 30; height: 30; sourceSize: Qt.size(60, 60); smooth: true; mipmap: true
         }
+        // no Claude Desktop on this PC: the banner says so and offers install / locate / search again
+        Text {
+            visible: studio.claudeMissing
+            anchors { right: shield.left; rightMargin: 10; left: claudeActions.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
+            horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            text: root.t("تطبيق Claude Desktop غير مثبت على هذا الجهاز. كل حساب يفتح فيه، فثبّته أو حدّد مكانه.")
+            color: "#F2C9A8"; font.pixelSize: 13; font.weight: Font.DemiBold; lineHeight: 1.1
+        }
+        Row {
+            id: claudeActions
+            visible: studio.claudeMissing
+            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+            spacing: 10; layoutDirection: Qt.LeftToRight
+            GlassButton { kind: "primary"; height: 40
+                          icon: studio.claudeInstalling ? "refresh" : "download"; spinning: studio.claudeInstalling
+                          text: studio.claudeInstalling ? root.t("جارٍ التثبيت…") : root.t("ثبّت Claude")
+                          enabledState: !studio.claudeInstalling; onClicked: studio.installClaude() }
+            GlassButton { icon: "folder"; text: root.t("حدّد مكانه"); height: 40; onClicked: studio.pickClaude() }
+            GlassButton { icon: "refresh"; square: true; width: 44; height: 40; tip: root.t("ابحث مرة ثانية")
+                          onClicked: studio.findClaude() }
+        }
         FadeText {          // a new best account eases in instead of jumping
+            visible: !studio.claudeMissing
             anchors { right: shield.left; rightMargin: 10; left: bannerActions.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
             horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
             text: studio.bestText; color: "#E9D6B5"; font.pixelSize: 13; font.weight: Font.DemiBold
         }
         Row {
             id: bannerActions
+            visible: !studio.claudeMissing
             anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 14; layoutDirection: Qt.LeftToRight
             GlassButton {   // fades in when a better account appears; keeps its label while fading out

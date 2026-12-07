@@ -567,5 +567,18 @@
   "Ready now: {0}": "Готовы сейчас: {0}",
   "No account ready now": "Нет готовых аккаунтов",
   "And before that, when an account nears its limit while a session works there, it offers to move it before it stops.": "А ещё раньше: когда аккаунт с работающим сеансом подходит к лимиту, предлагается перенести сеанс до остановки.",
-  "Drop here to move it": "Отпустите здесь для переноса"
+  "Drop here to move it": "Отпустите здесь для переноса",
+  "Claude Desktop is not installed on this PC. Every account opens in it, so install it or show where it is.": "Claude Desktop не установлен на этом ПК. Все аккаунты открываются в нём, поэтому установите его или укажите, где он.",
+  "Claude Desktop is not installed": "Claude Desktop не установлен",
+  "Install Claude": "Установить Claude",
+  "Installing…": "Установка…",
+  "Locate it": "Указать путь",
+  "Search again": "Искать снова",
+  "Claude Desktop found. You can open your accounts now.": "Claude Desktop найден. Теперь можно открывать аккаунты.",
+  "Claude Desktop did not finish installing. Try again, or install it from its website.": "Установка Claude Desktop не завершилась. Попробуйте снова или установите его с сайта.",
+  "Claude Desktop is still not found.": "Claude Desktop по-прежнему не найден.",
+  "Claude Desktop is installing in the Windows window that opened. Accept the terms there if asked; we carry on by ourselves when it finishes.": "Claude Desktop устанавливается в открывшемся окне Windows. Примите условия там, если попросят; по окончании продолжим сами.",
+  "The Claude download page is open. Install it, then come back here: we find it by ourselves.": "Открыта страница загрузки Claude. Установите его и вернитесь сюда: мы найдём его сами.",
+  "Choose claude.exe": "Выберите claude.exe",
+  "That is not the Claude Desktop app. Choose claude.exe from the Claude Desktop install folder, not Claude Code.": "Это не приложение Claude Desktop. Выберите claude.exe из папки установки Claude Desktop, а не Claude Code."
 }

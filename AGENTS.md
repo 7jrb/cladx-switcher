@@ -42,6 +42,7 @@ window would not open on a user's PC.
 | `app/usage.py`, `app/usage_history.py` | 5-hour and weekly usage per account, and its history |
 | `app/studio_features.py` | autopilot, project binding, work modes, setup sync |
 | `app/limit_watch.py` | notices a Claude Code session that stopped on a usage limit |
+| `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
 | `app/token_usage.py` | tokens per account, read from Claude Code transcripts on this PC |
 | `app/warmup.py` | scheduled warm-up (Windows Task Scheduler) |
 | `app/shared_sessions.py` | optional shared session library |
@@ -67,7 +68,10 @@ window would not open on a user's PC.
   English goes in `i18n.EN`, and other languages in `locales/<code>.json`, keyed by the English text.
   Keep placeholders such as `{0}` and `{1:,}` exactly as they are, then run `tools\i18n_export.py --check`.
 - **No telemetry.** The only network calls are each account's own claude.ai requests and one
-  anonymous daily GitHub release check (`app/updates.py`). Don't add others.
+  anonymous daily GitHub release check (`app/updates.py`). Don't add others. One exception, and only
+  on a click: when Claude Desktop is missing, **Install Claude** runs `winget install Anthropic.Claude`
+  in a visible console (`app/claude_finder.py`); it sends nothing about the user, and winget asks the
+  user to accept the terms.
 - **Honest, sparing requests.** Every request names the app (`usage._user_agent()`:
   `CladxSwitcher/<version>`). Never pose as a browser or as Claude, and never forward browser cookies such
   as `cf_clearance`. Don't shorten the usage intervals (`studio_dialogs.USAGE_INTERVALS_MIN`, the tray

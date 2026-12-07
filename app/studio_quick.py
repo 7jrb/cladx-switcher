@@ -265,6 +265,8 @@ class StudioBridge(QObject):
         self._sessions: list = []
         self._resets: list = []
         self._summary = ""
+        self._claude_missing = False
+        self._claude_installing = False
         self._auto_min = bool(studio_core.get_studio_pref("auto_minimize_others", True))
         self._lang = i18n.current()
         import motion
@@ -296,6 +298,8 @@ class StudioBridge(QObject):
     sessions = Property("QVariantList", lambda self: self._sessions, notify=changed)
     resets = Property("QVariantList", lambda self: self._resets, notify=changed)
     summary = Property(str, lambda self: self._summary, notify=changed)
+    claudeMissing = Property(bool, lambda self: self._claude_missing, notify=changed)
+    claudeInstalling = Property(bool, lambda self: self._claude_installing, notify=changed)
     cardNote = Signal(str, str)      # (account key, text): a short note shown over that card
 
     @Slot(str, result=str)
@@ -344,6 +348,19 @@ class StudioBridge(QObject):
     @Slot()
     def palette(self) -> None:
         self._win._open_palette()
+
+    # --- no Claude Desktop on this PC (claude_finder) --- #
+    @Slot()
+    def installClaude(self) -> None:  # noqa: N802
+        self._win.claude.install()
+
+    @Slot()
+    def pickClaude(self) -> None:  # noqa: N802
+        self._win.claude.pick()
+
+    @Slot()
+    def findClaude(self) -> None:  # noqa: N802
+        self._win.claude.check(manual=True)
 
     @Slot(str)
     def openSession(self, cli: str) -> None:  # noqa: N802
@@ -398,9 +415,12 @@ class StudioQuickWindow(studio_ui.StudioWindow):
     def _build_ui(self) -> None:
         self.bridge = StudioBridge(self)
         self._version_ready.connect(lambda v: self.bridge.set(version=v))
-        import threading
+        import claude_finder
 
-        threading.Thread(target=self._lookup_version, daemon=True).start()
+        self.claude = claude_finder.ClaudeFinder(self)          # also reads the Claude Desktop version
+        self.claude.changed.connect(lambda: self.bridge.set(claude_missing=self.claude.missing,
+                                                            claude_installing=self.claude.installing))
+        self.claude.check()
         # Qt Quick's GPU path costs ~160 MB in the graphics driver even for an empty window; the
         # software renderer draws the same frames (they are images) for ~50 MB. No shader effects
         # are used anywhere in qml/, so nothing is lost.

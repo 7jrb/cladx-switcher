@@ -11,7 +11,7 @@ import sys
 import time
 import urllib.request
 
-STUDIO_VERSION = "1.0.4"
+STUDIO_VERSION = "1.0.5"
 # Public "owner/repo" whose releases carry the Setup (the source repository is private); empty turns the check off.
 UPDATE_REPO = "7jrb/cladx-switcher"
 _CHECK_EVERY = 24 * 3600

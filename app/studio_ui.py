@@ -589,6 +589,12 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
                 tr('تم فتح الحساب'),
                 tr("فُتحت نافذة '{0}'. سجّل الدخول فيها.", name),
             )
+        except engine.AppNotFound:
+            owner = self.parent()
+            if hasattr(owner, "_claude_missing"):
+                owner._claude_missing()
+            else:
+                fail(self, tr('خطأ'), str(engine.AppNotFound(engine.CLAUDE)))
         except Exception as exc:
             fail(self, tr('خطأ'), str(exc))
 
@@ -2904,8 +2910,18 @@ class StudioWindow(QMainWindow):
                 tr("تم إحضار نافذة '{0}' للأمام.", name) if action == "focused" else tr("تم تشغيل '{0}' عبر Claude.exe الرسمي.", name)
             )
             QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
+        except engine.AppNotFound:
+            self._claude_missing()
         except Exception as exc:
             fail(self, tr('تعذر التشغيل'), str(exc))
+
+    def _claude_missing(self) -> None:
+        """No Claude Desktop to open an account in: offer install / locate (claude_finder)."""
+        finder = getattr(self, "claude", None)
+        if finder is not None:
+            finder.prompt()
+        else:
+            fail(self, tr('تعذر التشغيل'), str(engine.AppNotFound(engine.CLAUDE)))
 
     def _on_add_account(self) -> None:
         dlg = AddAccountDialog(self)
