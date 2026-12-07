@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ko" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cladx Switcher: Windows에서 여러 Claude 계정을 동시에</title>
+<meta name="description" content="여러 Claude Desktop 계정을 나란히 동시에 열고, 계정마다 5시간 한도와 주간 한도를 보여 주며, 한 계정이 소진되면 Claude Code 세션을 다른 계정으로 옮기는 무료 오픈 소스 Windows 앱.">
+<link rel="canonical" href="https://tevadyt.github.io/cladx-switcher/ko/">
+<link rel="alternate" hreflang="en" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" hreflang="ar" href="https://tevadyt.github.io/cladx-switcher/ar/">
+<link rel="alternate" hreflang="de" href="https://tevadyt.github.io/cladx-switcher/de/">
+<link rel="alternate" hreflang="es" href="https://tevadyt.github.io/cladx-switcher/es/">
+<link rel="alternate" hreflang="fr" href="https://tevadyt.github.io/cladx-switcher/fr/">
+<link rel="alternate" hreflang="ja" href="https://tevadyt.github.io/cladx-switcher/ja/">
+<link rel="alternate" hreflang="ko" href="https://tevadyt.github.io/cladx-switcher/ko/">
+<link rel="alternate" hreflang="pt-BR" href="https://tevadyt.github.io/cladx-switcher/pt/">
+<link rel="alternate" hreflang="ru" href="https://tevadyt.github.io/cladx-switcher/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tevadyt.github.io/cladx-switcher/zh/">
+<link rel="alternate" hreflang="x-default" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" type="text/plain" title="llms.txt" href="../llms.txt">
+<link rel="icon" type="image/png" href="../images/favicon-48.png">
+<link rel="apple-touch-icon" href="../images/emblem-192.png">
+<link rel="stylesheet" href="../site.css">
+<meta name="theme-color" content="#0b090b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cladx Switcher">
+<meta property="og:title" content="Cladx Switcher: 모든 Claude 계정을 하나의 스위처로">
+<meta property="og:description" content="Windows에서 여러 Claude Desktop 계정을 동시에 열고, 5시간 한도와 주간 한도를 모두 확인하고, 한 계정이 소진돼도 Claude Code를 계속 쓰세요. 무료, 오픈 소스.">
+<meta property="og:url" content="https://tevadyt.github.io/cladx-switcher/ko/">
+<meta property="og:image" content="https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://tevadyt.github.io/cladx-switcher/#app",
+      "name": "Cladx Switcher",
+      "alternateName": "cladx",
+      "description": "여러 Claude Desktop 계정을 각각 격리된 프로필에서 나란히 실행하고, 계정마다 5시간 한도와 주간 한도, 초기화 시각을 보여 주며, 한도에 도달한 계정의 Claude Code 세션을 다른 계정으로 옮기는 무료 오픈 소스 Windows 앱.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "1.0.4",
+      "dateModified": "2026-12-07",
+      "inLanguage": [
+        "en",
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "pt",
+        "ru",
+        "zh"
+      ],
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://tevadyt.github.io/cladx-switcher/",
+      "downloadUrl": "https://github.com/TevadYt/cladx-switcher/releases/latest",
+      "softwareRequirements": "Windows 10 또는 11(64비트)과 Claude Desktop 앱. 세션 기능에는 Claude Code.",
+      "image": "https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg",
+      "sameAs": [
+        "https://github.com/TevadYt/cladx-switcher"
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/ko/#page",
+      "url": "https://tevadyt.github.io/cladx-switcher/ko/",
+      "name": "Cladx Switcher: Windows에서 여러 Claude 계정을 동시에",
+      "inLanguage": "ko",
+      "about": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#app"
+      },
+      "isPartOf": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#site"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/ko/#faq",
+      "inLanguage": "ko",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Windows에서 여러 Claude 계정을 동시에 쓰려면 어떻게 하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cladx Switcher를 설치하고 계정 추가를 누른 뒤 새 창에서 한 번 로그인하세요. 계정마다 격리된 Claude Desktop 프로필이 생기므로, 모두 나란히 열린 채 로그인 상태가 유지됩니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude가 “usage limit reached”라고 하면 어떻게 되나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cladx Switcher가 어느 계정에 가장 여유가 있는지 보여 줍니다. Claude Code라면 아무것도 복사하지 않은 같은 대화로, 또는 간결한 요약(토큰 약 95% 절감)으로 세션을 그곳에 옮길 수 있고, 자동 조종에 맡길 수도 있습니다. 그 계정의 창이 알아서 세션을 엽니다. 기존 세션은 남겨 두거나, 원하면 보관합니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude 한도가 언제 초기화되는지 볼 수 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "네. 계정마다 5시간 및 주간 사용량, 정확한 초기화 시각, 2주간의 기록, 그리고 지금 속도로 이번 주를 버틸 수 있는지를 보여 줍니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude Desktop에서 로그아웃되나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "아니요. 지금 로그인된 계정은 Main 계정으로 남고, 읽기만 할 뿐 절대 쓰지 않습니다. 추가한 계정도 일반 설치처럼 로그인 상태가 유지됩니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude Code와 함께 쓸 수 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "네. Claude Code 세션을 나열하고, 계정 사이에서 옮기고, 토큰을 세며, Claude Code 상태 표시줄용 cladx statusline 명령을 추가합니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "안전한가요? 제 데이터를 어딘가로 보내나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Windows가 “Windows의 PC 보호”라고 표시하는 이유는 무엇인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "설치 프로그램이 새로 나왔고 아직 코드 서명이 되지 않아 Windows SmartScreen이 알아보지 못하기 때문입니다. 추가 정보를 누른 다음 실행을 누르세요. 소스 코드와 모든 다운로드의 SHA-256 값은 GitHub에 공개되어 있습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "무료인가요? macOS나 Linux에서도 되나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "무료이며 MIT 라이선스입니다. Windows 10과 11에서만 실행됩니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude Code 같은 AI 에이전트가 Cladx Switcher를 쓸 수 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "네. cladx 명령은 계정별 사용량을 JSON으로 출력하고, cladx 스킬은 Claude Code와 다른 에이전트에게 어느 계정에 여유가 있는지 확인하고, 먼저 물어본 뒤 세션을 옮기는 방법을 알려 줍니다."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+</svg>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+    <nav aria-label="주 메뉴">
+      <a href="#features">기능</a>
+      <a href="#how">사용 방법</a>
+      <a href="#cli">명령줄</a>
+      <a href="#faq">FAQ</a>
+      <details class="langs"><summary aria-label="언어: 한국어"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-globe"/></svg><span>한국어</span></summary>
+        <ul><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../ar/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../es/" hreflang="es" lang="es">Español</a></li><li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li><li><a href="../ja/" hreflang="ja" lang="ja">日本語</a></li><li><a href="./" hreflang="ko" lang="ko" aria-current="page">한국어</a></li><li><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a></li><li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></li></ul></details>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="hero-copy">
+      <span class="pill">무료 · 오픈 소스</span>
+      <h1>모든 Claude 계정을, <span class="ember">한 번에 열어 두세요.</span></h1>
+      <p>계정마다 5시간 한도와 주간 한도를 확인하고, Claude Code 세션을 여유 있는 계정으로 옮기세요.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">Windows용 다운로드</a>
+        <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">소스 코드</a>
+      </div>
+    </div>
+    <div class="hero-shot">
+      <img class="mark" src="../img/mark.webp" width="620" height="530" alt="">
+      <div class="slab">
+        <img src="../images/screenshot-main.jpg" width="1400" height="1040" fetchpriority="high" alt="Claude 계정 여섯 개가 열린 Cladx Switcher. 카드마다 5시간 및 주간 사용량 링이 있고, 위쪽 막대에 가장 여유 있는 계정이 표시됩니다.">
+      </div>
+    </div>
+  </div>
+  <ul class="chips">
+    <li><img class="i" src="../img/icons/layers.webp" width="34" height="34" alt="">모든 계정을 동시에</li>
+    <li><img class="i" src="../img/icons/clock.webp" width="34" height="34" alt="">5시간 한도와 주간 한도</li>
+    <li><img class="i" src="../img/icons/swap.webp" width="34" height="34" alt="">세션 이동</li>
+  </ul>
+
+  <section id="what" class="band" aria-labelledby="what-h">
+    <div class="wrap what">
+      <div>
+        <div class="head"><h2 id="what-h">Cladx Switcher란?</h2></div>
+        <div class="lead">
+          <p><strong>Cladx Switcher는 Claude 계정을 두 개 이상 쓰는 사람을 위한 무료 오픈 소스 Windows 앱입니다.</strong> Claude Desktop은 한 번에 한 계정만 실행합니다. Cladx Switcher는 계정마다 격리된 창을 따로 주고 모두 함께 열어 두며, 5시간 한도와 주간 사용 한도가 각각 얼마나 남았는지 보여 줍니다. 한 계정이 한도에 도달하면 Claude Code 세션은 다른 계정에서 이어집니다. 지금 로그인된 계정은 <strong>Main</strong> 계정으로 남고 절대 건드리지 않습니다.</p>
+          <p>Claude Pro, Max, Team 계정을 여러 개 가진 사람(업무용과 개인용, 또는 고객별 계정)과, 작업 도중 “usage limit reached”에 자꾸 막히는 Claude Code 사용자를 위한 앱입니다.</p>
+        </div>
+      </div>
+      <img src="../img/accounts.webp" width="1600" height="900" loading="lazy" alt="계정마다 하나씩 나란히 놓인 봉인된 유리창 여섯 개, Main에는 방패 표시">
+    </div>
+  </section>
+
+  <section id="features" class="band" aria-labelledby="limits-h">
+    <div class="wrap">
+      <div class="head">
+        <p class="tag">한도</p>
+        <h2 id="limits-h">모든 한도를, 바닥나기 전에</h2>
+        <p>계정마다 5시간 링과 주간 링을 실시간으로 보여 주고, 정확한 초기화 시각도 알려 줍니다. 2주간의 기록으로 지금 속도라면 이번 주를 버틸 수 있는지 알 수 있습니다.</p>
+      </div>
+      <div class="limits">
+        <div class="frame"><img src="../images/forecast.jpg" width="1600" height="900" loading="lazy" alt="최근 2주간의 사용 기록과 남은 한 주의 예측"></div>
+        <ul class="stats" aria-label="한 계정의 예시 수치">
+          <li class="stat"><span class="ring" style="--p:27"></span><p><span class="k">5시간</span><span class="v">27%</span></p></li>
+          <li class="stat"><span class="ring" style="--p:16"></span><p><span class="k">주간</span><span class="v">16%</span></p></li>
+          <li class="stat"><img class="i clock" src="../img/icons/clock.webp" width="66" height="66" alt=""><p><span class="k">초기화까지</span><span class="v">2시간 14분</span></p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="relay" class="band" aria-labelledby="relay-h">
+    <div class="wrap split">
+      <div class="frame"><img src="../images/relay.jpg" width="1600" height="900" loading="lazy" alt="PRO 계정에서 ULTRA 계정으로 Claude Code 세션을 옮기는 모습"></div>
+      <div>
+        <p class="tag">이어받기</p>
+        <h2 id="relay-h">한 계정이 소진되면, 다음 계정이 이어받습니다</h2>
+        <p>Claude Code가 “usage limit reached”로 멈추면, Cladx Switcher가 여유 있는 계정으로 세션을 옮기고 작업은 그대로 이어집니다.</p>
+        <ul class="features">
+          <li><span class="icon"><img class="i" src="../img/icons/swap.webp" width="40" height="40" alt=""></span><h3>세션 이동</h3>
+            <p>아무것도 복사하지 않고 같은 대화를 이어 가거나, 간결한 요약(토큰 약 95% 절감)을 보냅니다. 그 계정의 창이 알아서 세션을 엽니다. 기존 세션은 그대로 두거나 보관해서, 엉뚱한 곳에서 이어 가는 일이 없도록 합니다.</p></li>
+          <li><span class="icon"><img class="i" src="../img/icons/auto.webp" width="40" height="40" alt=""></span><h3>자동 조종</h3>
+            <p>멈춘 세션을 가장 좋은 계정으로 알아서 옮기게 하거나, 먼저 묻게 하거나, 꺼 둘 수 있습니다.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="more" class="band" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="head"><h2 id="more-h">그 밖에 할 수 있는 것</h2></div>
+      <div class="bento">
+        <article class="tile">
+          <img src="../images/tokens.jpg" width="1600" height="900" loading="lazy" alt="최근 7일간 계정별 토큰 사용량과 합계, API 가격 기준 비용">
+          <div><h3>계정별 토큰 사용량</h3><p>오늘, 7일, 30일, 전체 기간별로 API 가격 기준 비용과 함께 보여 줍니다. 집계는 내 PC에서 합니다.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/warmup.jpg" width="1600" height="900" loading="lazy" alt="워밍업 설정: 매일의 시각과 참여하는 계정">
+          <div><h3>워밍업</h3><p>정해 둔 시각에 선택한 계정마다 아주 짧은 메시지를 하나씩 보내, 작업을 시작할 때 5시간 창이 이미 돌아가고 있게 합니다.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/search.jpg" width="1600" height="900" loading="lazy" alt="여러 Claude 계정에 걸친 대화 검색">
+          <div><h3>모든 대화 검색</h3><p>대화 속 단어로 어느 계정의 대화든 찾아서 열거나 옮길 수 있습니다.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/work-modes.jpg" width="1600" height="900" loading="lazy" alt="작업 모드: 계정 묶음을 클릭 한 번으로 열기">
+          <div><h3>작업 모드</h3><p>계정 묶음을 클릭 한 번으로 열고, 프로젝트 폴더를 그 작업을 이어 갈 계정에 연결합니다.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/pin-lock.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>PIN 잠금과 백업</h3><p>PC 밖으로 나가지 않는 PIN으로 앱을 잠급니다. 설정은 내보내고 가져올 수 있습니다.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/floating-bar.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>플로팅 바와 단축키</h3><p>항상 위에 떠 있는 바, 트레이 메뉴, 그리고 어느 앱에서든 원하는 계정을 불러오는 <kbd translate="no">Ctrl</kbd>+<kbd translate="no">Alt</kbd>+<kbd translate="no">1</kbd>…<kbd translate="no">9</kbd>.</p></div>
+        </article>
+      </div>
+      <p class="also">앱에는 이 밖에도 선택형 공유 세션 라이브러리, 계정 간 설정 동기화, 한도 임박 및 로그인 알림, 작업 표시줄의 계정별 색상, 아랍어를 포함한 10개 언어가 있습니다.</p>
+    </div>
+  </section>
+
+  <section id="how" class="band" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="how-h">1분이면 준비 끝</h2>
+        <p>관리자 권한이 필요 없습니다.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>설치</h3><p>최신 릴리스에서 <code translate="no">CladxSwitcher-Setup-1.0.4.exe</code>를 내려받아 실행하세요. 내 계정에만 설치되고 시작 메뉴에 바로 가기가 추가됩니다.</p></li>
+        <li><h3>계정 추가</h3><p><strong>계정 추가</strong>를 누르고 열린 창에서 한 번 로그인하세요. 격리된 Claude Desktop 프로필에서 로그인 상태가 유지됩니다.</p></li>
+        <li><h3>한도 확인</h3><p>계정마다 5시간 및 주간 사용량과 초기화 시각이 표시됩니다. 가장 여유 있는 계정을 알려 줍니다.</p></li>
+        <li><h3>계속 작업</h3><p>계정이 소진되면 Claude Code 세션을 다른 계정으로 옮기거나, 자동 조종에 맡기세요.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="compare" class="band" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="compare-h">PC 한 대에서 여러 Claude 계정을 쓰는 방법</h2>
+        <p>Claude Desktop은 한 번에 한 계정만 로그인해 둡니다. 흔히 쓰는 우회 방법을 비교했습니다.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">기능</th><th scope="col">Cladx Switcher</th><th scope="col">로그아웃 후 다시 로그인</th><th scope="col">여러 브라우저 프로필에서 claude.ai</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">모든 계정을 동시에 열기</th><td class="yes">예</td><td class="no">아니요</td><td class="yes">예, 브라우저에서</td></tr>
+            <tr><th scope="row">Claude Desktop 앱 사용</th><td class="yes">예</td><td class="yes">예</td><td class="no">아니요</td></tr>
+            <tr><th scope="row">모든 계정의 5시간 한도와 주간 한도를 한눈에</th><td class="yes">예</td><td class="no">아니요</td><td class="no">아니요</td></tr>
+            <tr><th scope="row">Claude Code 세션을 다른 계정으로 옮기기</th><td class="yes">예</td><td class="no">아니요</td><td class="no">아니요</td></tr>
+            <tr><th scope="row">가격</th><td class="yes">무료(MIT)</td><td class="yes">무료</td><td class="yes">무료</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Claude 구독은 그대로입니다. 모든 계정에 Anthropic의 <a href="https://www.anthropic.com/legal/consumer-terms">소비자 약관</a>과 <a href="https://www.anthropic.com/legal/aup">사용 정책</a>이 적용됩니다.</p>
+    </div>
+  </section>
+
+  <section id="cli" class="band" aria-labelledby="cli-h">
+    <div class="wrap">
+      <div class="cli">
+        <div class="head">
+          <h2 id="cli-h">명령줄과 AI 에이전트</h2>
+          <p><code translate="no">cladx</code> 명령은 앱과 같은 것을 읽고 옮깁니다. <code translate="no">list</code>, <code translate="no">best</code>, <code translate="no">sessions</code>, <code translate="no">tokens</code>, <code translate="no">share</code>, <code translate="no">warmup status</code>는 <code translate="no">--json</code>으로 JSON을 출력하며, 토큰이나 이메일 주소는 담지 않습니다. 활용 예시는 <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">INTEGRATIONS.md</a>에 있습니다.</p>
+        </div>
+        <div class="term">
+          <div class="term-bar"><img class="i" src="../img/icons/term.webp" width="20" height="20" alt="">cladx</div>
+<pre translate="no"><code><span class="p">&gt;</span> cladx list | best | switch &lt;n|name|best&gt;
+<span class="p">&gt;</span> cladx sessions | relay &lt;last|n&gt; --to &lt;n|name|best|auto&gt; [--full-copy] [--archive]
+<span class="p">&gt;</span> cladx tokens [--period today|7d|30d|all]
+<span class="p">&gt;</span> cladx parallel "task 1" "task 2" [--dry-run]   <span class="c"># 계정마다 작업 하나씩, 나란히</span>
+<span class="p">&gt;</span> cladx warmup now|schedule|unschedule|status
+<span class="p">&gt;</span> cladx statusline   <span class="c"># Claude Code 상태 표시줄용 한 줄</span></code></pre>
+        </div>
+      </div>
+      <dl id="agents" class="agents">
+        <div><dt>cladx skill</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">skills/cladx/SKILL.md</a>는 Claude Code, Codex, Cursor에게 어느 계정에 여유가 있는지, 한도가 언제 초기화되는지, 그리고 먼저 물어본 뒤 세션을 옮기는 방법을 알려 줍니다.</dd></div>
+        <div><dt>AGENTS.md</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md">코드를 다루는 에이전트를 위한 안내서</a>: 구조, 실행과 테스트 방법, 모든 변경이 지키는 규칙.</dd></div>
+        <div><dt>llms.txt</dt><dd><a href="../llms.txt">한 페이지 요약</a>과 <a href="../llms-full.txt">전체 문서를 하나로 모은 파일</a>, 일반 텍스트로.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="privacy" class="band" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="head"><h2 id="privacy-h">개인정보와 안전</h2></div>
+      <div class="privacy">
+        <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="방패 뒤 유리 돔 안에 안전하게 담긴 계정 카드들, 밖으로 나가는 것은 없음">
+        <dl class="promises">
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">로컬에서만</dt><dd>원격 측정도, 자체 서버도 없습니다. 각 계정은 자기 몫으로만 claude.ai와 통신합니다.</dd></div>
+          <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">자격 증명은 그대로</dt><dd>로그인 정보는 출력하거나 기록하거나 내보내지 않습니다.</dd></div>
+          <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main은 보호됩니다</dt><dd>원래의 Claude Desktop 프로필은 읽기만 하고 절대 쓰지 않습니다.</dd></div>
+          <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">오픈 소스</dt><dd>모든 코드가 <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>에 있고, 모든 다운로드의 SHA-256 값도 함께 공개합니다.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="band" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="head"><h2 id="faq-h">자주 묻는 질문</h2></div>
+      <div class="faq-list">
+        <details open><summary><h3>Windows에서 여러 Claude 계정을 동시에 쓰려면 어떻게 하나요?</h3></summary>
+          <div><p>Cladx Switcher를 설치하고 <strong>계정 추가</strong>를 누른 뒤 새 창에서 한 번 로그인하세요. 계정마다 격리된 Claude Desktop 프로필이 생기므로, 모두 나란히 열린 채 로그인 상태가 유지됩니다.</p></div></details>
+        <details><summary><h3>Claude가 “usage limit reached”라고 하면 어떻게 되나요?</h3></summary>
+          <div><p>Cladx Switcher가 어느 계정에 가장 여유가 있는지 보여 줍니다. Claude Code라면 아무것도 복사하지 않은 같은 대화로, 또는 간결한 요약(토큰 약 95% 절감)으로 세션을 그곳에 옮길 수 있고, 자동 조종에 맡길 수도 있습니다. 그 계정의 창이 알아서 세션을 엽니다. 기존 세션은 남겨 두거나, 원하면 보관합니다.</p></div></details>
+        <details><summary><h3>Claude 한도가 언제 초기화되는지 볼 수 있나요?</h3></summary>
+          <div><p>네. 계정마다 5시간 및 주간 사용량, 정확한 초기화 시각, 2주간의 기록, 그리고 지금 속도로 이번 주를 버틸 수 있는지를 보여 줍니다.</p></div></details>
+        <details><summary><h3>Claude Desktop에서 로그아웃되나요?</h3></summary>
+          <div><p>아니요. 지금 로그인된 계정은 Main 계정으로 남고, 읽기만 할 뿐 절대 쓰지 않습니다. 추가한 계정도 일반 설치처럼 로그인 상태가 유지됩니다.</p></div></details>
+        <details><summary><h3>Claude Code와 함께 쓸 수 있나요?</h3></summary>
+          <div><p>네. Claude Code 세션을 나열하고, 계정 사이에서 옮기고, 토큰을 세며, Claude Code 상태 표시줄용 <code translate="no">cladx statusline</code> 명령을 추가합니다.</p></div></details>
+        <details><summary><h3>안전한가요? 제 데이터를 어딘가로 보내나요?</h3></summary>
+          <div><p>모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다.</p></div></details>
+        <details><summary><h3>Windows가 “Windows의 PC 보호”라고 표시하는 이유는 무엇인가요?</h3></summary>
+          <div><p>설치 프로그램이 새로 나왔고 아직 코드 서명이 되지 않아 Windows SmartScreen이 알아보지 못하기 때문입니다. <strong>추가 정보</strong>를 누른 다음 <strong>실행</strong>을 누르세요. 소스 코드와 모든 다운로드의 SHA-256 값은 GitHub에 공개되어 있습니다.</p></div></details>
+        <details><summary><h3>무료인가요? macOS나 Linux에서도 되나요?</h3></summary>
+          <div><p>무료이며 MIT 라이선스입니다. Windows 10과 11에서만 실행됩니다.</p></div></details>
+        <details><summary><h3>Claude Code 같은 AI 에이전트가 Cladx Switcher를 쓸 수 있나요?</h3></summary>
+          <div><p>네. <code translate="no">cladx</code> 명령은 계정별 사용량을 JSON으로 출력하고, <a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">cladx 스킬</a>은 Claude Code와 다른 에이전트에게 어느 계정에 여유가 있는지 확인하고, 먼저 물어본 뒤 세션을 옮기는 방법을 알려 줍니다.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="band" aria-labelledby="download-h">
+    <div class="wrap">
+      <div class="cta">
+        <img src="../img/mark.webp" width="620" height="530" loading="lazy" alt="">
+        <div>
+          <h2 id="download-h">모든 Claude 계정을, 하나의 스위처로.</h2>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">Windows용 다운로드</a>
+            <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">소스 코드</a>
+          </div>
+          <p>버전 1.0.4, <time datetime="2026-12-07">2026년 12월 7일</time> 업데이트. Windows 10 또는 11(64비트)과 Claude Desktop 앱이 필요하며, 세션 기능에는 Claude Code도 필요합니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+      <nav aria-label="바닥글">
+        <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/releases">릴리스</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">연동</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/security/policy">보안</a>
+        <a href="../llms.txt">llms.txt</a>
+      </nav>
+    </div>
+    <!-- langs --><nav class="foot-langs" aria-label="언어"><a href="../" hreflang="en" lang="en">English</a><a href="../ar/" hreflang="ar" lang="ar">العربية</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="./" hreflang="ko" lang="ko" aria-current="page">한국어</a><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></nav><!-- /langs -->
+    <small>MIT 라이선스. Cladx Switcher는 독립 프로젝트로, Anthropic과 제휴하거나 Anthropic의 승인을 받지 않았습니다. “Claude”는 Anthropic, PBC의 상표입니다.</small>
+  </div>
+</footer>
+<!-- scripts -->
+<script src="../vendor/gsap.min.js" defer></script>
+<script src="../vendor/ScrollTrigger.min.js" defer></script>
+<script src="../vendor/lenis.min.js" defer></script>
+<script src="../site.js" defer></script>
+<!-- /scripts -->
+</body>
+</html>

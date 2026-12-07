@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-Hans" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cladx Switcher：在 Windows 上同时使用多个 Claude 账号</title>
+<meta name="description" content="免费开源的 Windows 应用：并排打开多个 Claude Desktop 账号，显示每个账号的 5 小时上限和每周上限，并在一个账号用完时把 Claude Code 会话迁移到另一个账号。">
+<link rel="canonical" href="https://tevadyt.github.io/cladx-switcher/zh/">
+<link rel="alternate" hreflang="en" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" hreflang="ar" href="https://tevadyt.github.io/cladx-switcher/ar/">
+<link rel="alternate" hreflang="de" href="https://tevadyt.github.io/cladx-switcher/de/">
+<link rel="alternate" hreflang="es" href="https://tevadyt.github.io/cladx-switcher/es/">
+<link rel="alternate" hreflang="fr" href="https://tevadyt.github.io/cladx-switcher/fr/">
+<link rel="alternate" hreflang="ja" href="https://tevadyt.github.io/cladx-switcher/ja/">
+<link rel="alternate" hreflang="ko" href="https://tevadyt.github.io/cladx-switcher/ko/">
+<link rel="alternate" hreflang="pt-BR" href="https://tevadyt.github.io/cladx-switcher/pt/">
+<link rel="alternate" hreflang="ru" href="https://tevadyt.github.io/cladx-switcher/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tevadyt.github.io/cladx-switcher/zh/">
+<link rel="alternate" hreflang="x-default" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" type="text/plain" title="llms.txt" href="../llms.txt">
+<link rel="icon" type="image/png" href="../images/favicon-48.png">
+<link rel="apple-touch-icon" href="../images/emblem-192.png">
+<link rel="stylesheet" href="../site.css">
+<meta name="theme-color" content="#0b090b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cladx Switcher">
+<meta property="og:title" content="Cladx Switcher：所有 Claude 账号，一个切换器">
+<meta property="og:description" content="在 Windows 上同时打开多个 Claude Desktop 账号，查看每个 5 小时上限和每周上限，账号用完时 Claude Code 也能继续工作。免费且开源。">
+<meta property="og:url" content="https://tevadyt.github.io/cladx-switcher/zh/">
+<meta property="og:image" content="https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://tevadyt.github.io/cladx-switcher/#app",
+      "name": "Cladx Switcher",
+      "alternateName": "cladx",
+      "description": "免费开源的 Windows 应用，在各自隔离的配置文件中并排运行多个 Claude Desktop 账号，显示每个账号的 5 小时上限、每周上限和重置时间，并在一个账号达到上限时把 Claude Code 会话迁移到另一个账号。",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "1.0.4",
+      "dateModified": "2026-12-07",
+      "inLanguage": [
+        "en",
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "pt",
+        "ru",
+        "zh"
+      ],
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://tevadyt.github.io/cladx-switcher/",
+      "downloadUrl": "https://github.com/TevadYt/cladx-switcher/releases/latest",
+      "softwareRequirements": "Windows 10 或 11（64 位）和 Claude Desktop 应用。会话功能需要 Claude Code。",
+      "image": "https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg",
+      "sameAs": [
+        "https://github.com/TevadYt/cladx-switcher"
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/zh/#page",
+      "url": "https://tevadyt.github.io/cladx-switcher/zh/",
+      "name": "Cladx Switcher：在 Windows 上同时使用多个 Claude 账号",
+      "inLanguage": "zh-Hans",
+      "about": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#app"
+      },
+      "isPartOf": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#site"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/zh/#faq",
+      "inLanguage": "zh-Hans",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "如何在 Windows 上同时使用多个 Claude 账号？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "安装 Cladx Switcher，点击 添加账号，在新窗口中登录一次。每个账号都有自己独立隔离的 Claude Desktop 配置文件，因此它们会并排保持打开和登录状态。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude 提示“usage limit reached”时会怎样？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cladx Switcher 会显示你的哪个账号余量最多。对于 Claude Code，它可以把会话迁移过去：作为同一段对话、无需复制任何内容，或者作为精简摘要（约减少 95% 的 token），也可以交给自动驾驶完成。那个账号的窗口会自动打开它。旧会话会保留，你也可以选择归档。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "能看到 Claude 上限什么时候重置吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。每个账号都会显示 5 小时和每周用量、精确的重置时间、两周的历史记录，以及按当前节奏这一周是否够用。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "它会让我退出 Claude Desktop 吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "不会。你当前登录的账号保留为 Main 账号，只读不写。每个添加的账号都会像正常安装一样保持登录。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "它支持 Claude Code 吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "支持。它会列出你的 Claude Code 会话，在账号之间迁移它们，统计它们的 token，并为 Claude Code 的状态栏提供 cladx statusline 命令。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "安全吗？会把我的数据发到别处吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只为自己与 claude.ai 通信。登录数据从不记录或导出，源代码也是公开的。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "为什么 Windows 提示“Windows 已保护你的电脑”？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "安装程序是新的，还没有代码签名，所以 Windows SmartScreen 不认识它。选择 更多信息，然后点 仍要运行。源代码和每个下载的 SHA-256 校验值都发布在 GitHub 上。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "免费吗？能在 macOS 或 Linux 上用吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "免费，采用 MIT 许可证。只能在 Windows 10 和 11 上运行。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "像 Claude Code 这样的 AI 智能体能使用 Cladx Switcher 吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。cladx 命令会以 JSON 输出每个账号的用量，cladx 技能会教 Claude Code 和其他智能体检查哪个账号有余量，并在征得你同意后迁移会话。"
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+</svg>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+    <nav aria-label="主菜单">
+      <a href="#features">功能</a>
+      <a href="#how">使用方法</a>
+      <a href="#cli">命令行</a>
+      <a href="#faq">常见问题</a>
+      <details class="langs"><summary aria-label="语言: 中文"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-globe"/></svg><span>中文</span></summary>
+        <ul><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../ar/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../es/" hreflang="es" lang="es">Español</a></li><li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li><li><a href="../ja/" hreflang="ja" lang="ja">日本語</a></li><li><a href="../ko/" hreflang="ko" lang="ko">한국어</a></li><li><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a></li><li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li><li><a href="./" hreflang="zh-Hans" lang="zh-Hans" aria-current="page">中文</a></li></ul></details>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="hero-copy">
+      <span class="pill">免费且开源</span>
+      <h1>所有 Claude 账号，<span class="ember">同时打开。</span></h1>
+      <p>查看每个账号的 5 小时上限和每周上限，把 Claude Code 会话迁移到还有余量的账号。</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">下载 Windows 版</a>
+        <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">源代码</a>
+      </div>
+    </div>
+    <div class="hero-shot">
+      <img class="mark" src="../img/mark.webp" width="620" height="530" alt="">
+      <div class="slab">
+        <img src="../images/screenshot-main.jpg" width="1400" height="1040" fetchpriority="high" alt="打开了六个 Claude 账号的 Cladx Switcher。每张卡片显示 5 小时和每周用量圆环，顶部栏标出余量最多的账号。">
+      </div>
+    </div>
+  </div>
+  <ul class="chips">
+    <li><img class="i" src="../img/icons/layers.webp" width="34" height="34" alt="">所有账号同时打开</li>
+    <li><img class="i" src="../img/icons/clock.webp" width="34" height="34" alt="">5 小时上限与每周上限</li>
+    <li><img class="i" src="../img/icons/swap.webp" width="34" height="34" alt="">迁移会话</li>
+  </ul>
+
+  <section id="what" class="band" aria-labelledby="what-h">
+    <div class="wrap what">
+      <div>
+        <div class="head"><h2 id="what-h">Cladx Switcher 是什么？</h2></div>
+        <div class="lead">
+          <p><strong>Cladx Switcher 是一款免费开源的 Windows 应用，为使用不止一个 Claude 账号的人而做。</strong>Claude Desktop 一次只能运行一个账号。Cladx Switcher 为每个账号提供独立隔离的窗口，全部同时打开，并显示每个 5 小时和每周用量上限还剩多少。一个账号达到上限时，你的 Claude Code 会话会在另一个账号中继续。你当前登录的账号保留为 <strong>Main</strong> 账号，绝不会被改动。</p>
+          <p>它适合拥有多个 Claude Pro、Max 或 Team 账号的人（工作和个人，或每个客户一个），也适合在任务中途一再遇到“usage limit reached”的 Claude Code 用户。</p>
+        </div>
+      </div>
+      <img src="../img/accounts.webp" width="1600" height="900" loading="lazy" alt="六扇密封的玻璃窗并排排列，每个账号一扇，Main 账号标有盾牌">
+    </div>
+  </section>
+
+  <section id="features" class="band" aria-labelledby="limits-h">
+    <div class="wrap">
+      <div class="head">
+        <p class="tag">上限</p>
+        <h2 id="limits-h">每个上限，都在用完之前看到</h2>
+        <p>每个账号的 5 小时和每周圆环实时更新，并显示精确的重置时间。两周的历史记录告诉你，按当前节奏这一周够不够用。</p>
+      </div>
+      <div class="limits">
+        <div class="frame"><img src="../images/forecast.jpg" width="1600" height="900" loading="lazy" alt="最近两周的用量记录和本周剩余时间的预测"></div>
+        <ul class="stats" aria-label="一个账号的示例读数">
+          <li class="stat"><span class="ring" style="--p:27"></span><p><span class="k">5 小时</span><span class="v">27%</span></p></li>
+          <li class="stat"><span class="ring" style="--p:16"></span><p><span class="k">每周</span><span class="v">16%</span></p></li>
+          <li class="stat"><img class="i clock" src="../img/icons/clock.webp" width="66" height="66" alt=""><p><span class="k">重置倒计时</span><span class="v">2 小时 14 分</span></p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="relay" class="band" aria-labelledby="relay-h">
+    <div class="wrap split">
+      <div class="frame"><img src="../images/relay.jpg" width="1600" height="900" loading="lazy" alt="把 Claude Code 会话从 PRO 账号迁移到 ULTRA 账号"></div>
+      <div>
+        <p class="tag">接力</p>
+        <h2 id="relay-h">一个账号用完，下一个接着上</h2>
+        <p>Claude Code 因“usage limit reached”停下时，Cladx Switcher 会把会话迁移到有余量的账号，你可以接着干。</p>
+        <ul class="features">
+          <li><span class="icon"><img class="i" src="../img/icons/swap.webp" width="40" height="40" alt=""></span><h3>迁移会话</h3>
+            <p>无需复制任何内容，在同一段对话中继续；或者发送一份精简摘要（约减少 95% 的 token）。那个账号的窗口会自动打开它。旧会话可以保留，也可以归档，免得你在错误的地方继续。</p></li>
+          <li><span class="icon"><img class="i" src="../img/icons/auto.webp" width="40" height="40" alt=""></span><h3>自动驾驶</h3>
+            <p>让它自动把停下的会话迁移到最合适的账号，或者先问你，或者保持关闭。</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="more" class="band" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="head"><h2 id="more-h">它还能做的事</h2></div>
+      <div class="bento">
+        <article class="tile">
+          <img src="../images/tokens.jpg" width="1600" height="900" loading="lazy" alt="最近 7 天每个账号的 token 用量，以及合计和按 API 价格计算的费用">
+          <div><h3>每个账号的 token 用量</h3><p>今天、7 天、30 天或全部时间，并给出按 API 价格折算的费用。统计在你的电脑上完成。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/warmup.jpg" width="1600" height="900" loading="lazy" alt="预热设置：每天的时间和参与的账号">
+          <div><h3>预热</h3><p>在你选定的时间，每个选中的账号发送一条很短的消息，等你开始工作时，它的 5 小时窗口已经在计时了。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/search.jpg" width="1600" height="900" loading="lazy" alt="在多个 Claude 账号中搜索对话">
+          <div><h3>搜索所有对话</h3><p>凭对话中的一个词，在任意账号里找到它，然后打开或迁移。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/work-modes.jpg" width="1600" height="900" loading="lazy" alt="工作模式：一键打开一组账号">
+          <div><h3>工作模式</h3><p>一键打开一组账号，并把项目文件夹绑定到应当继续该项目的账号。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/pin-lock.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>PIN 锁与备份</h3><p>用一个永远不离开你电脑的 PIN 锁住应用。设置可以导出和导入。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/floating-bar.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>悬浮条和快捷键</h3><p>始终置顶的悬浮条、托盘菜单，以及在任何应用中调出任意账号的 <kbd translate="no">Ctrl</kbd>+<kbd translate="no">Alt</kbd>+<kbd translate="no">1</kbd>…<kbd translate="no">9</kbd>。</p></div>
+        </article>
+      </div>
+      <p class="also">应用里还有：可选的共享会话库、账号之间的设置同步、接近上限和登录提醒、任务栏上每个账号各自的颜色，以及包括阿拉伯语在内的 10 种语言。</p>
+    </div>
+  </section>
+
+  <section id="how" class="band" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="how-h">一分钟完成设置</h2>
+        <p>不需要管理员权限。</p>
+      </div>
+      <ol class="steps">
+        <li><h3>安装</h3><p>从最新版本下载 <code translate="no">CladxSwitcher-Setup-1.0.4.exe</code> 并运行。它只为你自己安装，并在开始菜单中添加快捷方式。</p></li>
+        <li><h3>添加账号</h3><p>点击 <strong>添加账号</strong>，在它的窗口中登录一次。它会保持登录，存放在自己独立隔离的 Claude Desktop 配置文件中。</p></li>
+        <li><h3>关注上限</h3><p>每个账号都显示 5 小时和每周用量以及重置时间，并标出余量最多的账号。</p></li>
+        <li><h3>继续工作</h3><p>一个账号用完时，把 Claude Code 会话迁移到另一个账号，或者交给自动驾驶。</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="compare" class="band" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="compare-h">在一台电脑上使用多个 Claude 账号的方法</h2>
+        <p>Claude Desktop 一次只保持一个账号登录。下面是常见的几种办法。</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">功能</th><th scope="col">Cladx Switcher</th><th scope="col">退出后重新登录</th><th scope="col">在多个浏览器配置文件中用 claude.ai</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">所有账号同时打开</th><td class="yes">支持</td><td class="no">不支持</td><td class="yes">支持，在浏览器中</td></tr>
+            <tr><th scope="row">使用 Claude Desktop 应用</th><td class="yes">支持</td><td class="yes">支持</td><td class="no">不支持</td></tr>
+            <tr><th scope="row">在一个视图中查看所有账号的 5 小时和每周上限</th><td class="yes">支持</td><td class="no">不支持</td><td class="no">不支持</td></tr>
+            <tr><th scope="row">把 Claude Code 会话迁移到另一个账号</th><td class="yes">支持</td><td class="no">不支持</td><td class="no">不支持</td></tr>
+            <tr><th scope="row">价格</th><td class="yes">免费（MIT）</td><td class="yes">免费</td><td class="yes">免费</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">你的 Claude 订阅不受影响。Anthropic 的<a href="https://www.anthropic.com/legal/consumer-terms">消费者条款</a>和<a href="https://www.anthropic.com/legal/aup">使用政策</a>适用于每个账号。</p>
+    </div>
+  </section>
+
+  <section id="cli" class="band" aria-labelledby="cli-h">
+    <div class="wrap">
+      <div class="cli">
+        <div class="head">
+          <h2 id="cli-h">命令行与 AI 智能体</h2>
+          <p><code translate="no">cladx</code> 命令可以读取和迁移与应用中相同的内容。<code translate="no">list</code>、<code translate="no">best</code>、<code translate="no">sessions</code>、<code translate="no">tokens</code>、<code translate="no">share</code> 和 <code translate="no">warmup status</code> 加上 <code translate="no">--json</code> 会输出 JSON，其中不含 token 或电子邮件地址。用法示例见 <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">INTEGRATIONS.md</a>。</p>
+        </div>
+        <div class="term">
+          <div class="term-bar"><img class="i" src="../img/icons/term.webp" width="20" height="20" alt="">cladx</div>
+<pre translate="no"><code><span class="p">&gt;</span> cladx list | best | switch &lt;n|name|best&gt;
+<span class="p">&gt;</span> cladx sessions | relay &lt;last|n&gt; --to &lt;n|name|best|auto&gt; [--full-copy] [--archive]
+<span class="p">&gt;</span> cladx tokens [--period today|7d|30d|all]
+<span class="p">&gt;</span> cladx parallel "task 1" "task 2" [--dry-run]   <span class="c"># 每个账号一个任务，并行运行</span>
+<span class="p">&gt;</span> cladx warmup now|schedule|unschedule|status
+<span class="p">&gt;</span> cladx statusline   <span class="c"># 为 Claude Code 状态栏输出一行</span></code></pre>
+        </div>
+      </div>
+      <dl id="agents" class="agents">
+        <div><dt>cladx skill</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">skills/cladx/SKILL.md</a> 教 Claude Code、Codex 或 Cursor 判断哪个账号有余量、上限何时重置，以及如何在征得你同意后迁移会话。</dd></div>
+        <div><dt>AGENTS.md</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md">给处理代码的智能体的指南</a>：项目结构、如何运行和测试，以及每次改动都遵守的规则。</dd></div>
+        <div><dt>llms.txt</dt><dd><a href="../llms.txt">一页概要</a>，以及<a href="../llms-full.txt">合为一个文件的全部文档</a>，均为纯文本。</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="privacy" class="band" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="head"><h2 id="privacy-h">隐私与安全</h2></div>
+      <div class="privacy">
+        <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="账号卡片安全地放在玻璃罩下，前面有一面盾牌；任何东西都不会外流">
+        <dl class="promises">
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">仅在本地</dt><dd>没有遥测，也没有我们自己的服务器。每个账号只为自己与 claude.ai 通信。</dd></div>
+          <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">凭据不外流</dt><dd>登录数据从不打印、记录或导出。</dd></div>
+          <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main 受到保护</dt><dd>你原来的 Claude Desktop 配置文件只读不写。</dd></div>
+          <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">开源</dt><dd>每一行代码都在 <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a> 上，每个下载都附有 SHA-256 校验值。</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="band" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="head"><h2 id="faq-h">常见问题</h2></div>
+      <div class="faq-list">
+        <details open><summary><h3>如何在 Windows 上同时使用多个 Claude 账号？</h3></summary>
+          <div><p>安装 Cladx Switcher，点击 <strong>添加账号</strong>，在新窗口中登录一次。每个账号都有自己独立隔离的 Claude Desktop 配置文件，因此它们会并排保持打开和登录状态。</p></div></details>
+        <details><summary><h3>Claude 提示“usage limit reached”时会怎样？</h3></summary>
+          <div><p>Cladx Switcher 会显示你的哪个账号余量最多。对于 Claude Code，它可以把会话迁移过去：作为同一段对话、无需复制任何内容，或者作为精简摘要（约减少 95% 的 token），也可以交给自动驾驶完成。那个账号的窗口会自动打开它。旧会话会保留，你也可以选择归档。</p></div></details>
+        <details><summary><h3>能看到 Claude 上限什么时候重置吗？</h3></summary>
+          <div><p>可以。每个账号都会显示 5 小时和每周用量、精确的重置时间、两周的历史记录，以及按当前节奏这一周是否够用。</p></div></details>
+        <details><summary><h3>它会让我退出 Claude Desktop 吗？</h3></summary>
+          <div><p>不会。你当前登录的账号保留为 Main 账号，只读不写。每个添加的账号都会像正常安装一样保持登录。</p></div></details>
+        <details><summary><h3>它支持 Claude Code 吗？</h3></summary>
+          <div><p>支持。它会列出你的 Claude Code 会话，在账号之间迁移它们，统计它们的 token，并为 Claude Code 的状态栏提供 <code translate="no">cladx statusline</code> 命令。</p></div></details>
+        <details><summary><h3>安全吗？会把我的数据发到别处吗？</h3></summary>
+          <div><p>一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只为自己与 claude.ai 通信。登录数据从不记录或导出，源代码也是公开的。</p></div></details>
+        <details><summary><h3>为什么 Windows 提示“Windows 已保护你的电脑”？</h3></summary>
+          <div><p>安装程序是新的，还没有代码签名，所以 Windows SmartScreen 不认识它。选择 <strong>更多信息</strong>，然后点 <strong>仍要运行</strong>。源代码和每个下载的 SHA-256 校验值都发布在 GitHub 上。</p></div></details>
+        <details><summary><h3>免费吗？能在 macOS 或 Linux 上用吗？</h3></summary>
+          <div><p>免费，采用 MIT 许可证。只能在 Windows 10 和 11 上运行。</p></div></details>
+        <details><summary><h3>像 Claude Code 这样的 AI 智能体能使用 Cladx Switcher 吗？</h3></summary>
+          <div><p>可以。<code translate="no">cladx</code> 命令会以 JSON 输出每个账号的用量，<a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">cladx 技能</a>会教 Claude Code 和其他智能体检查哪个账号有余量，并在征得你同意后迁移会话。</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="band" aria-labelledby="download-h">
+    <div class="wrap">
+      <div class="cta">
+        <img src="../img/mark.webp" width="620" height="530" loading="lazy" alt="">
+        <div>
+          <h2 id="download-h">所有 Claude 账号，一个切换器。</h2>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">下载 Windows 版</a>
+            <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">源代码</a>
+          </div>
+          <p>版本 1.0.4，更新于 <time datetime="2026-12-07">2026年12月7日</time>。需要 Windows 10 或 11（64 位）和 Claude Desktop 应用，会话功能还需要 Claude Code。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+      <nav aria-label="页脚">
+        <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/releases">版本发布</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">集成</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/security/policy">安全</a>
+        <a href="../llms.txt">llms.txt</a>
+      </nav>
+    </div>
+    <!-- langs --><nav class="foot-langs" aria-label="语言"><a href="../" hreflang="en" lang="en">English</a><a href="../ar/" hreflang="ar" lang="ar">العربية</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="./" hreflang="zh-Hans" lang="zh-Hans" aria-current="page">中文</a></nav><!-- /langs -->
+    <small>MIT 许可证。Cladx Switcher 是独立项目，与 Anthropic 无关联，也未获其认可。“Claude”是 Anthropic, PBC 的商标。</small>
+  </div>
+</footer>
+<!-- scripts -->
+<script src="../vendor/gsap.min.js" defer></script>
+<script src="../vendor/ScrollTrigger.min.js" defer></script>
+<script src="../vendor/lenis.min.js" defer></script>
+<script src="../site.js" defer></script>
+<!-- /scripts -->
+</body>
+</html>

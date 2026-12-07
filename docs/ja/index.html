@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ja" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cladx Switcher：Windows で複数の Claude アカウントを同時に使う</title>
+<meta name="description" content="複数の Claude Desktop アカウントを並べて同時に開き、各アカウントの 5 時間と週の使用上限を表示し、上限に達したら Claude Code のセッションを別のアカウントへ移す、無料のオープンソース Windows アプリ。">
+<link rel="canonical" href="https://tevadyt.github.io/cladx-switcher/ja/">
+<link rel="alternate" hreflang="en" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" hreflang="ar" href="https://tevadyt.github.io/cladx-switcher/ar/">
+<link rel="alternate" hreflang="de" href="https://tevadyt.github.io/cladx-switcher/de/">
+<link rel="alternate" hreflang="es" href="https://tevadyt.github.io/cladx-switcher/es/">
+<link rel="alternate" hreflang="fr" href="https://tevadyt.github.io/cladx-switcher/fr/">
+<link rel="alternate" hreflang="ja" href="https://tevadyt.github.io/cladx-switcher/ja/">
+<link rel="alternate" hreflang="ko" href="https://tevadyt.github.io/cladx-switcher/ko/">
+<link rel="alternate" hreflang="pt-BR" href="https://tevadyt.github.io/cladx-switcher/pt/">
+<link rel="alternate" hreflang="ru" href="https://tevadyt.github.io/cladx-switcher/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tevadyt.github.io/cladx-switcher/zh/">
+<link rel="alternate" hreflang="x-default" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" type="text/plain" title="llms.txt" href="../llms.txt">
+<link rel="icon" type="image/png" href="../images/favicon-48.png">
+<link rel="apple-touch-icon" href="../images/emblem-192.png">
+<link rel="stylesheet" href="../site.css">
+<meta name="theme-color" content="#0b090b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cladx Switcher">
+<meta property="og:title" content="Cladx Switcher：すべての Claude アカウントを、ひとつのスイッチャーで">
+<meta property="og:description" content="Windows で複数の Claude Desktop アカウントを同時に開き、5 時間と週の上限をすべて確認。アカウントが上限に達しても Claude Code を続けられます。無料・オープンソース。">
+<meta property="og:url" content="https://tevadyt.github.io/cladx-switcher/ja/">
+<meta property="og:image" content="https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://tevadyt.github.io/cladx-switcher/#app",
+      "name": "Cladx Switcher",
+      "alternateName": "cladx",
+      "description": "複数の Claude Desktop アカウントをそれぞれ独立したプロファイルで並べて開き、各アカウントの 5 時間と週の使用上限とリセット時刻を表示し、上限に達したアカウントから Claude Code のセッションを別のアカウントへ移す、無料のオープンソース Windows アプリ。",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "1.0.4",
+      "dateModified": "2026-12-07",
+      "inLanguage": [
+        "en",
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "pt",
+        "ru",
+        "zh"
+      ],
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://tevadyt.github.io/cladx-switcher/",
+      "downloadUrl": "https://github.com/TevadYt/cladx-switcher/releases/latest",
+      "softwareRequirements": "Windows 10 または 11（64 ビット）と Claude Desktop アプリ。セッション機能には Claude Code。",
+      "image": "https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg",
+      "sameAs": [
+        "https://github.com/TevadYt/cladx-switcher"
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/ja/#page",
+      "url": "https://tevadyt.github.io/cladx-switcher/ja/",
+      "name": "Cladx Switcher：Windows で複数の Claude アカウントを同時に使う",
+      "inLanguage": "ja",
+      "about": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#app"
+      },
+      "isPartOf": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#site"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/ja/#faq",
+      "inLanguage": "ja",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Windows で複数の Claude アカウントを同時に使うには？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cladx Switcher をインストールし、アカウントを追加 を押して、新しいウィンドウで一度サインインします。アカウントごとに独立した Claude Desktop プロファイルが用意されるので、すべてが並んで開いたまま、サインインした状態を保ちます。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude に「usage limit reached」と表示されたらどうなりますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cladx Switcher は、どのアカウントに最も余裕があるかを表示します。Claude Code なら、何もコピーせずに同じ会話として、またはコンパクトな要約（トークンを約 95% 削減）としてセッションをそこへ移せ、オートパイロットに任せることもできます。移動先のアカウントのウィンドウが自動でそれを開きます。元のセッションは残るか、選べばアーカイブされます。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude の上限がいつリセットされるか確認できますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "はい。各アカウントに 5 時間と週の使用量、正確なリセット時刻、2 週間の履歴、そして今のペースで週が持つかどうかが表示されます。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude Desktop からサインアウトされますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "いいえ。今のサインインは Main アカウントとして残り、読み取るだけで書き込みません。追加した各アカウントも、通常のインストールと同じようにサインインしたままです。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude Code で使えますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "はい。Claude Code のセッションを一覧表示し、アカウント間で移し、トークンを数え、Claude Code のステータスライン用に cladx statusline コマンドを追加します。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "安全ですか？データをどこかに送りますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "すべてお使いの PC 上で動きます。テレメトリーも独自のサーバーもなく、各アカウントは自分の分だけ claude.ai と通信します。サインイン情報を記録やエクスポートすることはなく、ソースコードも公開されています。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Windows に「Windows によって PC が保護されました」と表示されるのはなぜですか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "インストーラーが新しく、まだコード署名されていないため、Windows SmartScreen が認識していないからです。詳細情報 を選び、実行 を押してください。ソースコードと各ダウンロードの SHA-256 は GitHub で公開しています。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "無料ですか？macOS や Linux でも動きますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "無料で、MIT ライセンスです。動作するのは Windows 10 と 11 のみです。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Claude Code のような AI エージェントは Cladx Switcher を使えますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "はい。cladx コマンドは各アカウントの使用量を JSON で出力し、cladx スキルは Claude Code などのエージェントに、どのアカウントに余裕があるかを確認し、確認を取ってからセッションを移す方法を教えます。"
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+</svg>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+    <nav aria-label="メイン">
+      <a href="#features">機能</a>
+      <a href="#how">使い方</a>
+      <a href="#cli">コマンドライン</a>
+      <a href="#faq">よくある質問</a>
+      <details class="langs"><summary aria-label="言語: 日本語"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-globe"/></svg><span>日本語</span></summary>
+        <ul><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../ar/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../es/" hreflang="es" lang="es">Español</a></li><li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li><li><a href="./" hreflang="ja" lang="ja" aria-current="page">日本語</a></li><li><a href="../ko/" hreflang="ko" lang="ko">한국어</a></li><li><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a></li><li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></li></ul></details>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="hero-copy">
+      <span class="pill">無料・オープンソース</span>
+      <h1>すべての Claude アカウントを、<span class="ember">同時に開く。</span></h1>
+      <p>アカウントごとの 5 時間と週の上限を確認し、Claude Code のセッションを余裕のあるアカウントへ移せます。</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">Windows 版をダウンロード</a>
+        <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">ソースコード</a>
+      </div>
+    </div>
+    <div class="hero-shot">
+      <img class="mark" src="../img/mark.webp" width="620" height="530" alt="">
+      <div class="slab">
+        <img src="../images/screenshot-main.jpg" width="1400" height="1040" fetchpriority="high" alt="6 つの Claude アカウントを開いた Cladx Switcher。各カードに 5 時間と週の使用量のリングが表示され、上部のバーに最も余裕のあるアカウントが示されています。">
+      </div>
+    </div>
+  </div>
+  <ul class="chips">
+    <li><img class="i" src="../img/icons/layers.webp" width="34" height="34" alt="">全アカウントを同時に開く</li>
+    <li><img class="i" src="../img/icons/clock.webp" width="34" height="34" alt="">5 時間と週の上限</li>
+    <li><img class="i" src="../img/icons/swap.webp" width="34" height="34" alt="">セッションの移動</li>
+  </ul>
+
+  <section id="what" class="band" aria-labelledby="what-h">
+    <div class="wrap what">
+      <div>
+        <div class="head"><h2 id="what-h">Cladx Switcher とは？</h2></div>
+        <div class="lead">
+          <p><strong>Cladx Switcher は、複数の Claude アカウントを使う人のための、無料のオープンソース Windows アプリです。</strong>Claude Desktop は一度に 1 つのアカウントしか開けません。Cladx Switcher は各アカウントに独立したウィンドウを用意してすべて同時に開き、5 時間と週の使用上限がそれぞれどれだけ残っているかを表示します。あるアカウントが上限に達したら、Claude Code のセッションは別のアカウントで続きます。今サインインしているアカウントは <strong>Main</strong> としてそのまま残り、一切変更されません。</p>
+          <p>Claude Pro、Max、Team のアカウントを複数持つ人（仕事用と個人用、あるいはクライアントごと）や、作業の途中で何度も「usage limit reached」に当たる Claude Code ユーザーのためのアプリです。</p>
+        </div>
+      </div>
+      <img src="../img/accounts.webp" width="1600" height="900" loading="lazy" alt="アカウントごとに 1 つずつ並んだ 6 枚の密閉されたガラス窓。Main には盾の印">
+    </div>
+  </section>
+
+  <section id="features" class="band" aria-labelledby="limits-h">
+    <div class="wrap">
+      <div class="head">
+        <p class="tag">上限</p>
+        <h2 id="limits-h">すべての上限を、尽きる前に</h2>
+        <p>各アカウントの 5 時間と週のリングをリアルタイムで表示し、正確なリセット時刻もわかります。2 週間の履歴から、今のペースで週が持つかどうかがわかります。</p>
+      </div>
+      <div class="limits">
+        <div class="frame"><img src="../images/forecast.jpg" width="1600" height="900" loading="lazy" alt="直近 2 週間の使用履歴と、週の残りの予測"></div>
+        <ul class="stats" aria-label="1 つのアカウントの表示例">
+          <li class="stat"><span class="ring" style="--p:27"></span><p><span class="k">5 時間</span><span class="v">27%</span></p></li>
+          <li class="stat"><span class="ring" style="--p:16"></span><p><span class="k">週</span><span class="v">16%</span></p></li>
+          <li class="stat"><img class="i clock" src="../img/icons/clock.webp" width="66" height="66" alt=""><p><span class="k">リセットまで</span><span class="v">2 時間 14 分</span></p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="relay" class="band" aria-labelledby="relay-h">
+    <div class="wrap split">
+      <div class="frame"><img src="../images/relay.jpg" width="1600" height="900" loading="lazy" alt="PRO アカウントから ULTRA アカウントへ Claude Code のセッションを移しているところ"></div>
+      <div>
+        <p class="tag">引き継ぎ</p>
+        <h2 id="relay-h">あるアカウントが尽きたら、次のアカウントが引き継ぐ</h2>
+        <p>Claude Code が「usage limit reached」で止まっても、Cladx Switcher が余裕のあるアカウントへセッションを移すので、そのまま続けられます。</p>
+        <ul class="features">
+          <li><span class="icon"><img class="i" src="../img/icons/swap.webp" width="40" height="40" alt=""></span><h3>セッションの移動</h3>
+            <p>何もコピーせずに同じ会話を続けるか、コンパクトな要約（トークンを約 95% 削減）を送ります。移動先のアカウントのウィンドウが自動でそれを開きます。元のセッションはそのまま残すか、アーカイブして、間違った場所で続けてしまうのを防ぎます。</p></li>
+          <li><span class="icon"><img class="i" src="../img/icons/auto.webp" width="40" height="40" alt=""></span><h3>オートパイロット</h3>
+            <p>止まったセッションを最適なアカウントへ自動で移すか、先に確認するか、オフにしておくかを選べます。</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="more" class="band" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="head"><h2 id="more-h">ほかにもできること</h2></div>
+      <div class="bento">
+        <article class="tile">
+          <img src="../images/tokens.jpg" width="1600" height="900" loading="lazy" alt="直近 7 日間のアカウントごとのトークン使用量と、その合計と API 料金換算のコスト">
+          <div><h3>アカウントごとのトークン使用量</h3><p>今日、7 日、30 日、全期間で集計し、API 料金に換算したコストも表示。集計はお使いの PC 上で行います。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/warmup.jpg" width="1600" height="900" loading="lazy" alt="ウォームアップの設定：毎日の時刻と対象のアカウント">
+          <div><h3>ウォームアップ</h3><p>指定した時刻に、選んだアカウントがそれぞれごく短いメッセージを送ります。作業を始めるときには 5 時間の枠がすでに動き出しています。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/search.jpg" width="1600" height="900" loading="lazy" alt="複数の Claude アカウントにまたがる会話の検索">
+          <div><h3>すべての会話を検索</h3><p>会話の中の単語から、どのアカウントの会話でも見つけて、開いたり移したりできます。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/work-modes.jpg" width="1600" height="900" loading="lazy" alt="作業モード：アカウントのグループをワンクリックで開く">
+          <div><h3>作業モード</h3><p>アカウントのグループをワンクリックで開き、プロジェクトフォルダーを続きを担当するアカウントに結び付けられます。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/pin-lock.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>PIN ロックとバックアップ</h3><p>PC の外に出ることのない PIN でアプリをロック。設定はエクスポートとインポートができます。</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/floating-bar.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>フローティングバーとショートカット</h3><p>常に最前面に表示されるバー、トレイメニュー、そしてどのアプリからでも任意のアカウントを呼び出せる <kbd translate="no">Ctrl</kbd>+<kbd translate="no">Alt</kbd>+<kbd translate="no">1</kbd>…<kbd translate="no">9</kbd>。</p></div>
+        </article>
+      </div>
+      <p class="also">アプリにはほかにも、任意の共有セッションライブラリ、アカウント間の設定同期、上限間近とサインインのリマインダー、タスクバーでのアカウントごとの色分け、アラビア語を含む 10 言語があります。</p>
+    </div>
+  </section>
+
+  <section id="how" class="band" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="how-h">1 分でセットアップ</h2>
+        <p>管理者権限は不要です。</p>
+      </div>
+      <ol class="steps">
+        <li><h3>インストール</h3><p>最新リリースから <code translate="no">CladxSwitcher-Setup-1.0.4.exe</code> をダウンロードして実行します。自分のユーザーだけにインストールされ、スタートメニューにショートカットが追加されます。</p></li>
+        <li><h3>アカウントを追加</h3><p><strong>アカウントを追加</strong> を押し、開いたウィンドウで一度サインインします。独立した Claude Desktop プロファイルで、サインインしたままになります。</p></li>
+        <li><h3>上限を確認</h3><p>各アカウントに 5 時間と週の使用量、リセット時刻が表示されます。最も余裕のあるアカウントがひと目でわかります。</p></li>
+        <li><h3>そのまま続ける</h3><p>アカウントが上限に達したら、Claude Code のセッションを別のアカウントへ移すか、オートパイロットに任せます。</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="compare" class="band" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="compare-h">1 台の PC で複数の Claude アカウントを使う方法</h2>
+        <p>Claude Desktop は一度に 1 つのアカウントしかサインインできません。よくある回避策を比べました。</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">機能</th><th scope="col">Cladx Switcher</th><th scope="col">サインアウトしてサインインし直す</th><th scope="col">複数のブラウザープロファイルで claude.ai</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">すべてのアカウントを同時に開く</th><td class="yes">あり</td><td class="no">なし</td><td class="yes">あり（ブラウザー内）</td></tr>
+            <tr><th scope="row">Claude Desktop アプリを使う</th><td class="yes">あり</td><td class="yes">あり</td><td class="no">なし</td></tr>
+            <tr><th scope="row">全アカウントの 5 時間と週の上限をひと目で確認</th><td class="yes">あり</td><td class="no">なし</td><td class="no">なし</td></tr>
+            <tr><th scope="row">Claude Code のセッションを別のアカウントへ移す</th><td class="yes">あり</td><td class="no">なし</td><td class="no">なし</td></tr>
+            <tr><th scope="row">料金</th><td class="yes">無料（MIT）</td><td class="yes">無料</td><td class="yes">無料</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Claude のサブスクリプションはそのままです。各アカウントには Anthropic の<a href="https://www.anthropic.com/legal/consumer-terms">消費者向け利用規約</a>と<a href="https://www.anthropic.com/legal/aup">利用ポリシー</a>が適用されます。</p>
+    </div>
+  </section>
+
+  <section id="cli" class="band" aria-labelledby="cli-h">
+    <div class="wrap">
+      <div class="cli">
+        <div class="head">
+          <h2 id="cli-h">コマンドラインと AI エージェント</h2>
+          <p><code translate="no">cladx</code> コマンドは、アプリと同じものを読み取り、移動できます。<code translate="no">list</code>、<code translate="no">best</code>、<code translate="no">sessions</code>、<code translate="no">tokens</code>、<code translate="no">share</code>、<code translate="no">warmup status</code> は <code translate="no">--json</code> で JSON を出力し、トークンやメールアドレスは含みません。使い方の例は <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">INTEGRATIONS.md</a> にあります。</p>
+        </div>
+        <div class="term">
+          <div class="term-bar"><img class="i" src="../img/icons/term.webp" width="20" height="20" alt="">cladx</div>
+<pre translate="no"><code><span class="p">&gt;</span> cladx list | best | switch &lt;n|name|best&gt;
+<span class="p">&gt;</span> cladx sessions | relay &lt;last|n&gt; --to &lt;n|name|best|auto&gt; [--full-copy] [--archive]
+<span class="p">&gt;</span> cladx tokens [--period today|7d|30d|all]
+<span class="p">&gt;</span> cladx parallel "task 1" "task 2" [--dry-run]   <span class="c"># アカウントごとに 1 タスクを並行実行</span>
+<span class="p">&gt;</span> cladx warmup now|schedule|unschedule|status
+<span class="p">&gt;</span> cladx statusline   <span class="c"># Claude Code のステータスライン用の 1 行</span></code></pre>
+        </div>
+      </div>
+      <dl id="agents" class="agents">
+        <div><dt>cladx skill</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">skills/cladx/SKILL.md</a> は、Claude Code、Codex、Cursor に、どのアカウントに余裕があるか、上限がいつリセットされるか、そして確認を取ってからセッションを移す方法を教えます。</dd></div>
+        <div><dt>AGENTS.md</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md">コードを扱うエージェント向けのガイド</a>：構成、実行とテストの方法、すべての変更が守るルール。</dd></div>
+        <div><dt>llms.txt</dt><dd><a href="../llms.txt">1 ページの概要</a>と、<a href="../llms-full.txt">全ドキュメントを 1 ファイルにまとめたもの</a>（プレーンテキスト）。</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="privacy" class="band" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="head"><h2 id="privacy-h">プライバシーと安全性</h2></div>
+      <div class="privacy">
+        <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="盾の後ろ、ガラスのドームの中で守られたアカウントカード。外には何も出ていかない">
+        <dl class="promises">
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">すべてローカル</dt><dd>テレメトリーも独自のサーバーもありません。各アカウントは自分の分だけ claude.ai と通信します。</dd></div>
+          <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">認証情報は外に出ない</dt><dd>サインイン情報を表示、記録、エクスポートすることはありません。</dd></div>
+          <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main は保護されています</dt><dd>元の Claude Desktop プロファイルは読み取るだけで、書き込みません。</dd></div>
+          <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">オープンソース</dt><dd>すべてのコードを <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a> で公開し、各ダウンロードの SHA-256 も載せています。</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="band" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="head"><h2 id="faq-h">よくある質問</h2></div>
+      <div class="faq-list">
+        <details open><summary><h3>Windows で複数の Claude アカウントを同時に使うには？</h3></summary>
+          <div><p>Cladx Switcher をインストールし、<strong>アカウントを追加</strong> を押して、新しいウィンドウで一度サインインします。アカウントごとに独立した Claude Desktop プロファイルが用意されるので、すべてが並んで開いたまま、サインインした状態を保ちます。</p></div></details>
+        <details><summary><h3>Claude に「usage limit reached」と表示されたらどうなりますか？</h3></summary>
+          <div><p>Cladx Switcher は、どのアカウントに最も余裕があるかを表示します。Claude Code なら、何もコピーせずに同じ会話として、またはコンパクトな要約（トークンを約 95% 削減）としてセッションをそこへ移せ、オートパイロットに任せることもできます。移動先のアカウントのウィンドウが自動でそれを開きます。元のセッションは残るか、選べばアーカイブされます。</p></div></details>
+        <details><summary><h3>Claude の上限がいつリセットされるか確認できますか？</h3></summary>
+          <div><p>はい。各アカウントに 5 時間と週の使用量、正確なリセット時刻、2 週間の履歴、そして今のペースで週が持つかどうかが表示されます。</p></div></details>
+        <details><summary><h3>Claude Desktop からサインアウトされますか？</h3></summary>
+          <div><p>いいえ。今のサインインは Main アカウントとして残り、読み取るだけで書き込みません。追加した各アカウントも、通常のインストールと同じようにサインインしたままです。</p></div></details>
+        <details><summary><h3>Claude Code で使えますか？</h3></summary>
+          <div><p>はい。Claude Code のセッションを一覧表示し、アカウント間で移し、トークンを数え、Claude Code のステータスライン用に <code translate="no">cladx statusline</code> コマンドを追加します。</p></div></details>
+        <details><summary><h3>安全ですか？データをどこかに送りますか？</h3></summary>
+          <div><p>すべてお使いの PC 上で動きます。テレメトリーも独自のサーバーもなく、各アカウントは自分の分だけ claude.ai と通信します。サインイン情報を記録やエクスポートすることはなく、ソースコードも公開されています。</p></div></details>
+        <details><summary><h3>Windows に「Windows によって PC が保護されました」と表示されるのはなぜですか？</h3></summary>
+          <div><p>インストーラーが新しく、まだコード署名されていないため、Windows SmartScreen が認識していないからです。<strong>詳細情報</strong> を選び、<strong>実行</strong> を押してください。ソースコードと各ダウンロードの SHA-256 は GitHub で公開しています。</p></div></details>
+        <details><summary><h3>無料ですか？macOS や Linux でも動きますか？</h3></summary>
+          <div><p>無料で、MIT ライセンスです。動作するのは Windows 10 と 11 のみです。</p></div></details>
+        <details><summary><h3>Claude Code のような AI エージェントは Cladx Switcher を使えますか？</h3></summary>
+          <div><p>はい。<code translate="no">cladx</code> コマンドは各アカウントの使用量を JSON で出力し、<a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">cladx スキル</a>は Claude Code などのエージェントに、どのアカウントに余裕があるかを確認し、確認を取ってからセッションを移す方法を教えます。</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="band" aria-labelledby="download-h">
+    <div class="wrap">
+      <div class="cta">
+        <img src="../img/mark.webp" width="620" height="530" loading="lazy" alt="">
+        <div>
+          <h2 id="download-h">すべての Claude アカウントを、ひとつのスイッチャーで。</h2>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">Windows 版をダウンロード</a>
+            <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">ソースコード</a>
+          </div>
+          <p>バージョン 1.0.4、<time datetime="2026-12-07">2026年12月7日</time>更新。Windows 10 または 11（64 ビット）と Claude Desktop アプリが必要です。セッション機能には Claude Code も必要です。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+      <nav aria-label="フッター">
+        <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/releases">リリース</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">連携</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/security/policy">セキュリティ</a>
+        <a href="../llms.txt">llms.txt</a>
+      </nav>
+    </div>
+    <!-- langs --><nav class="foot-langs" aria-label="言語"><a href="../" hreflang="en" lang="en">English</a><a href="../ar/" hreflang="ar" lang="ar">العربية</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="./" hreflang="ja" lang="ja" aria-current="page">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></nav><!-- /langs -->
+    <small>MIT ライセンス。Cladx Switcher は独立したプロジェクトで、Anthropic とは提携しておらず、その承認も受けていません。「Claude」は Anthropic, PBC の商標です。</small>
+  </div>
+</footer>
+<!-- scripts -->
+<script src="../vendor/gsap.min.js" defer></script>
+<script src="../vendor/ScrollTrigger.min.js" defer></script>
+<script src="../vendor/lenis.min.js" defer></script>
+<script src="../site.js" defer></script>
+<!-- /scripts -->
+</body>
+</html>

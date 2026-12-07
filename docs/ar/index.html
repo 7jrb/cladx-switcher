@@ -8,6 +8,14 @@
 <link rel="canonical" href="https://tevadyt.github.io/cladx-switcher/ar/">
 <link rel="alternate" hreflang="en" href="https://tevadyt.github.io/cladx-switcher/">
 <link rel="alternate" hreflang="ar" href="https://tevadyt.github.io/cladx-switcher/ar/">
+<link rel="alternate" hreflang="de" href="https://tevadyt.github.io/cladx-switcher/de/">
+<link rel="alternate" hreflang="es" href="https://tevadyt.github.io/cladx-switcher/es/">
+<link rel="alternate" hreflang="fr" href="https://tevadyt.github.io/cladx-switcher/fr/">
+<link rel="alternate" hreflang="ja" href="https://tevadyt.github.io/cladx-switcher/ja/">
+<link rel="alternate" hreflang="ko" href="https://tevadyt.github.io/cladx-switcher/ko/">
+<link rel="alternate" hreflang="pt-BR" href="https://tevadyt.github.io/cladx-switcher/pt/">
+<link rel="alternate" hreflang="ru" href="https://tevadyt.github.io/cladx-switcher/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tevadyt.github.io/cladx-switcher/zh/">
 <link rel="alternate" hreflang="x-default" href="https://tevadyt.github.io/cladx-switcher/">
 <link rel="alternate" type="text/plain" title="llms.txt" href="../llms.txt">
 <link rel="icon" type="image/png" href="../images/favicon-48.png">
@@ -24,6 +32,14 @@
 <meta property="og:image:height" content="640">
 <meta property="og:locale" content="ar_AR">
 <meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -83,17 +99,21 @@
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+</svg>
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="28" height="28"><bdi>Cladx Switcher</bdi></a>
+    <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
     <nav aria-label="القائمة الرئيسية">
       <a href="#features">المزايا</a>
       <a href="#how">طريقة العمل</a>
       <a href="#cli">سطر الأوامر</a>
       <a href="#faq">أسئلة شائعة</a>
-      <a class="lang" href="../" hreflang="en" lang="en">English</a>
+      <details class="langs"><summary aria-label="اللغة: العربية"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-globe"/></svg><span>العربية</span></summary>
+        <ul><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="./" hreflang="ar" lang="ar" aria-current="page">العربية</a></li><li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../es/" hreflang="es" lang="es">Español</a></li><li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li><li><a href="../ja/" hreflang="ja" lang="ja">日本語</a></li><li><a href="../ko/" hreflang="ko" lang="ko">한국어</a></li><li><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a></li><li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></li></ul></details>
     </nav>
   </div>
 </header>
@@ -101,7 +121,8 @@
 <main id="main">
   <div class="hero">
     <div class="hero-copy">
-      <h1>كل حسابات Claude مفتوحة في نفس الوقت.</h1>
+      <span class="pill">مجاني ومفتوح المصدر</span>
+      <h1>كل حسابات Claude <span class="ember">مفتوحة في نفس الوقت.</span></h1>
       <p>شوف حد الـ 5 ساعات والحد الأسبوعي لكل حساب، وانقل جلسة Claude&nbsp;Code للحساب الذي عنده مساحة.</p>
       <div class="actions">
         <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">تحميل لويندوز</a>
@@ -109,15 +130,24 @@
       </div>
     </div>
     <div class="hero-shot">
-      <img src="../images/screenshot-main.jpg" width="1400" height="1040" fetchpriority="high"
-           alt="Cladx Switcher مع ستة حسابات Claude. كل بطاقة تعرض حلقة حد الـ 5 ساعات والحد الأسبوعي، والشريط العلوي يسمّي الحساب الأوسع.">
+      <img class="mark" src="../img/mark.webp" width="620" height="530" alt="">
+      <div class="slab">
+        <img src="../images/screenshot-main.jpg" width="1400" height="1040" fetchpriority="high"
+             alt="Cladx Switcher مع ستة حسابات Claude. كل بطاقة تعرض حلقة حد الـ 5 ساعات والحد الأسبوعي، والشريط العلوي يسمّي الحساب الأوسع.">
+      </div>
     </div>
   </div>
+  <ul class="chips">
+    <li><img class="i" src="../img/icons/layers.webp" width="34" height="34" alt="">كل الحسابات مفتوحة معاً</li>
+    <li><img class="i" src="../img/icons/clock.webp" width="34" height="34" alt="">حد 5 ساعات وحد أسبوعي</li>
+    <li><img class="i" src="../img/icons/swap.webp" width="34" height="34" alt="">نقل الجلسة</li>
+  </ul>
 
   <section id="what" class="band" aria-labelledby="what-h">
-    <div class="wrap">
-      <div class="head"><h2 id="what-h">ما هو Cladx Switcher؟</h2></div>
-      <div class="lead">
+    <div class="wrap what">
+      <div>
+        <div class="head"><h2 id="what-h">ما هو Cladx Switcher؟</h2></div>
+        <div class="lead">
         <p><strong>Cladx&nbsp;Switcher برنامج مجاني ومفتوح المصدر لويندوز، لكل من يستخدم أكثر من حساب Claude.</strong>
         تطبيق Claude&nbsp;Desktop يشغّل حساباً واحداً فقط في كل مرة. Cladx&nbsp;Switcher يعطي كل حساب نافذة مستقلة، وكلها مفتوحة معاً،
         ويعرض المتبقي من حد الـ 5 ساعات والحد الأسبوعي لكل حساب. ولما يصل حساب إلى حده، تكمل جلسة Claude&nbsp;Code في حساب آخر.
@@ -125,29 +155,42 @@
         <p>هو لكل من عنده أكثر من حساب Claude&nbsp;Pro أو Max أو Team (حساب للعمل وحساب شخصي، أو حساب لكل عميل)،
         ولمستخدمي Claude&nbsp;Code الذين توقف شغلهم رسالة «<bdi>usage limit reached</bdi>» في منتصف المهمة.</p>
       </div>
+      </div>
+      <img src="../img/accounts.webp" width="1600" height="900" loading="lazy" alt="ست نوافذ زجاجية مغلقة جنباً إلى جنب، نافذة لكل حساب، والرئيسية عليها درع">
     </div>
   </section>
 
-  <section id="features" class="band wide" aria-labelledby="limits-h">
+  <section id="features" class="band" aria-labelledby="limits-h">
     <div class="wrap">
       <div class="head">
+        <p class="tag">الحدود</p>
         <h2 id="limits-h">كل حد قبل ما ينتهي</h2>
         <p>حلقات حيّة لحد الـ 5 ساعات والحد الأسبوعي لكل حساب، مع أوقات إعادة الضبط بالضبط. وسجل أسبوعين يوضح هل يكفيك الأسبوع بهذا المعدل.</p>
       </div>
-      <img src="../images/forecast.jpg" width="1600" height="900" loading="lazy" alt="سجل الاستخدام لآخر أسبوعين وتوقع لبقية الأسبوع">
+      <div class="limits">
+        <div class="frame"><img src="../images/forecast.jpg" width="1600" height="900" loading="lazy" alt="سجل الاستخدام لآخر أسبوعين وتوقع لبقية الأسبوع"></div>
+        <ul class="stats" aria-label="قراءات مثال من حساب واحد">
+          <li class="stat"><span class="ring" style="--p:27"></span><p><span class="k">حد الـ 5 ساعات</span><span class="v">27%</span></p></li>
+          <li class="stat"><span class="ring" style="--p:16"></span><p><span class="k">الحد الأسبوعي</span><span class="v">16%</span></p></li>
+          <li class="stat"><img class="i clock" src="../img/icons/clock.webp" width="66" height="66" alt=""><p><span class="k">يرجع بعد</span><span class="v">2س 14د</span></p></li>
+        </ul>
+      </div>
     </div>
   </section>
 
   <section id="relay" class="band" aria-labelledby="relay-h">
     <div class="wrap split">
-      <img src="../images/relay.jpg" width="1600" height="900" loading="lazy" alt="نقل جلسة Claude Code من حساب PRO إلى حساب ULTRA">
+      <div class="frame"><img src="../images/relay.jpg" width="1600" height="900" loading="lazy" alt="نقل جلسة Claude Code من حساب PRO إلى حساب ULTRA"></div>
       <div>
+        <p class="tag">نقل الجلسة</p>
         <h2 id="relay-h">لما ينتهي حساب، يكمل الحساب التالي</h2>
         <p>يتوقف Claude&nbsp;Code برسالة «<bdi>usage limit reached</bdi>». ينقل Cladx&nbsp;Switcher الجلسة لحساب عنده مساحة، وتكمل شغلك.</p>
-        <h3>نقل الجلسة</h3>
-        <p>كمّل في المحادثة نفسها بلا نسخ، أو انقلها كملخص مضغوط (أقل بحوالي 95% من التوكنز). تنفتح في نافذة الحساب الآخر وحدها، والقديمة تبقى أو تتأرشف عشان ما تكمل في المكان الغلط.</p>
-        <h3>الطيار الآلي</h3>
-        <p>خلّه ينقل الجلسة المتوقفة لأفضل حساب بنفسه، أو يسألك أولاً، أو يبقى مطفأ.</p>
+        <ul class="features">
+          <li><span class="icon"><img class="i" src="../img/icons/swap.webp" width="40" height="40" alt=""></span><h3>نقل الجلسة</h3>
+            <p>كمّل في المحادثة نفسها بلا نسخ، أو انقلها كملخص مضغوط (أقل بحوالي 95% من التوكنز). تنفتح في نافذة الحساب الآخر وحدها، والقديمة تبقى أو تتأرشف عشان ما تكمل في المكان الغلط.</p></li>
+          <li><span class="icon"><img class="i" src="../img/icons/auto.webp" width="40" height="40" alt=""></span><h3>الطيار الآلي</h3>
+            <p>خلّه ينقل الجلسة المتوقفة لأفضل حساب بنفسه، أو يسألك أولاً، أو يبقى مطفأ.</p></li>
+        </ul>
       </div>
     </div>
   </section>
@@ -156,26 +199,28 @@
     <div class="wrap">
       <div class="head"><h2 id="more-h">وكل شيء آخر يسويه</h2></div>
       <div class="bento">
-        <article class="tile t-tokens">
-          <img src="../images/screenshot-tokens.jpg" width="1225" height="800" loading="lazy" alt="استهلاك التوكنز لكل حساب في آخر 7 أيام، مع المجموع وتكلفته بأسعار API">
+        <article class="tile">
+          <img src="../images/tokens.jpg" width="1600" height="900" loading="lazy" alt="استهلاك التوكنز لكل حساب في آخر 7 أيام، مع المجموع وتكلفته بأسعار API">
           <div><h3>استهلاك التوكنز لكل حساب</h3><p>اليوم، أو 7 أيام، أو 30 يوماً، أو الكل، مع تكلفتها المكافئة بأسعار API. تُحسب على جهازك.</p></div>
         </article>
-        <article class="tile t-warmup">
-          <img src="../images/screenshot-warmup.jpg" width="775" height="1103" loading="lazy" alt="إعدادات التسخين المسبق: وقت يومي والحسابات المشاركة">
+        <article class="tile">
+          <img src="../images/warmup.jpg" width="1600" height="900" loading="lazy" alt="إعدادات التسخين المسبق: وقت يومي والحسابات المشاركة">
           <div><h3>التسخين المسبق</h3><p>في وقت تختاره، يرسل كل حساب مختار رسالة صغيرة، فتكون نافذة الـ 5 ساعات بدأت قبل ما تبدأ أنت.</p></div>
         </article>
-        <article class="tile t-search">
+        <article class="tile">
           <img src="../images/search.jpg" width="1600" height="900" loading="lazy" alt="البحث في المحادثات عبر أكثر من حساب Claude">
           <div><h3>البحث في كل المحادثات</h3><p>ابحث عن محادثة في أي حساب بكلمة منها، ثم افتحها أو انقلها.</p></div>
         </article>
-        <article class="tile t-modes">
+        <article class="tile">
           <img src="../images/work-modes.jpg" width="1600" height="900" loading="lazy" alt="أوضاع العمل: فتح مجموعة حسابات بضغطة واحدة">
           <div><h3>أوضاع العمل</h3><p>افتح مجموعة حسابات بضغطة، واربط مجلد مشروع بالحساب الذي يكمله.</p></div>
         </article>
-        <article class="tile text t-pin">
+        <article class="tile">
+          <img src="../img/pin-lock.webp" width="960" height="720" loading="lazy" alt="">
           <div><h3>قفل PIN ونسخ احتياطي</h3><p>اقفل البرنامج برمز لا يخرج من جهازك، وصدّر إعداداتك أو استوردها.</p></div>
         </article>
-        <article class="tile text t-float">
+        <article class="tile">
+          <img src="../img/floating-bar.webp" width="960" height="720" loading="lazy" alt="">
           <div><h3>شريط عائم واختصارات</h3><p>شريط فوق كل النوافذ، وقائمة في شريط المهام، و<kbd translate="no">Ctrl</kbd>+<kbd translate="no">Alt</kbd>+<kbd translate="no">1</kbd>…<kbd translate="no">9</kbd> لفتح أي حساب من أي برنامج.</p></div>
         </article>
       </div>
@@ -225,16 +270,21 @@
 
   <section id="cli" class="band" aria-labelledby="cli-h">
     <div class="wrap">
-      <div class="head">
-        <h2 id="cli-h">سطر الأوامر ووكلاء الذكاء الاصطناعي</h2>
+      <div class="cli">
+        <div class="head">
+          <h2 id="cli-h">سطر الأوامر ووكلاء الذكاء الاصطناعي</h2>
         <p>الأمر <code translate="no">cladx</code> يقرأ وينقل نفس ما يقرأه البرنامج وينقله. الأوامر <code translate="no">list</code> و<code translate="no">best</code> و<code translate="no">sessions</code> و<code translate="no">tokens</code> و<code translate="no">share</code> و<code translate="no">warmup status</code> تطبع JSON مع <code translate="no">--json</code>، بدون توكنز أو عناوين بريد. التفاصيل في <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">INTEGRATIONS.md</a>.</p>
+        </div>
+        <div class="term">
+          <div class="term-bar"><img class="i" src="../img/icons/term.webp" width="20" height="20" alt=""><bdi>cladx</bdi></div>
+<pre translate="no"><code><span class="p">&gt;</span> cladx list | best | switch &lt;n|name|best&gt;
+<span class="p">&gt;</span> cladx sessions | relay &lt;last|n&gt; --to &lt;n|name|best|auto&gt; [--full-copy] [--archive]
+<span class="p">&gt;</span> cladx tokens [--period today|7d|30d|all]
+<span class="p">&gt;</span> cladx parallel "task 1" "task 2" [--dry-run]   # one task per account, side by side
+<span class="p">&gt;</span> cladx warmup now|schedule|unschedule|status
+<span class="p">&gt;</span> cladx statusline   <span class="c"># one line for Claude Code's status line</span></code></pre>
+        </div>
       </div>
-<pre translate="no"><code>cladx list | best | switch &lt;n|name|best&gt;
-cladx sessions | relay &lt;last|n&gt; --to &lt;n|name|best|auto&gt; [--full-copy] [--archive]
-cladx tokens [--period today|7d|30d|all]
-cladx parallel "task 1" "task 2" [--dry-run]   # one task per account, side by side
-cladx warmup now|schedule|unschedule|status
-cladx statusline   <span class="c"># one line for Claude Code's status line</span></code></pre>
       <dl id="agents" class="agents">
         <div><dt>مهارة cladx</dt><dd>الملف <a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">skills/cladx/SKILL.md</a> يعلّم Claude&nbsp;Code وCodex وCursor أي حساب عنده مساحة، ومتى ترجع الحدود، وكيف ينقل جلسة بعد ما يستأذنك.</dd></div>
         <div><dt>AGENTS.md</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md">دليل الوكلاء الذين يشتغلون على الكود</a>: ترتيبه، وطريقة تشغيله واختباره، والقواعد التي يلتزم بها أي تعديل.</dd></div>
@@ -246,12 +296,15 @@ cladx statusline   <span class="c"># one line for Claude Code's status line</spa
   <section id="privacy" class="band" aria-labelledby="privacy-h">
     <div class="wrap">
       <div class="head"><h2 id="privacy-h">الخصوصية والأمان</h2></div>
-      <dl class="promises">
-        <div><dt>محلي بالكامل</dt><dd>لا تتبع ولا خادم خاص بنا. كل حساب يتصل بـ claude.ai لنفسه فقط.</dd></div>
-        <div><dt>بيانات الدخول في مكانها</dt><dd>لا تُطبع ولا تُسجّل ولا تُصدّر.</dd></div>
-        <div><dt>الحساب الرئيسي محمي</dt><dd>ملف Claude&nbsp;Desktop الأصلي يُقرأ فقط ولا يُكتب فيه.</dd></div>
-        <div><dt>مفتوح المصدر</dt><dd>كل سطر على <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>، مع بصمات SHA-256 لكل ملف تحميل.</dd></div>
+      <div class="privacy">
+        <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="بطاقات الحسابات آمنة تحت قبة زجاجية أمامها درع، ولا يخرج منها شيء">
+        <dl class="promises">
+        <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">محلي بالكامل</dt><dd>لا تتبع ولا خادم خاص بنا. كل حساب يتصل بـ claude.ai لنفسه فقط.</dd></div>
+        <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">بيانات الدخول في مكانها</dt><dd>لا تُطبع ولا تُسجّل ولا تُصدّر.</dd></div>
+        <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">الحساب الرئيسي محمي</dt><dd>ملف Claude&nbsp;Desktop الأصلي يُقرأ فقط ولا يُكتب فيه.</dd></div>
+        <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">مفتوح المصدر</dt><dd>كل سطر على <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>، مع بصمات SHA-256 لكل ملف تحميل.</dd></div>
       </dl>
+      </div>
     </div>
   </section>
 
@@ -281,30 +334,44 @@ cladx statusline   <span class="c"># one line for Claude Code's status line</spa
     </div>
   </section>
 
-  <section id="download" class="band download" aria-labelledby="download-h">
+  <section id="download" class="band" aria-labelledby="download-h">
     <div class="wrap">
-      <h2 id="download-h">كل حسابات Claude في مبدّل واحد.</h2>
-      <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">تحميل لويندوز</a>
-        <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">الكود المصدري</a>
+      <div class="cta">
+        <img src="../img/mark.webp" width="620" height="530" loading="lazy" alt="">
+        <div>
+          <h2 id="download-h">كل حسابات Claude في مبدّل واحد.</h2>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">تحميل لويندوز</a>
+            <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">الكود المصدري</a>
+          </div>
+          <p>الإصدار 1.0.4، آخر تحديث <time datetime="2026-12-07">7 ديسمبر 2026</time>. يحتاج ويندوز 10 أو 11 (64-بت) وتطبيق Claude&nbsp;Desktop مثبّتاً، ومزايا الجلسات تحتاج Claude&nbsp;Code أيضاً.</p>
+        </div>
       </div>
-      <p>الإصدار 1.0.4، آخر تحديث <time datetime="2026-12-07">7 ديسمبر 2026</time>. يحتاج ويندوز 10 أو 11 (64-بت) وتطبيق Claude&nbsp;Desktop مثبّتاً، ومزايا الجلسات تحتاج Claude&nbsp;Code أيضاً.</p>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <nav aria-label="روابط">
+    <div class="row">
+      <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+      <nav aria-label="روابط">
       <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>
       <a href="https://github.com/TevadYt/cladx-switcher/releases">الإصدارات</a>
       <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">طرق الربط</a>
       <a href="https://github.com/TevadYt/cladx-switcher/security/policy">الأمان</a>
       <a href="../llms.txt">llms.txt</a>
-      <a href="../" hreflang="en" lang="en">English</a>
     </nav>
+    </div>
+    <!-- langs --><nav class="foot-langs" aria-label="اللغة"><a href="../" hreflang="en" lang="en">English</a><a href="./" hreflang="ar" lang="ar" aria-current="page">العربية</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></nav><!-- /langs -->
     <small>ترخيص MIT. Cladx Switcher مشروع مستقل، غير تابع لـ Anthropic ولا معتمد منها. «Claude» علامة تجارية لشركة Anthropic, PBC.</small>
   </div>
 </footer>
+<!-- scripts -->
+<script src="../vendor/gsap.min.js" defer></script>
+<script src="../vendor/ScrollTrigger.min.js" defer></script>
+<script src="../vendor/lenis.min.js" defer></script>
+<script src="../site.js" defer></script>
+<!-- /scripts -->
 </body>
 </html>

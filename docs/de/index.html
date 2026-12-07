@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="de" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cladx Switcher: mehrere Claude-Konten gleichzeitig unter Windows</title>
+<meta name="description" content="Kostenlose Open-Source-App für Windows: mehrere Claude-Desktop-Konten nebeneinander, das 5-Stunden- und Wochenlimit jedes Kontos im Blick, und Claude-Code-Sitzungen wechseln zu einem anderen Konto, wenn eines aufgebraucht ist.">
+<link rel="canonical" href="https://tevadyt.github.io/cladx-switcher/de/">
+<link rel="alternate" hreflang="en" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" hreflang="ar" href="https://tevadyt.github.io/cladx-switcher/ar/">
+<link rel="alternate" hreflang="de" href="https://tevadyt.github.io/cladx-switcher/de/">
+<link rel="alternate" hreflang="es" href="https://tevadyt.github.io/cladx-switcher/es/">
+<link rel="alternate" hreflang="fr" href="https://tevadyt.github.io/cladx-switcher/fr/">
+<link rel="alternate" hreflang="ja" href="https://tevadyt.github.io/cladx-switcher/ja/">
+<link rel="alternate" hreflang="ko" href="https://tevadyt.github.io/cladx-switcher/ko/">
+<link rel="alternate" hreflang="pt-BR" href="https://tevadyt.github.io/cladx-switcher/pt/">
+<link rel="alternate" hreflang="ru" href="https://tevadyt.github.io/cladx-switcher/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tevadyt.github.io/cladx-switcher/zh/">
+<link rel="alternate" hreflang="x-default" href="https://tevadyt.github.io/cladx-switcher/">
+<link rel="alternate" type="text/plain" title="llms.txt" href="../llms.txt">
+<link rel="icon" type="image/png" href="../images/favicon-48.png">
+<link rel="apple-touch-icon" href="../images/emblem-192.png">
+<link rel="stylesheet" href="../site.css">
+<meta name="theme-color" content="#0b090b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cladx Switcher">
+<meta property="og:title" content="Cladx Switcher: alle Claude-Konten, ein Umschalter">
+<meta property="og:description" content="Mehrere Claude-Desktop-Konten gleichzeitig unter Windows, jedes 5-Stunden- und Wochenlimit im Blick, und Claude Code läuft weiter, wenn ein Konto aufgebraucht ist. Kostenlos und Open Source.">
+<meta property="og:url" content="https://tevadyt.github.io/cladx-switcher/de/">
+<meta property="og:image" content="https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://tevadyt.github.io/cladx-switcher/#app",
+      "name": "Cladx Switcher",
+      "alternateName": "cladx",
+      "description": "Kostenlose Open-Source-App für Windows, die mehrere Claude-Desktop-Konten nebeneinander ausführt, jedes in einem eigenen isolierten Profil. Sie zeigt das 5-Stunden- und Wochenlimit jedes Kontos samt Reset-Zeiten und verschiebt Claude-Code-Sitzungen zu einem anderen Konto, wenn eines sein Limit erreicht.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "1.0.4",
+      "dateModified": "2026-12-07",
+      "inLanguage": [
+        "en",
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "pt",
+        "ru",
+        "zh"
+      ],
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://tevadyt.github.io/cladx-switcher/",
+      "downloadUrl": "https://github.com/TevadYt/cladx-switcher/releases/latest",
+      "softwareRequirements": "Windows 10 oder 11 (64 Bit) und die Claude-Desktop-App. Claude Code für die Sitzungsfunktionen.",
+      "image": "https://tevadyt.github.io/cladx-switcher/images/social-preview.jpg",
+      "sameAs": [
+        "https://github.com/TevadYt/cladx-switcher"
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/de/#page",
+      "url": "https://tevadyt.github.io/cladx-switcher/de/",
+      "name": "Cladx Switcher: mehrere Claude-Konten gleichzeitig unter Windows",
+      "inLanguage": "de",
+      "about": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#app"
+      },
+      "isPartOf": {
+        "@id": "https://tevadyt.github.io/cladx-switcher/#site"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://tevadyt.github.io/cladx-switcher/de/#faq",
+      "inLanguage": "de",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Wie nutze ich unter Windows mehrere Claude-Konten gleichzeitig?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Installiere Cladx Switcher, klicke auf Konto hinzufügen und melde dich einmal im neuen Fenster an. Jedes Konto bekommt sein eigenes isoliertes Claude-Desktop-Profil, so bleiben alle nebeneinander offen und angemeldet."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Was passiert, wenn Claude „usage limit reached“ meldet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cladx Switcher zeigt, welches deiner Konten noch am meisten Luft hat. Bei Claude Code kann es die Sitzung dorthin verschieben, als dasselbe Gespräch ohne Kopieren oder als kompakte Zusammenfassung (rund 95 % weniger Tokens), und der Autopilot kann das für dich übernehmen. Das Fenster dieses Kontos öffnet sie von selbst. Die alte Sitzung bleibt oder wird archiviert, wenn du willst."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Sehe ich, wann mein Claude-Limit zurückgesetzt wird?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. Jedes Konto zeigt seine 5-Stunden- und Wochennutzung, die genauen Reset-Zeiten, zwei Wochen Verlauf und ob die Woche bei deinem aktuellen Tempo reicht."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Werde ich in Claude Desktop abgemeldet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nein. Deine bisherige Anmeldung bleibt das Konto Main und wird nur gelesen, nie beschrieben. Jedes hinzugefügte Konto bleibt angemeldet wie bei einer normalen Installation."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Funktioniert es mit Claude Code?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. Es listet deine Claude-Code-Sitzungen auf, verschiebt sie zwischen Konten, zählt ihre Tokens und bringt den Befehl cladx statusline für die Statuszeile von Claude Code mit."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Ist es sicher? Schickt es meine Daten irgendwohin?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Alles läuft auf deinem PC. Es gibt keine Telemetrie und keinen eigenen Server; jedes Konto spricht nur für sich selbst mit claude.ai. Anmeldedaten werden nie protokolliert oder exportiert, und der Quellcode ist offen."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Warum sagt Windows „Der Computer wurde durch Windows geschützt“?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Das Installationsprogramm ist neu und noch nicht signiert, daher kennt Windows SmartScreen es nicht. Wähle Weitere Informationen und dann Trotzdem ausführen. Quellcode und SHA-256-Prüfsummen jedes Downloads sind auf GitHub veröffentlicht."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Ist es kostenlos? Läuft es unter macOS oder Linux?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Es ist kostenlos und steht unter der MIT-Lizenz. Es läuft nur unter Windows 10 und 11."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Kann ein KI-Agent wie Claude Code Cladx Switcher nutzen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. Der Befehl cladx gibt die Nutzung jedes Kontos als JSON aus, und der cladx-Skill bringt Claude Code und anderen Agenten bei, zu prüfen, welches Konto Luft hat, und eine Sitzung nach Rückfrage zu verschieben."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+</svg>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+    <nav aria-label="Hauptmenü">
+      <a href="#features">Funktionen</a>
+      <a href="#how">So geht’s</a>
+      <a href="#cli">Kommandozeile</a>
+      <a href="#faq">FAQ</a>
+      <details class="langs"><summary aria-label="Sprache: Deutsch"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-globe"/></svg><span>Deutsch</span></summary>
+        <ul><li><a href="../" hreflang="en" lang="en">English</a></li><li><a href="../ar/" hreflang="ar" lang="ar">العربية</a></li><li><a href="./" hreflang="de" lang="de" aria-current="page">Deutsch</a></li><li><a href="../es/" hreflang="es" lang="es">Español</a></li><li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li><li><a href="../ja/" hreflang="ja" lang="ja">日本語</a></li><li><a href="../ko/" hreflang="ko" lang="ko">한국어</a></li><li><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a></li><li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></li></ul></details>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="hero-copy">
+      <span class="pill">Kostenlos und Open Source</span>
+      <h1>Alle Claude-Konten, <span class="ember">gleichzeitig offen.</span></h1>
+      <p>Sieh das 5-Stunden- und Wochenlimit jedes Kontos und verschiebe deine Claude-Code-Sitzung zu dem Konto, das noch Luft hat.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">Für Windows herunterladen</a>
+        <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">Quellcode</a>
+      </div>
+    </div>
+    <div class="hero-shot">
+      <img class="mark" src="../img/mark.webp" width="620" height="530" alt="">
+      <div class="slab">
+        <img src="../images/screenshot-main.jpg" width="1400" height="1040" fetchpriority="high" alt="Cladx Switcher mit sechs Claude-Konten. Jede Karte zeigt ihren Ring für das 5-Stunden- und das Wochenlimit, und die Leiste oben nennt das Konto mit der meisten Luft.">
+      </div>
+    </div>
+  </div>
+  <ul class="chips">
+    <li><img class="i" src="../img/icons/layers.webp" width="34" height="34" alt="">Alle Konten gleichzeitig offen</li>
+    <li><img class="i" src="../img/icons/clock.webp" width="34" height="34" alt="">5-Stunden- und Wochenlimit</li>
+    <li><img class="i" src="../img/icons/swap.webp" width="34" height="34" alt="">Sitzungen verschieben</li>
+  </ul>
+
+  <section id="what" class="band" aria-labelledby="what-h">
+    <div class="wrap what">
+      <div>
+        <div class="head"><h2 id="what-h">Was ist Cladx Switcher?</h2></div>
+        <div class="lead">
+          <p><strong>Cladx Switcher ist eine kostenlose Open-Source-App für Windows für alle, die mehr als ein Claude-Konto nutzen.</strong> Claude Desktop führt immer nur ein Konto aus. Cladx Switcher gibt jedem deiner Konten ein eigenes, isoliertes Fenster, alle gleichzeitig offen, und zeigt, wie viel von jedem 5-Stunden- und Wochenlimit noch übrig ist. Erreicht ein Konto sein Limit, geht deine Claude-Code-Sitzung in einem anderen weiter. Deine bisherige Anmeldung bleibt das Konto <strong>Main</strong> und wird nie angefasst.</p>
+          <p>Für alle mit mehreren Claude-Pro-, Max- oder Team-Konten (beruflich und privat oder eines pro Kunde) und für Claude-Code-Nutzer, die mitten in der Arbeit immer wieder auf „usage limit reached“ stoßen.</p>
+        </div>
+      </div>
+      <img src="../img/accounts.webp" width="1600" height="900" loading="lazy" alt="Sechs versiegelte Glasfenster nebeneinander, eines pro Konto, das Main-Konto mit einem Schild markiert">
+    </div>
+  </section>
+
+  <section id="features" class="band" aria-labelledby="limits-h">
+    <div class="wrap">
+      <div class="head">
+        <p class="tag">Limits</p>
+        <h2 id="limits-h">Jedes Limit im Blick, bevor es ausgeht</h2>
+        <p>Live-Ringe für das 5-Stunden- und Wochenlimit jedes Kontos, mit genauen Reset-Zeiten. Zwei Wochen Verlauf zeigen, ob deine Woche bei diesem Tempo reicht.</p>
+      </div>
+      <div class="limits">
+        <div class="frame"><img src="../images/forecast.jpg" width="1600" height="900" loading="lazy" alt="Nutzungsverlauf der letzten zwei Wochen und eine Prognose für den Rest der Woche"></div>
+        <ul class="stats" aria-label="Beispielwerte eines Kontos">
+          <li class="stat"><span class="ring" style="--p:27"></span><p><span class="k">5 Stunden</span><span class="v">27%</span></p></li>
+          <li class="stat"><span class="ring" style="--p:16"></span><p><span class="k">Woche</span><span class="v">16%</span></p></li>
+          <li class="stat"><img class="i clock" src="../img/icons/clock.webp" width="66" height="66" alt=""><p><span class="k">Reset in</span><span class="v">2 Std. 14 Min.</span></p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="relay" class="band" aria-labelledby="relay-h">
+    <div class="wrap split">
+      <div class="frame"><img src="../images/relay.jpg" width="1600" height="900" loading="lazy" alt="Eine Claude-Code-Sitzung wechselt vom Konto PRO zum Konto ULTRA"></div>
+      <div>
+        <p class="tag">Weitergabe</p>
+        <h2 id="relay-h">Ist ein Konto leer, übernimmt das nächste</h2>
+        <p>Claude Code stoppt mit „usage limit reached“. Cladx Switcher verschiebt die Sitzung zu einem Konto mit Luft, und du machst weiter.</p>
+        <ul class="features">
+          <li><span class="icon"><img class="i" src="../img/icons/swap.webp" width="40" height="40" alt=""></span><h3>Sitzungen verschieben</h3>
+            <p>Mach im selben Gespräch weiter, ohne etwas zu kopieren, oder schick eine kompakte Zusammenfassung (rund 95 % weniger Tokens). Das Fenster dieses Kontos öffnet sie von selbst. Die alte Sitzung bleibt oder wird archiviert, damit du nie an der falschen Stelle weitermachst.</p></li>
+          <li><span class="icon"><img class="i" src="../img/icons/auto.webp" width="40" height="40" alt=""></span><h3>Autopilot</h3>
+            <p>Lass ihn eine gestoppte Sitzung selbst zum besten Konto verschieben, dich vorher fragen oder ausgeschaltet bleiben.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="more" class="band" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="head"><h2 id="more-h">Was es sonst noch kann</h2></div>
+      <div class="bento">
+        <article class="tile">
+          <img src="../images/tokens.jpg" width="1600" height="900" loading="lazy" alt="Token-Verbrauch pro Konto in den letzten 7 Tagen, mit Summe und Kosten zu API-Preisen">
+          <div><h3>Token-Verbrauch pro Konto</h3><p>Heute, 7 Tage, 30 Tage oder insgesamt, mit den entsprechenden Kosten zu API-Preisen. Gezählt auf deinem PC.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/warmup.jpg" width="1600" height="900" loading="lazy" alt="Einstellungen fürs Aufwärmen: eine tägliche Uhrzeit und die beteiligten Konten">
+          <div><h3>Aufwärmen</h3><p>Zu einer Uhrzeit deiner Wahl schickt jedes gewählte Konto eine winzige Nachricht, damit sein 5-Stunden-Fenster schon läuft, wenn du anfängst.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/search.jpg" width="1600" height="900" loading="lazy" alt="Suche in Gesprächen über mehrere Claude-Konten hinweg">
+          <div><h3>Alle Gespräche durchsuchen</h3><p>Finde ein Gespräch in jedem Konto über ein Wort darin, und öffne oder verschiebe es.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../images/work-modes.jpg" width="1600" height="900" loading="lazy" alt="Arbeitsmodi: eine Gruppe von Konten mit einem Klick öffnen">
+          <div><h3>Arbeitsmodi</h3><p>Öffne eine Gruppe von Konten mit einem Klick und verknüpfe einen Projektordner mit dem Konto, das ihn fortsetzen soll.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/pin-lock.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>PIN-Sperre und Sicherung</h3><p>Sperre die App mit einer PIN, die deinen PC nie verlässt. Exportiere und importiere deine Einstellungen.</p></div>
+        </article>
+        <article class="tile">
+          <img src="../img/floating-bar.webp" width="960" height="720" loading="lazy" alt="">
+          <div><h3>Schwebende Leiste und Tastenkürzel</h3><p>Eine Leiste, die immer im Vordergrund bleibt, ein Taskleisten-Menü und <kbd translate="no">Strg</kbd>+<kbd translate="no">Alt</kbd>+<kbd translate="no">1</kbd>…<kbd translate="no">9</kbd>, um jedes Konto aus jeder App nach vorn zu holen.</p></div>
+        </article>
+      </div>
+      <p class="also">Außerdem in der App: eine optionale gemeinsame Sitzungsbibliothek, Abgleich der Einrichtung zwischen Konten, Erinnerungen kurz vor dem Limit und zur Anmeldung, eine Farbe pro Konto in der Taskleiste und 10 Sprachen, darunter Arabisch.</p>
+    </div>
+  </section>
+
+  <section id="how" class="band" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="how-h">In einer Minute eingerichtet</h2>
+        <p>Keine Administratorrechte nötig.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Installieren</h3><p>Lade <code translate="no">CladxSwitcher-Setup-1.0.4.exe</code> aus dem neuesten Release herunter und starte es. Es installiert nur für dich und legt eine Verknüpfung im Startmenü an.</p></li>
+        <li><h3>Konten hinzufügen</h3><p>Klicke auf <strong>Konto hinzufügen</strong> und melde dich einmal in seinem Fenster an. Es bleibt angemeldet, in seinem eigenen isolierten Claude-Desktop-Profil.</p></li>
+        <li><h3>Limits im Blick</h3><p>Jedes Konto zeigt seine 5-Stunden- und Wochennutzung samt Reset-Zeiten. Das Konto mit der meisten Luft wird genannt.</p></li>
+        <li><h3>Weitermachen</h3><p>Ist ein Konto aufgebraucht, verschiebe deine Claude-Code-Sitzung zu einem anderen, oder lass das den Autopilot erledigen.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="compare" class="band" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="compare-h">Wege, mehrere Claude-Konten auf einem PC zu nutzen</h2>
+        <p>Claude Desktop hält immer nur ein Konto angemeldet. Das sind die üblichen Umwege.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Funktion</th><th scope="col">Cladx Switcher</th><th scope="col">Ab- und wieder anmelden</th><th scope="col">claude.ai in mehreren Browserprofilen</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Alle Konten gleichzeitig offen</th><td class="yes">Ja</td><td class="no">Nein</td><td class="yes">Ja, im Browser</td></tr>
+            <tr><th scope="row">Nutzt die Claude-Desktop-App</th><td class="yes">Ja</td><td class="yes">Ja</td><td class="no">Nein</td></tr>
+            <tr><th scope="row">5-Stunden- und Wochenlimit aller Konten auf einen Blick</th><td class="yes">Ja</td><td class="no">Nein</td><td class="no">Nein</td></tr>
+            <tr><th scope="row">Claude-Code-Sitzung zu einem anderen Konto verschieben</th><td class="yes">Ja</td><td class="no">Nein</td><td class="no">Nein</td></tr>
+            <tr><th scope="row">Preis</th><td class="yes">Kostenlos (MIT)</td><td class="yes">Kostenlos</td><td class="yes">Kostenlos</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Deine Claude-Abos bleiben unverändert. Für jedes Konto gelten die <a href="https://www.anthropic.com/legal/consumer-terms">Verbraucherbedingungen</a> und die <a href="https://www.anthropic.com/legal/aup">Nutzungsrichtlinie</a> von Anthropic.</p>
+    </div>
+  </section>
+
+  <section id="cli" class="band" aria-labelledby="cli-h">
+    <div class="wrap">
+      <div class="cli">
+        <div class="head">
+          <h2 id="cli-h">Kommandozeile und KI-Agenten</h2>
+          <p>Der Befehl <code translate="no">cladx</code> liest und verschiebt dasselbe wie die App. <code translate="no">list</code>, <code translate="no">best</code>, <code translate="no">sessions</code>, <code translate="no">tokens</code>, <code translate="no">share</code> und <code translate="no">warmup status</code> geben mit <code translate="no">--json</code> JSON aus, ohne Tokens oder E-Mail-Adressen. Rezepte stehen in <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">INTEGRATIONS.md</a>.</p>
+        </div>
+        <div class="term">
+          <div class="term-bar"><img class="i" src="../img/icons/term.webp" width="20" height="20" alt="">cladx</div>
+<pre translate="no"><code><span class="p">&gt;</span> cladx list | best | switch &lt;n|name|best&gt;
+<span class="p">&gt;</span> cladx sessions | relay &lt;last|n&gt; --to &lt;n|name|best|auto&gt; [--full-copy] [--archive]
+<span class="p">&gt;</span> cladx tokens [--period today|7d|30d|all]
+<span class="p">&gt;</span> cladx parallel "task 1" "task 2" [--dry-run]   <span class="c"># eine Aufgabe pro Konto, nebeneinander</span>
+<span class="p">&gt;</span> cladx warmup now|schedule|unschedule|status
+<span class="p">&gt;</span> cladx statusline   <span class="c"># eine Zeile für die Statuszeile von Claude Code</span></code></pre>
+        </div>
+      </div>
+      <dl id="agents" class="agents">
+        <div><dt>cladx skill</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">skills/cladx/SKILL.md</a> bringt Claude Code, Codex oder Cursor bei, welches Konto Luft hat, wann Limits zurückgesetzt werden und wie man eine Sitzung nach Rückfrage verschiebt.</dd></div>
+        <div><dt>AGENTS.md</dt><dd><a href="https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md">Die Anleitung für Agenten, die am Code arbeiten</a>: Aufbau, Starten und Testen und die Regeln, die jede Änderung einhält.</dd></div>
+        <div><dt>llms.txt</dt><dd><a href="../llms.txt">Eine Zusammenfassung auf einer Seite</a> und <a href="../llms-full.txt">die ganze Dokumentation in einer Datei</a>, als reiner Text.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="privacy" class="band" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="head"><h2 id="privacy-h">Datenschutz und Sicherheit</h2></div>
+      <div class="privacy">
+        <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="Kontokarten sicher unter einer Glaskuppel mit einem Schild davor; nichts verlässt sie">
+        <dl class="promises">
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">Nur lokal</dt><dd>Keine Telemetrie und kein eigener Server. Jedes Konto spricht nur für sich selbst mit claude.ai.</dd></div>
+          <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">Zugangsdaten bleiben, wo sie sind</dt><dd>Anmeldedaten werden nie ausgegeben, protokolliert oder exportiert.</dd></div>
+          <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main ist geschützt</dt><dd>Dein ursprüngliches Claude-Desktop-Profil wird nur gelesen, nie beschrieben.</dd></div>
+          <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">Open Source</dt><dd>Jede Zeile liegt auf <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>, mit SHA-256-Prüfsummen für jeden Download.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="band" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="head"><h2 id="faq-h">Häufige Fragen</h2></div>
+      <div class="faq-list">
+        <details open><summary><h3>Wie nutze ich unter Windows mehrere Claude-Konten gleichzeitig?</h3></summary>
+          <div><p>Installiere Cladx Switcher, klicke auf <strong>Konto hinzufügen</strong> und melde dich einmal im neuen Fenster an. Jedes Konto bekommt sein eigenes isoliertes Claude-Desktop-Profil, so bleiben alle nebeneinander offen und angemeldet.</p></div></details>
+        <details><summary><h3>Was passiert, wenn Claude „usage limit reached“ meldet?</h3></summary>
+          <div><p>Cladx Switcher zeigt, welches deiner Konten noch am meisten Luft hat. Bei Claude Code kann es die Sitzung dorthin verschieben, als dasselbe Gespräch ohne Kopieren oder als kompakte Zusammenfassung (rund 95 % weniger Tokens), und der Autopilot kann das für dich übernehmen. Das Fenster dieses Kontos öffnet sie von selbst. Die alte Sitzung bleibt oder wird archiviert, wenn du willst.</p></div></details>
+        <details><summary><h3>Sehe ich, wann mein Claude-Limit zurückgesetzt wird?</h3></summary>
+          <div><p>Ja. Jedes Konto zeigt seine 5-Stunden- und Wochennutzung, die genauen Reset-Zeiten, zwei Wochen Verlauf und ob die Woche bei deinem aktuellen Tempo reicht.</p></div></details>
+        <details><summary><h3>Werde ich in Claude Desktop abgemeldet?</h3></summary>
+          <div><p>Nein. Deine bisherige Anmeldung bleibt das Konto Main und wird nur gelesen, nie beschrieben. Jedes hinzugefügte Konto bleibt angemeldet wie bei einer normalen Installation.</p></div></details>
+        <details><summary><h3>Funktioniert es mit Claude Code?</h3></summary>
+          <div><p>Ja. Es listet deine Claude-Code-Sitzungen auf, verschiebt sie zwischen Konten, zählt ihre Tokens und bringt den Befehl <code translate="no">cladx statusline</code> für die Statuszeile von Claude Code mit.</p></div></details>
+        <details><summary><h3>Ist es sicher? Schickt es meine Daten irgendwohin?</h3></summary>
+          <div><p>Alles läuft auf deinem PC. Es gibt keine Telemetrie und keinen eigenen Server; jedes Konto spricht nur für sich selbst mit claude.ai. Anmeldedaten werden nie protokolliert oder exportiert, und der Quellcode ist offen.</p></div></details>
+        <details><summary><h3>Warum sagt Windows „Der Computer wurde durch Windows geschützt“?</h3></summary>
+          <div><p>Das Installationsprogramm ist neu und noch nicht signiert, daher kennt Windows SmartScreen es nicht. Wähle <strong>Weitere Informationen</strong> und dann <strong>Trotzdem ausführen</strong>. Quellcode und SHA-256-Prüfsummen jedes Downloads sind auf GitHub veröffentlicht.</p></div></details>
+        <details><summary><h3>Ist es kostenlos? Läuft es unter macOS oder Linux?</h3></summary>
+          <div><p>Es ist kostenlos und steht unter der MIT-Lizenz. Es läuft nur unter Windows 10 und 11.</p></div></details>
+        <details><summary><h3>Kann ein KI-Agent wie Claude Code Cladx Switcher nutzen?</h3></summary>
+          <div><p>Ja. Der Befehl <code translate="no">cladx</code> gibt die Nutzung jedes Kontos als JSON aus, und der <a href="https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md">cladx-Skill</a> bringt Claude Code und anderen Agenten bei, zu prüfen, welches Konto Luft hat, und eine Sitzung nach Rückfrage zu verschieben.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="band" aria-labelledby="download-h">
+    <div class="wrap">
+      <div class="cta">
+        <img src="../img/mark.webp" width="620" height="530" loading="lazy" alt="">
+        <div>
+          <h2 id="download-h">Alle Claude-Konten. Ein Umschalter.</h2>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/TevadYt/cladx-switcher/releases/latest">Für Windows herunterladen</a>
+            <a class="btn btn-quiet" href="https://github.com/TevadYt/cladx-switcher">Quellcode</a>
+          </div>
+          <p>Version 1.0.4, aktualisiert am <time datetime="2026-12-07">7. Dezember 2026</time>. Benötigt Windows 10 oder 11 (64 Bit) und die Claude-Desktop-App, dazu Claude Code für die Sitzungsfunktionen.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <a class="brand" translate="no" href="./"><img src="../images/emblem-192.png" alt="" width="32" height="32">Cladx <span>Switcher</span></a>
+      <nav aria-label="Fußzeile">
+        <a href="https://github.com/TevadYt/cladx-switcher">GitHub</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/releases">Releases</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md">Integrationen</a>
+        <a href="https://github.com/TevadYt/cladx-switcher/security/policy">Sicherheit</a>
+        <a href="../llms.txt">llms.txt</a>
+      </nav>
+    </div>
+    <!-- langs --><nav class="foot-langs" aria-label="Sprache"><a href="../" hreflang="en" lang="en">English</a><a href="../ar/" hreflang="ar" lang="ar">العربية</a><a href="./" hreflang="de" lang="de" aria-current="page">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a></nav><!-- /langs -->
+    <small>MIT-Lizenz. Cladx Switcher ist ein unabhängiges Projekt, nicht mit Anthropic verbunden und nicht von Anthropic unterstützt. „Claude“ ist eine Marke von Anthropic, PBC.</small>
+  </div>
+</footer>
+<!-- scripts -->
+<script src="../vendor/gsap.min.js" defer></script>
+<script src="../vendor/ScrollTrigger.min.js" defer></script>
+<script src="../vendor/lenis.min.js" defer></script>
+<script src="../site.js" defer></script>
+<!-- /scripts -->
+</body>
+</html>
