@@ -39,8 +39,14 @@ Progress = Callable[[float, str], None]
 
 
 # --- well-known folders ------------------------------------------------------------------ #
+KF_FLAG_DONT_VERIFY = 0x4000   # give the path even when the folder does not exist yet
+
+
 def _known_folder(guid: str) -> Path:
-    """SHGetKnownFolderPath, so a redirected %LOCALAPPDATA% in this process cannot mislead us."""
+    """SHGetKnownFolderPath, so a redirected %LOCALAPPDATA% in this process cannot mislead us.
+
+    DONT_VERIFY matters: on a fresh Windows account %LOCALAPPDATA%\\Programs does not exist yet, and
+    without the flag Windows answers "file not found" instead of the path (Setup crashed on start)."""
     class GUID(ctypes.Structure):
         _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
 
@@ -49,24 +55,61 @@ def _known_folder(guid: str) -> Path:
     u = uuid.UUID(guid)
     g = GUID(u.time_low, u.time_mid, u.time_hi_version, (ctypes.c_ubyte * 8)(*u.bytes[8:]))
     out = ctypes.c_wchar_p()
-    if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(out)):
-        raise OSError("Known folder not found")
+    hr = ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), KF_FLAG_DONT_VERIFY, None, ctypes.byref(out))
     try:
+        if hr or not out.value:
+            raise OSError(f"Known folder {guid} not found (0x{hr & 0xFFFFFFFF:08X})")
         return Path(out.value)
     finally:
-        ctypes.windll.ole32.CoTaskMemFree(out)
+        if out.value:
+            ctypes.windll.ole32.CoTaskMemFree(out)
+
+
+def _folder(guid: str, *fallbacks: Callable[[], Path]) -> Path:
+    """The known folder, or the first fallback that gives a path; never raises for Setup's sake."""
+    try:
+        return _known_folder(guid)
+    except OSError:
+        pass
+    for make in fallbacks:
+        try:
+            found = make()
+        except OSError:
+            continue
+        if str(found).strip() not in ("", "."):
+            return found
+    raise OSError(f"Known folder {guid} not found")
+
+
+def _local_appdata() -> Path:
+    try:
+        return _known_folder("F1B32785-6FBA-4FCF-9D55-7B8E7F157091")                  # LocalAppData
+    except OSError:
+        env = os.environ.get("LOCALAPPDATA")
+        return Path(env) if env else Path.home() / "AppData" / "Local"
+
+
+def _roaming_appdata() -> Path:
+    try:
+        return _known_folder("3EB685DB-65F9-4CF6-A03A-E3EF65729F3D")                  # RoamingAppData
+    except OSError:
+        env = os.environ.get("APPDATA")
+        return Path(env) if env else Path.home() / "AppData" / "Roaming"
 
 
 def default_install_dir() -> Path:
-    return _known_folder("5CD7AEE2-2219-4A67-B85D-6C9CE15660CB") / APP_NAME      # UserProgramFiles
+    return _folder("5CD7AEE2-2219-4A67-B85D-6C9CE15660CB",                           # UserProgramFiles
+                   lambda: _local_appdata() / "Programs") / APP_NAME
 
 
 def start_menu_dir() -> Path:
-    return _known_folder("A77F5D77-2E2B-44C3-A6A2-ABA601054A51")                  # Programs
+    return _folder("A77F5D77-2E2B-44C3-A6A2-ABA601054A51",                           # Programs
+                   lambda: _roaming_appdata() / "Microsoft" / "Windows" / "Start Menu" / "Programs")
 
 
 def desktop_dir() -> Path:
-    return _known_folder("B4BFCC3A-DB2C-424C-B029-7FE99A87C641")                  # Desktop
+    return _folder("B4BFCC3A-DB2C-424C-B029-7FE99A87C641",                           # Desktop
+                   lambda: Path.home() / "Desktop")
 
 
 # --- shortcuts --------------------------------------------------------------------------- #

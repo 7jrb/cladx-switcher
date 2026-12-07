@@ -112,5 +112,29 @@ class CloseBeforeDeleteTests(unittest.TestCase):
         self.assertEqual(closed, ["MAX"])                    # PRO failed, MAX still got closed
 
 
+class KnownFolderTests(unittest.TestCase):
+    """Setup crashed on start ("Known folder not found") on a PC without %LOCALAPPDATA%\\Programs."""
+
+    def test_install_dir_falls_back_when_windows_has_no_answer(self):
+        def missing(guid):
+            if guid.startswith("F1B32785"):                       # LocalAppData still answers
+                return Path(r"C:\Users\x\AppData\Local")
+            raise OSError("Known folder not found")
+        with mock.patch.object(install_core, "_known_folder", side_effect=missing):
+            self.assertEqual(install_core.default_install_dir(),
+                             Path(r"C:\Users\x\AppData\Local\Programs\Cladx Switcher"))
+
+    def test_every_folder_has_a_path_even_with_nothing_from_windows(self):
+        with mock.patch.object(install_core, "_known_folder", side_effect=OSError("no")), \
+             mock.patch.dict("os.environ", {"LOCALAPPDATA": r"C:\L", "APPDATA": r"C:\R"}):
+            self.assertEqual(install_core.default_install_dir(), Path(r"C:\L\Programs\Cladx Switcher"))
+            self.assertEqual(install_core.start_menu_dir(), Path(r"C:\R\Microsoft\Windows\Start Menu\Programs"))
+            self.assertEqual(install_core.desktop_dir().name, "Desktop")
+
+    def test_known_folder_asks_windows_not_to_verify_the_folder(self):
+        self.assertEqual(install_core.KF_FLAG_DONT_VERIFY, 0x4000)
+        self.assertTrue(install_core._known_folder("5CD7AEE2-2219-4A67-B85D-6C9CE15660CB").is_absolute())
+
+
 if __name__ == "__main__":
     unittest.main()
