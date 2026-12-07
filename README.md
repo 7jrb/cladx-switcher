@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.4-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.4-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
   <a href="#command-line">Command line</a> ·
   <a href="#privacy-and-safety">Privacy</a> ·
   <a href="#faq">FAQ</a> ·
-  <a href="https://tevadyt.github.io/cladx-switcher/">Website</a><!-- source-only --> ·
+  <a href="https://7jrb.github.io/cladx-switcher/">Website</a><!-- source-only --> ·
   <a href="#project-layout">Layout</a><!-- /source-only --> ·
   <a href="README.ar.md">العربية</a>
 </p>
@@ -103,7 +103,7 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.4.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.4.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -112,7 +112,7 @@ choose **More info → Run anyway**. Uninstall any time from **Settings → Apps
 **From source** (Windows 10 or 11, [Claude Desktop](https://claude.ai/download), [Python 3.10+](https://www.python.org/downloads/windows/)):
 
 ```powershell
-git clone https://github.com/TevadYt/cladx-switcher.git
+git clone https://github.com/7jrb/cladx-switcher.git
 cd cladx-switcher
 python -m pip install -r requirements.txt
 .\start_studio.bat
@@ -244,7 +244,7 @@ AGENTS.md     guide for AI coding agents working on this repository
 [GPL-3.0](LICENSE): you may use, change and share the code, and a shared changed version must stay open
 under the same license and keep the author's notice. The name "Cladx Switcher" and its logo are not
 covered by the license ([NOTICE.md](NOTICE.md)); versions up to 1.0.4 were MIT. The full source code is open at
-[TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher);
-security reports go through its [security policy](https://github.com/TevadYt/cladx-switcher/security/policy).
+[7jrb/cladx-switcher](https://github.com/7jrb/cladx-switcher);
+security reports go through its [security policy](https://github.com/7jrb/cladx-switcher/security/policy).
 An independent project, not affiliated with or endorsed by Anthropic.
 "Claude" is a trademark of Anthropic, PBC.

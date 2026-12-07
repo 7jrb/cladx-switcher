@@ -13,7 +13,7 @@ import urllib.request
 
 STUDIO_VERSION = "1.0.4"
 # Public "owner/repo" whose releases carry the Setup (the source repository is private); empty turns the check off.
-UPDATE_REPO = "TevadYt/cladx-switcher"
+UPDATE_REPO = "7jrb/cladx-switcher"
 _CHECK_EVERY = 24 * 3600
 
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"

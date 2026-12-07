@@ -330,7 +330,7 @@ def _user_agent() -> str:
         from updates import STUDIO_VERSION
     except ImportError:
         STUDIO_VERSION = "dev"
-    return f"CladxSwitcher/{STUDIO_VERSION} (+https://github.com/TevadYt/cladx-switcher)"
+    return f"CladxSwitcher/{STUDIO_VERSION} (+https://github.com/7jrb/cladx-switcher)"
 
 
 _UA = _user_agent()

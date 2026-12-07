@@ -12,10 +12,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.4-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.4-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="https://tevadyt.github.io/cladx-switcher/ar/">الموقع</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="https://7jrb.github.io/cladx-switcher/ar/">الموقع</a></p>
 
 **Cladx Switcher برنامج مجاني ومفتوح المصدر لويندوز، لكل من يستخدم أكثر من حساب Claude.**
 تطبيق Claude Desktop يشغّل حساباً واحداً فقط في كل مرة. Cladx Switcher يعطي كل حساب نافذة مستقلة،
@@ -47,7 +47,7 @@
 
 ## التثبيت
 
-حمّل **`CladxSwitcher-Setup-1.0.4.exe`** من [آخر إصدار](https://github.com/TevadYt/cladx-switcher/releases/latest) وشغّله.
+حمّل **`CladxSwitcher-Setup-1.0.4.exe`** من [آخر إصدار](https://github.com/7jrb/cladx-switcher/releases/latest) وشغّله.
 يثبّت لحسابك فقط (بدون صلاحيات مدير)، ويضيف اختصاراً في قائمة ابدأ، ويتحدّث في مكانه بدون أن يلمس حساباتك.
 قد يظهر ويندوز رسالة «Windows protected your PC» لأن البرنامج جديد وغير موقّع: اختر **More info ← Run anyway**.
 
@@ -99,7 +99,7 @@
 
 [GPL-3.0](LICENSE): لك أن تستخدم الكود وتعدّله وتشاركه، ومن ينشر نسخة معدّلة يلزمه أن يبقيها مفتوحة بنفس الترخيص
 مع ذكر صاحبها. اسم «Cladx Switcher» وشعاره لا يشملهما الترخيص ([NOTICE.md](NOTICE.md))، والإصدارات حتى 1.0.4 كانت بترخيص MIT.
-الكود المصدري كامل في [TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher).
+الكود المصدري كامل في [7jrb/cladx-switcher](https://github.com/7jrb/cladx-switcher).
 مشروع مستقل، غير تابع لـ Anthropic ولا معتمد منها. «Claude» علامة تجارية لشركة Anthropic, PBC.
 
 </div>

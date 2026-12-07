@@ -41,7 +41,7 @@ To add it to Claude Code for every project:
 
 ```powershell
 $dir = "$env:USERPROFILE\.claude\skills\cladx"; New-Item -ItemType Directory -Force $dir | Out-Null
-Invoke-WebRequest https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/skills/cladx/SKILL.md -OutFile "$dir\SKILL.md"
+Invoke-WebRequest https://raw.githubusercontent.com/7jrb/cladx-switcher/main/skills/cladx/SKILL.md -OutFile "$dir\SKILL.md"
 ```
 
 Then ask Claude Code something like "which of my Claude accounts has room left?". Other agents can

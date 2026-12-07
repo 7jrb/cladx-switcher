@@ -5,7 +5,7 @@ description: Check Claude account usage limits and move Claude Code sessions bet
 
 # cladx: Cladx Switcher from the terminal
 
-[Cladx Switcher](https://github.com/TevadYt/cladx-switcher) is a free Windows app that runs several
+[Cladx Switcher](https://github.com/7jrb/cladx-switcher) is a free Windows app that runs several
 Claude Desktop accounts side by side and tracks each one's 5-hour and weekly usage limits. `cladx`
 is its command line. Use it instead of reading the app's files: its output never contains tokens,
 cookies or e-mail addresses.
@@ -19,7 +19,7 @@ Try these in order and use the first that works:
 3. `python cladx.py --help` inside a clone of the repository.
 
 If none works, Cladx Switcher is not installed. Tell the user and link
-https://github.com/TevadYt/cladx-switcher/releases/latest instead of guessing.
+https://github.com/7jrb/cladx-switcher/releases/latest instead of guessing.
 
 ## Read (safe, no confirmation needed)
 

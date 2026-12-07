@@ -20,26 +20,26 @@ It is an independent project, not affiliated with Anthropic. Everything runs loc
 
 ## Install
 
-- [Download the Windows installer](https://github.com/TevadYt/cladx-switcher/releases/latest): `CladxSwitcher-Setup-<version>.exe`, per-user, no admin rights. Windows SmartScreen may warn because the installer is not code-signed yet: More info, then Run anyway.
+- [Download the Windows installer](https://github.com/7jrb/cladx-switcher/releases/latest): `CladxSwitcher-Setup-<version>.exe`, per-user, no admin rights. Windows SmartScreen may warn because the installer is not code-signed yet: More info, then Run anyway.
 - No installer: the same release has `CladxSwitcher-<version>-win64.zip`; unzip and run `CladxSwitcher.exe`.
 
 ## Docs
 
-- [Website](https://tevadyt.github.io/cladx-switcher/): features, comparison and FAQ ([Arabic](https://tevadyt.github.io/cladx-switcher/ar/))
-- [README](https://github.com/TevadYt/cladx-switcher/blob/main/README.md) ([Arabic README](https://github.com/TevadYt/cladx-switcher/blob/main/README.ar.md))
-- [Command line and integrations](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/docs/INTEGRATIONS.md): every `cladx` command, the JSON shape, PowerToys, AutoHotkey, Stream Deck and the Claude Code status line
-- [Full documentation in one file](https://tevadyt.github.io/cladx-switcher/llms-full.txt)
+- [Website](https://7jrb.github.io/cladx-switcher/): features, comparison and FAQ ([Arabic](https://7jrb.github.io/cladx-switcher/ar/))
+- [README](https://github.com/7jrb/cladx-switcher/blob/main/README.md) ([Arabic README](https://github.com/7jrb/cladx-switcher/blob/main/README.ar.md))
+- [Command line and integrations](https://raw.githubusercontent.com/7jrb/cladx-switcher/main/docs/INTEGRATIONS.md): every `cladx` command, the JSON shape, PowerToys, AutoHotkey, Stream Deck and the Claude Code status line
+- [Full documentation in one file](https://7jrb.github.io/cladx-switcher/llms-full.txt)
 
 ## For AI agents
 
-- [cladx skill](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/skills/cladx/SKILL.md): how an agent checks which Claude account has room, when limits reset, and moves a session (after asking the user)
-- [AGENTS.md](https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/AGENTS.md): code layout, how to run, test and build, and the rules every change keeps
+- [cladx skill](https://raw.githubusercontent.com/7jrb/cladx-switcher/main/skills/cladx/SKILL.md): how an agent checks which Claude account has room, when limits reset, and moves a session (after asking the user)
+- [AGENTS.md](https://raw.githubusercontent.com/7jrb/cladx-switcher/main/AGENTS.md): code layout, how to run, test and build, and the rules every change keeps
 
 ## Optional
 
-- [Source code](https://github.com/TevadYt/cladx-switcher)
-- [Releases and changelog](https://github.com/TevadYt/cladx-switcher/releases)
-- [Security policy](https://github.com/TevadYt/cladx-switcher/security/policy)
+- [Source code](https://github.com/7jrb/cladx-switcher)
+- [Releases and changelog](https://github.com/7jrb/cladx-switcher/releases)
+- [Security policy](https://github.com/7jrb/cladx-switcher/security/policy)
 
 ---
 
@@ -49,9 +49,9 @@ It is an independent project, not affiliated with Anthropic. Everything runs loc
 
   and your Claude Code session moves on when one runs out.**
 
-  [Website](https://tevadyt.github.io/cladx-switcher/) ·
+  [Website](https://7jrb.github.io/cladx-switcher/) ·
 
-  [العربية](https://github.com/TevadYt/cladx-switcher/blob/main/README.ar.md)
+  [العربية](https://github.com/7jrb/cladx-switcher/blob/main/README.ar.md)
 
 **Cladx Switcher is a free, open-source Windows app for people who use more than one Claude account.**
 Claude Desktop runs one account at a time. Cladx Switcher gives each of your accounts its own
@@ -111,7 +111,7 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.4.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.4.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -119,7 +119,7 @@ choose **More info → Run anyway**. Uninstall any time from **Settings → Apps
 **From source** (Windows 10 or 11, [Claude Desktop](https://claude.ai/download), [Python 3.10+](https://www.python.org/downloads/windows/)):
 
 ```powershell
-git clone https://github.com/TevadYt/cladx-switcher.git
+git clone https://github.com/7jrb/cladx-switcher.git
 cd cladx-switcher
 python -m pip install -r requirements.txt
 .\start_studio.bat
@@ -140,11 +140,11 @@ cladx statusline                  # one line for Claude Code's status line
 ```
 
 `list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`. Recipes for
-PowerToys, AutoHotkey and the status line: [docs/INTEGRATIONS.md](https://github.com/TevadYt/cladx-switcher/blob/main/docs/INTEGRATIONS.md).
+PowerToys, AutoHotkey and the status line: [docs/INTEGRATIONS.md](https://github.com/7jrb/cladx-switcher/blob/main/docs/INTEGRATIONS.md).
 
-**AI agents:** [skills/cladx/SKILL.md](https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md) teaches Claude Code, Codex or Cursor to
-check which account has room and to move a session (after asking you). [AGENTS.md](https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md) is the
-guide for agents working on the code, and [llms.txt](https://github.com/TevadYt/cladx-switcher/blob/main/llms.txt) is the one-page summary.
+**AI agents:** [skills/cladx/SKILL.md](https://github.com/7jrb/cladx-switcher/blob/main/skills/cladx/SKILL.md) teaches Claude Code, Codex or Cursor to
+check which account has room and to move a session (after asking you). [AGENTS.md](https://github.com/7jrb/cladx-switcher/blob/main/AGENTS.md) is the
+guide for agents working on the code, and [llms.txt](https://github.com/7jrb/cladx-switcher/blob/main/llms.txt) is the one-page summary.
 
 ## Privacy and safety
 
@@ -223,11 +223,11 @@ AGENTS.md     guide for AI coding agents working on this repository
 
 ## License
 
-[GPL-3.0](https://github.com/TevadYt/cladx-switcher/blob/main/LICENSE): you may use, change and share the code, and a shared changed version must stay open
+[GPL-3.0](https://github.com/7jrb/cladx-switcher/blob/main/LICENSE): you may use, change and share the code, and a shared changed version must stay open
 under the same license and keep the author's notice. The name "Cladx Switcher" and its logo are not
-covered by the license ([NOTICE.md](https://github.com/TevadYt/cladx-switcher/blob/main/NOTICE.md)); versions up to 1.0.4 were MIT. The full source code is open at
-[TevadYt/cladx-switcher](https://github.com/TevadYt/cladx-switcher);
-security reports go through its [security policy](https://github.com/TevadYt/cladx-switcher/security/policy).
+covered by the license ([NOTICE.md](https://github.com/7jrb/cladx-switcher/blob/main/NOTICE.md)); versions up to 1.0.4 were MIT. The full source code is open at
+[7jrb/cladx-switcher](https://github.com/7jrb/cladx-switcher);
+security reports go through its [security policy](https://github.com/7jrb/cladx-switcher/security/policy).
 An independent project, not affiliated with or endorsed by Anthropic.
 "Claude" is a trademark of Anthropic, PBC.
 
@@ -270,17 +270,17 @@ so keep the app running in the tray for fresh numbers.
 
 ## AI agents (Claude Code, Codex, Cursor)
 
-[skills/cladx/SKILL.md](https://github.com/TevadYt/cladx-switcher/blob/main/skills/cladx/SKILL.md) teaches an AI agent to use `cladx`: which
+[skills/cladx/SKILL.md](https://github.com/7jrb/cladx-switcher/blob/main/skills/cladx/SKILL.md) teaches an AI agent to use `cladx`: which
 account has room, when limits reset, tokens per account, and moving a session (only after asking you).
 To add it to Claude Code for every project:
 
 ```powershell
 $dir = "$env:USERPROFILE\.claude\skills\cladx"; New-Item -ItemType Directory -Force $dir | Out-Null
-Invoke-WebRequest https://raw.githubusercontent.com/TevadYt/cladx-switcher/main/skills/cladx/SKILL.md -OutFile "$dir\SKILL.md"
+Invoke-WebRequest https://raw.githubusercontent.com/7jrb/cladx-switcher/main/skills/cladx/SKILL.md -OutFile "$dir\SKILL.md"
 ```
 
 Then ask Claude Code something like "which of my Claude accounts has room left?". Other agents can
-read the same file. [AGENTS.md](https://github.com/TevadYt/cladx-switcher/blob/main/AGENTS.md) describes the code for agents working on the project itself.
+read the same file. [AGENTS.md](https://github.com/7jrb/cladx-switcher/blob/main/AGENTS.md) describes the code for agents working on the project itself.
 
 ## Continue on another account from a script
 
@@ -336,7 +336,7 @@ tray (`--tray`). No administrator rights are needed and it is removed when you u
 
 # cladx: Cladx Switcher from the terminal
 
-[Cladx Switcher](https://github.com/TevadYt/cladx-switcher) is a free Windows app that runs several
+[Cladx Switcher](https://github.com/7jrb/cladx-switcher) is a free Windows app that runs several
 Claude Desktop accounts side by side and tracks each one's 5-hour and weekly usage limits. `cladx`
 is its command line. Use it instead of reading the app's files: its output never contains tokens,
 cookies or e-mail addresses.
@@ -350,7 +350,7 @@ Try these in order and use the first that works:
 3. `python cladx.py --help` inside a clone of the repository.
 
 If none works, Cladx Switcher is not installed. Tell the user and link
-https://github.com/TevadYt/cladx-switcher/releases/latest instead of guessing.
+https://github.com/7jrb/cladx-switcher/releases/latest instead of guessing.
 
 ## Read (safe, no confirmation needed)
 

@@ -2,7 +2,7 @@
 
 ## Copyright and license
 
-Copyright (c) 2026 TevadYt.
+Copyright (c) 2026 7jrb.
 
 Cladx Switcher is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License as published by the Free Software Foundation, version 3 of the License

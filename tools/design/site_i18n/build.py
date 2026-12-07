@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 DOCS = ROOT / "docs"
 STRINGS = HERE / "strings"
-BASE = "https://tevadyt.github.io/cladx-switcher/"
+BASE = "https://7jrb.github.io/cladx-switcher/"
 
 # code, folder, menu name, html lang, og locale
 LANGS = [
@@ -193,9 +193,9 @@ def head(code, folder, hl, locale, s, version, date):
          "inLanguage": [c for c, *_ in LANGS], "isAccessibleForFree": True,
          "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
          "license": "https://www.gnu.org/licenses/gpl-3.0.html", "url": BASE,
-         "downloadUrl": "https://github.com/TevadYt/cladx-switcher/releases/latest",
+         "downloadUrl": "https://github.com/7jrb/cladx-switcher/releases/latest",
          "softwareRequirements": h["requirements"], "image": BASE + "images/social-preview.jpg",
-         "sameAs": ["https://github.com/TevadYt/cladx-switcher"]},
+         "sameAs": ["https://github.com/7jrb/cladx-switcher"]},
         {"@type": "WebPage", "@id": url + "#page", "url": url, "name": h["title"], "inLanguage": hl,
          "about": {"@id": BASE + "#app"}, "isPartOf": {"@id": BASE + "#site"}},
         {"@type": "FAQPage", "@id": url + "#faq", "inLanguage": hl, "mainEntity": faq},

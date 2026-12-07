@@ -43,7 +43,7 @@ USAGE_HIDDEN_MIN = 20              # in the tray or minimized, with the floating
 INK, MUTED, FAINT = "#F6EEDF", "#A39A8F", "#7A7168"
 EMBER, EMBER_HOT, CHAMPAGNE = "#E97851", "#F09A80", "#D8B98A"
 
-GITHUB_URL = "https://github.com/TevadYt/cladx-switcher"
+GITHUB_URL = "https://github.com/7jrb/cladx-switcher"
 DISCORD_NAME = "@7jrb"
 DISCORD_URL = "https://discord.com/users/160827069205446658"
 
