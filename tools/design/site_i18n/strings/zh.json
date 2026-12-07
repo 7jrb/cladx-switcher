@@ -129,5 +129,5 @@
   "foot_releases": "版本发布",
   "foot_integrations": "集成",
   "foot_security": "安全",
-  "foot_small": "GPL-3.0 许可证（不含 Cladx Switcher 的名称和标志）。Cladx Switcher 是独立项目，与 Anthropic 无关联，也未获其认可。“Claude”是 Anthropic, PBC 的商标。"
+  "foot_small": "GPL-3.0 许可证（含标志文件；Cladx Switcher 的名称和标志仍是作者的商标）。Cladx Switcher 是独立项目，与 Anthropic 无关联，也未获其认可。“Claude”是 Anthropic, PBC 的商标。"
 }

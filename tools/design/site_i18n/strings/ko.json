@@ -129,5 +129,5 @@
   "foot_releases": "릴리스",
   "foot_integrations": "연동",
   "foot_security": "보안",
-  "foot_small": "GPL-3.0 라이선스(Cladx Switcher 이름과 로고는 제외). Cladx Switcher는 독립 프로젝트로, Anthropic과 제휴하거나 Anthropic의 승인을 받지 않았습니다. “Claude”는 Anthropic, PBC의 상표입니다."
+  "foot_small": "GPL-3.0 라이선스(로고 파일 포함. Cladx Switcher 이름과 로고는 제작자의 상표). Cladx Switcher는 독립 프로젝트로, Anthropic과 제휴하거나 Anthropic의 승인을 받지 않았습니다. “Claude”는 Anthropic, PBC의 상표입니다."
 }

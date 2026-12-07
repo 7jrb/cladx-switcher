@@ -5,7 +5,7 @@ People should start with [README.md](README.md).
 
 ## What this project is
 
-Cladx Switcher is a free, open-source (GPL-3.0; the name and logo are reserved, see NOTICE.md) Windows 10/11 desktop app for people with more than one
+Cladx Switcher is a free, open-source (GPL-3.0, logo files included; the name and logo stay trademarks, see NOTICE.md) Windows 10/11 desktop app for people with more than one
 Claude account. It runs each Claude Desktop account in its own isolated profile, all open at once,
 shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions
 to another account when one hits its usage limit. It also ships a command line, `cladx`.

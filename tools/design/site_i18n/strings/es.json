@@ -129,5 +129,5 @@
   "foot_releases": "Versiones",
   "foot_integrations": "Integraciones",
   "foot_security": "Seguridad",
-  "foot_small": "Licencia GPL-3.0; no incluye el nombre ni el logotipo de Cladx Switcher. Cladx Switcher es un proyecto independiente, sin relación con Anthropic ni respaldado por ella. «Claude» es una marca de Anthropic, PBC."
+  "foot_small": "Licencia GPL-3.0, también para los archivos del logotipo; el nombre y el logotipo de Cladx Switcher siguen siendo marcas del autor. Cladx Switcher es un proyecto independiente, sin relación con Anthropic ni respaldado por ella. «Claude» es una marca de Anthropic, PBC."
 }

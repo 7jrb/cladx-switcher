@@ -250,8 +250,8 @@ AGENTS.md     guide for AI coding agents working on this repository
 ## License
 
 [GPL-3.0](LICENSE): you may use, change and share the code, and a shared changed version must stay open
-under the same license and keep the author's notice. The name "Cladx Switcher" and its logo are not
-covered by the license ([NOTICE.md](NOTICE.md)); versions up to 1.0.4 were MIT. The full source code is open at
+under the same license and keep the author's notice. The logo files are under the same license, but the
+name "Cladx Switcher" and its logo stay the author's trademarks ([NOTICE.md](NOTICE.md)); versions up to 1.0.4 were MIT. The full source code is open at
 [7jrb/cladx-switcher](https://github.com/7jrb/cladx-switcher);
 security reports go through its [security policy](https://github.com/7jrb/cladx-switcher/security/policy).
 An independent project, not affiliated with or endorsed by Anthropic.

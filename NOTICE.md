@@ -11,9 +11,10 @@ were released under the MIT License, and those copies keep it.
 
 ## Name and logo
 
-"Cladx Switcher", the Cladx name and the Cladx Switcher logo and icons are the author's marks. The
-license covers the code, not these marks: a modified or redistributed version must use its own name
-and logo and must not suggest it is the official Cladx Switcher.
+The logo and icon files are covered by the GPL-3.0 like the rest of the project. Separately,
+"Cladx Switcher", the Cladx name and the Cladx Switcher logo are the author's trademarks: a modified or
+redistributed version must use its own name and logo and must not suggest it is the official
+Cladx Switcher.
 
 ## Third-party code
 

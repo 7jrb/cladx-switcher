@@ -129,5 +129,5 @@
   "foot_releases": "Релизы",
   "foot_integrations": "Интеграции",
   "foot_security": "Безопасность",
-  "foot_small": "Лицензия GPL-3.0; название и логотип Cladx Switcher под неё не подпадают. Cladx Switcher — независимый проект, не связанный с Anthropic и не одобренный ею. «Claude» — товарный знак Anthropic, PBC."
+  "foot_small": "Лицензия GPL-3.0, включая файлы логотипа; название и логотип Cladx Switcher остаются товарными знаками автора. Cladx Switcher — независимый проект, не связанный с Anthropic и не одобренный ею. «Claude» — товарный знак Anthropic, PBC."
 }
