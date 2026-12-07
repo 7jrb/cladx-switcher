@@ -10,6 +10,7 @@ Run after changing the English page or a strings file:
     python -X utf8 tools/design/site_i18n/build.py
 A string that is missing from a language falls back to English and is reported.
 """
+import hashlib
 import html
 import json
 import re
@@ -100,13 +101,18 @@ def alternates():
     return "\n".join(lines) + "\n"
 
 
+def stamp(name):
+    """Short content hash, added as ?v= so browsers never mix a new page with an old cached file."""
+    return hashlib.sha1((DOCS / name).read_bytes()).hexdigest()[:8]
+
+
 def scripts(folder):
     up = "../" if folder else ""
     return ("<!-- scripts -->\n"
             f'<script src="{up}vendor/gsap.min.js" defer></script>\n'
             f'<script src="{up}vendor/ScrollTrigger.min.js" defer></script>\n'
             f'<script src="{up}vendor/lenis.min.js" defer></script>\n'
-            f'<script src="{up}site.js" defer></script>\n'
+            f'<script src="{up}site.js?v={stamp("site.js")}" defer></script>\n'
             "<!-- /scripts -->\n")
 
 
@@ -135,6 +141,7 @@ def patch_page(text, code, folder, word):
         text = re.sub(r"<!-- scripts -->.*?<!-- /scripts -->\n", lambda m: scripts(folder), text, count=1, flags=re.S)
     else:
         text = text.replace("</body>", scripts(folder) + "</body>", 1)
+    text = re.sub(r'href="((?:\.\./)?)site\.css(?:\?v=\w+)?"', lambda m: f'href="{m.group(1)}site.css?v={stamp("site.css")}"', text)
     codes = ", ".join(f'"{c}"' for c, *_ in LANGS)
     text = re.sub(r'("@type": "WebSite",(?:(?!"@type").)*?"inLanguage": )\[[^\]]*\]', lambda m: m.group(1) + "[" + codes + "]", text, count=1, flags=re.S)
     return text
@@ -205,7 +212,7 @@ def head(code, folder, hl, locale, s, version, date):
 {alternates()}<link rel="alternate" type="text/plain" title="llms.txt" href="{up}llms.txt">
 <link rel="icon" type="image/png" href="{up}images/favicon-48.png">
 <link rel="apple-touch-icon" href="{up}images/emblem-192.png">
-<link rel="stylesheet" href="{up}site.css">
+<link rel="stylesheet" href="{up}site.css?v={stamp("site.css")}">
 <meta name="theme-color" content="#0b090b">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cladx Switcher">
