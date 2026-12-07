@@ -8,6 +8,7 @@ Item {
     id: root
     property real pct: 0
     property string label: "5h"
+    property string caption: ""         // what the number is ("used"), so it is never read as "left"
     property real stroke: Math.round(width * 0.097)
     property real from: pct            // where the arc starts on creation (0 = fill up, old value = glide)
     property int delay: 0              // wait before moving (cards arriving one after another)
@@ -57,5 +58,7 @@ Item {
         anchors.centerIn: parent; spacing: -2
         Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.label; color: Theme.inkSoft; font.pixelSize: Math.round(root.width * 0.165); font.family: Theme.display }
         Text { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(root.shown) + "%"; color: Theme.ink; font.pixelSize: Math.round(root.width * 0.235); font.weight: Font.DemiBold; font.family: Theme.display }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; visible: root.caption !== ""; text: root.caption
+               color: Theme.inkMuted; font.pixelSize: Math.max(10, Math.round(root.width * 0.095)) }
     }
 }

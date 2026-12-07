@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QMessageBox,
     QPushButton,
@@ -30,6 +29,7 @@ from PySide6.QtWidgets import (
 
 import i18n
 import motion_fx
+import glass
 import studio_core
 import usage_history
 from i18n import tr
@@ -40,7 +40,7 @@ USAGE_INTERVALS_MIN = (5, 10, 15, 30)
 DEFAULT_USAGE_INTERVAL_MIN = 10
 USAGE_HIDDEN_MIN = 20              # in the tray or minimized, with the floating bar hidden
 
-INK, MUTED, FAINT = "#F6EEDF", "#8F877D", "#5E5750"
+INK, MUTED, FAINT = "#F6EEDF", "#A39A8F", "#7A7168"
 EMBER, EMBER_HOT, CHAMPAGNE = "#E97851", "#F09A80", "#D8B98A"
 
 GITHUB_URL = "https://github.com/TevadYt/cladx-switcher"
@@ -68,9 +68,20 @@ def hotkey_modifier() -> str:
     return value if value in global_hotkeys.MODIFIERS else global_hotkeys.DEFAULT_MODIFIER
 
 
-def _section(title: str) -> QLabel:
+def _section(title: str, icon: str = "", tip: str = "") -> QWidget:
+    """A section heading; with `icon`, its glass heading icon in front. `tip` holds the
+    explanation that used to sit under it as a paragraph: the heading says enough at a glance."""
+    style = f"color:{CHAMPAGNE}; font-size:{13 if icon else 12}px; font-weight:700; background:transparent;"
+    if icon:
+        import glass
+
+        row = glass.heading(title, icon, style, size=22)
+        row.setContentsMargins(0, 8, 0, 0)
+        row.setToolTip(tip)
+        return row
     lbl = QLabel(title)
-    lbl.setStyleSheet(f"color:{CHAMPAGNE}; font-size:12px; font-weight:700; padding-top:6px;")
+    lbl.setStyleSheet(style + " padding-top:6px;")
+    lbl.setToolTip(tip)
     return lbl
 
 
@@ -83,6 +94,7 @@ def _muted(text: str) -> QLabel:
 
 class SettingsDialog(motion_fx.FxDialog, QDialog):
     """Every preference in one place, in tabs. Changes apply at once; there is nothing to save."""
+    GLASS_ICON = "settings"
 
     def __init__(self, win, parent: QWidget | None = None, *, about: bool = False):
         super().__init__(parent or win)
@@ -102,24 +114,26 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         layout.addWidget(self.tabs, 1)
 
         # --- general --- #
-        grid, page = self._page(tr('عام'))
+        grid, page = self._page(tr('عام'), "general")
         row = 0
         grid.addWidget(QLabel(tr('اللغة')), row, 0)
-        self.lang = QComboBox()
-        for code in i18n.LANGS:
-            self.lang.addItem(i18n.LANG_NAMES[code], code)
-        self.lang.setCurrentIndex(max(0, self.lang.findData(i18n.current())))
+        from studio_widgets import language_combo
+
+        self.lang = language_combo()
         self.lang.currentIndexChanged.connect(self._on_language)
         grid.addWidget(self.lang, row, 1); row += 1
 
-        self.auto_min = QCheckBox(tr('تصغير النوافذ الأخرى تلقائياً'))
+        import glass
+
+        self.auto_min = glass.SwitchCheck(tr('تصغير النوافذ الأخرى تلقائياً'))
+        self.auto_min.setToolTip(tr('عند الانتقال إلى حساب، تُصغَّر نوافذ الحسابات الأخرى.'))
         self.auto_min.setChecked(bool(studio_core.get_studio_pref("auto_minimize_others", True)))
         self.auto_min.toggled.connect(self._on_auto_min)
         grid.addWidget(self.auto_min, row, 0, 1, 2); row += 1
 
         import updates
 
-        self.autostart = QCheckBox(tr('التشغيل مع Windows (في الخلفية بجانب الساعة)'))
+        self.autostart = glass.SwitchCheck(tr('التشغيل مع Windows (في الخلفية بجانب الساعة)'))
         self.autostart.setChecked(updates.autostart_enabled())
         self.autostart.toggled.connect(self._on_autostart)
         grid.addWidget(self.autostart, row, 0, 1, 2); row += 1
@@ -142,7 +156,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         grid.setRowStretch(row, 1)
 
         # --- usage --- #
-        grid, page = self._page(tr('الاستهلاك'))
+        grid, page = self._page(tr('الاستهلاك'), "usage")
         row = 0
         grid.addWidget(QLabel(tr('التحديث التلقائي')), row, 0)
         self.interval = QComboBox()
@@ -152,10 +166,8 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.interval.setCurrentIndex(USAGE_INTERVALS_MIN.index(usage_interval_min()))
         self.interval.currentIndexChanged.connect(self._on_interval)
         grid.addWidget(self.interval, row, 1); row += 1
-        hidden_min = USAGE_HIDDEN_MIN
-        grid.addWidget(_muted(tr('يبطؤ تلقائياً إلى كل {0} دقيقة والبرنامج في الخلفية، والحسابات المغلقة كل {1} دقيقة.',
-                                 hidden_min, int(studio_core.CLOSED_ACCOUNT_REUSE_SECONDS // 60))),
-                       row, 0, 1, 2); row += 1
+        self.interval.setToolTip(tr('يبطؤ تلقائياً إلى كل {0} دقيقة والبرنامج في الخلفية، والحسابات المغلقة كل {1} دقيقة.',
+                                    USAGE_HIDDEN_MIN, int(studio_core.CLOSED_ACCOUNT_REUSE_SECONDS // 60)))
         self.notifications = self._pref_check(tr('إشعارات الحد: قرب الحد، وتوقف جلسة، وعودة الرصيد'), "notifications", True)
         grid.addWidget(self.notifications, row, 0, 1, 2); row += 1
         grid.addWidget(QLabel(tr('نبّهني عند')), row, 0)
@@ -181,7 +193,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         grid.setRowStretch(row, 1)
 
         # --- relay & autopilot --- #
-        grid, page = self._page(tr('النقل والطيار الآلي'))
+        grid, page = self._page(tr('النقل والطيار الآلي'), "relay")
         row = 0
         import studio_ui
 
@@ -200,18 +212,25 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.detail.setCurrentIndex(max(0, self.detail.findData(feats.relay_detail())))
         self.detail.currentIndexChanged.connect(lambda _i: studio_core.set_studio_pref("relay_detail", self.detail.currentData()))
         grid.addWidget(self.detail, row, 1); row += 1
+        self.archive_old = self._pref_check(
+            tr('أرشفة الجلسة القديمة بعد النقل'), "relay_archive_source", False,
+            tip=tr('تختفي القديمة من قائمة حسابها وتبقى في أرشيفه. يسري على نافذة النقل والطيار الآلي واختصار Ctrl+Alt+R.'))
+        grid.addWidget(self.archive_old, row, 0, 1, 2); row += 1
 
-        grid.addWidget(_section(tr('مكتبة الجلسات المشتركة')), row, 0, 1, 2); row += 1
-        grid.addWidget(_muted(tr('كل جلسة Code تظهر في كل الحسابات بلا توكنز: المحادثة نفسها محفوظة مرة واحدة على جهازك. '
-                                 'الحساب الرئيسي لا يُكتب فيه، والجلسة التي تحذفها أو تؤرشفها في حساب لا ترجع له.')), row, 0, 1, 2); row += 1
+        library_tip = tr('كل جلسة Code تظهر في كل الحسابات بلا توكنز: المحادثة نفسها محفوظة مرة واحدة على جهازك. '
+                         'الحساب الرئيسي لا يُكتب فيه، والجلسة التي تحذفها أو تؤرشفها في حساب لا ترجع له.')
+        grid.addWidget(_section(tr('مكتبة الجلسات المشتركة'), "library", library_tip), row, 0, 1, 2); row += 1
         import shared_sessions
 
         self.shared = self._pref_check(tr('اعرض كل جلسة في كل الحسابات'), shared_sessions.PREF, False,
-                                       after=lambda: getattr(self._win, "sync_shared_sessions", lambda **_k: None)(now=True))
+                                       after=lambda: getattr(self._win, "sync_shared_sessions", lambda **_k: None)(now=True),
+                                       tip=library_tip)
         grid.addWidget(self.shared, row, 0, 1, 2); row += 1
 
-        grid.addWidget(_section(tr('الطيار الآلي')), row, 0, 1, 2); row += 1
-        grid.addWidget(_muted(tr('حين تتوقف جلسة عند الحد، تُنقل إلى الحساب الأنسب (أو حساب مشروعها) وتُفتح لتكمل منها.')), row, 0, 1, 2); row += 1
+        grid.addWidget(_section(tr('الطيار الآلي'), "autopilot",
+                                tr('حين تتوقف جلسة عند الحد، تُنقل إلى الحساب الأنسب (أو حساب مشروعها) وتُفتح لتكمل منها.')
+                                + " " + tr('وقبل ذلك، حين يقترب حساب من حده وفيه جلسة تعمل، يعرض عليك نقلها قبل أن تتوقف.')),
+                       row, 0, 1, 2); row += 1
         grid.addWidget(QLabel(tr('عند توقف جلسة')), row, 0)
         self.autopilot = QComboBox()
         for label, data in ((tr('لا تفعل شيئاً'), "off"), (tr('اسألني بنافذة صغيرة'), "ask"),
@@ -230,8 +249,9 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         grid.addWidget(self.countdown, row, 1); row += 1
         self._on_autopilot(-1)
 
-        grid.addWidget(_section(tr('مشاريع مرتبطة بحسابات')), row, 0, 1, 2); row += 1
+        grid.addWidget(_section(tr('مشاريع مرتبطة بحسابات'), "projects"), row, 0, 1, 2); row += 1
         self.bindings = QTableWidget(0, 2)
+        glass.empty_hint(self.bindings, tr('لا مشاريع مرتبطة بعد. اربط مجلداً ليُكمل الطيار الآلي جلساته في حساب محدد.'))
         self.bindings.setHorizontalHeaderLabels([tr('المشروع'), tr('الحساب')])
         self.bindings.verticalHeader().setVisible(False)
         self.bindings.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -244,6 +264,9 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         add_b.clicked.connect(self._on_add_binding)
         del_b = QPushButton(tr('إلغاء الربط'))
         del_b.clicked.connect(self._on_remove_binding)
+        del_b.setEnabled(False)                 # until a binding is picked: it used to do nothing
+        self.bindings.itemSelectionChanged.connect(
+            lambda: del_b.setEnabled(bool(self.bindings.selectedItems())))
         for b in (add_b, del_b):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             brow.addWidget(b)
@@ -252,9 +275,11 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self._fill_bindings()
 
         # --- shortcuts --- #
-        grid, page = self._page(tr('الاختصارات'))
+        grid, page = self._page(tr('الاختصارات'), "shortcuts")
         row = 0
-        self.hotkeys = QCheckBox(tr('تفعيل الاختصارات العامة'))
+        import glass
+
+        self.hotkeys = glass.SwitchCheck(tr('تفعيل الاختصارات العامة'))
         self.hotkeys.setChecked(hotkeys_enabled())
         self.hotkeys.toggled.connect(self._on_hotkeys)
         grid.addWidget(self.hotkeys, row, 0, 1, 2); row += 1
@@ -285,10 +310,10 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self._show_hotkey_state()
 
         # --- security & backup --- #
-        grid, page = self._page(tr('الأمان والنسخ'))
+        grid, page = self._page(tr('الأمان والنسخ'), "security")
         row = 0
-        grid.addWidget(_section(tr('قفل برمز PIN')), row, 0, 1, 2); row += 1
-        grid.addWidget(_muted(tr('يُطلب الرمز لفتح البرنامج وللتبديل بين الحسابات بعد عودته من الخلفية.')), row, 0, 1, 2); row += 1
+        grid.addWidget(_section(tr('قفل برمز PIN'), "security",
+                                tr('يُطلب الرمز لفتح البرنامج وللتبديل بين الحسابات بعد عودته من الخلفية.')), row, 0, 1, 2); row += 1
         self.pin_state = QLabel()
         grid.addWidget(self.pin_state, row, 0, 1, 2); row += 1
         prow = QHBoxLayout()
@@ -303,8 +328,9 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         grid.addLayout(prow, row, 0, 1, 2); row += 1
         self._show_pin_state()
 
-        grid.addWidget(_section(tr('نسخة احتياطية للإعدادات')), row, 0, 1, 2); row += 1
-        grid.addWidget(_muted(tr('الأسماء والألوان والملاحظات وأوضاع العمل والمشاريع المرتبطة والتفضيلات. لا تحوي أي بيانات دخول ولا رمز PIN.')), row, 0, 1, 2); row += 1
+        grid.addWidget(_section(tr('نسخة احتياطية للإعدادات'), "backup",
+                                tr('الأسماء والألوان والملاحظات وأوضاع العمل والمشاريع المرتبطة والتفضيلات. لا تحوي أي بيانات دخول ولا رمز PIN.')),
+                       row, 0, 1, 2); row += 1
         xrow = QHBoxLayout()
         exp = QPushButton(tr('تصدير…'))
         exp.clicked.connect(self._on_export)
@@ -341,7 +367,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         import updates
         from studio_widgets import load_asset_pixmap
 
-        grid, page = self._page(tr('حول'))
+        grid, page = self._page(tr('حول'), "about")
         box = QVBoxLayout()
         box.setSpacing(6)
         box.addStretch(1)
@@ -351,8 +377,10 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         if pix is not None:
             mark.setPixmap(pix)
         box.addWidget(mark)
+        # a plain space: the app font has no no-break space, and one missing letter makes Qt load
+        # every fallback font (about 27 MB that stays)
         name = QLabel(f'<span style="color:#F4E6D2; font-weight:700;">Cladx</span>'
-                      f'&nbsp;<span style="color:{CHAMPAGNE}; font-weight:300;">Switcher</span>')
+                      f' <span style="color:{CHAMPAGNE}; font-weight:300;">Switcher</span>')
         name.setAlignment(Qt.AlignmentFlag.AlignCenter)
         name.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         name.setStyleSheet("font-size:24px; letter-spacing:0.4px;")
@@ -412,14 +440,26 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         QDesktopServices.openUrl(QUrl(DISCORD_URL))
 
     # --- helpers --- #
-    def _page(self, title: str) -> tuple[QGridLayout, QWidget]:
+    def _page(self, title: str, icon: str = "") -> tuple[QGridLayout, QWidget]:
         page = QWidget()
-        grid = QGridLayout(page)
-        grid.setContentsMargins(14, 12, 14, 12)
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 4, 0, 0)
+        card = QFrame()
+        card.setObjectName("GlassCard")                 # the main window's card material
+        outer.addWidget(card)
+        outer.addStretch(1)                              # the card hugs its content; short tabs end early
+        grid = QGridLayout(card)
+        grid.setContentsMargins(18, 14, 18, 14)
         grid.setHorizontalSpacing(14)
         grid.setVerticalSpacing(10)
         grid.setColumnStretch(1, 1)
-        self.tabs.addTab(page, title.replace("&", "&&"))     # '&' would become a shortcut mark
+        import glass
+
+        scroll = glass.FitScroll(page)                   # a tall tab scrolls on a small screen
+        index = self.tabs.addTab(scroll, title.replace("&", "&&"))     # '&' would become a shortcut mark
+        if icon:                                         # its glass heading icon: quiet, full on the open tab
+            self.tabs.setTabIcon(index, glass.heading_icon(icon, 22))
+            self.tabs.setIconSize(QSize(22, 22))
         return grid, page
 
     def _on_motion(self) -> None:
@@ -429,8 +469,12 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         if bridge is not None:
             bridge.set(motion=motion.enabled())
 
-    def _pref_check(self, text: str, pref: str, default: bool, *, after=None) -> QCheckBox:
-        box = QCheckBox(text)
+    def _pref_check(self, text: str, pref: str, default: bool, *, after=None, hint: str = "",
+                    tip: str = "") -> QCheckBox:
+        import glass
+
+        box = glass.SwitchCheck(text, hint)
+        box.setToolTip(tip)
         box.setChecked(bool(studio_core.get_studio_pref(pref, default)))
 
         def changed(value: bool) -> None:
@@ -480,7 +524,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
     # --- handlers --- #
     def _on_language(self, _index: int) -> None:
         lang = self.lang.currentData()
-        if lang != i18n.current() and hasattr(self._win, "apply_language"):
+        if lang and lang != i18n.current() and hasattr(self._win, "apply_language"):
             self._win.apply_language(lang)
             self.accept()               # reopen in the new language from the tools menu
 
@@ -513,7 +557,8 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
     def _on_clear_history(self) -> None:
         import studio_ui
 
-        reply = studio_ui.ask(self, tr('مسح سجل الاستهلاك'), tr('سيُحذف سجل الاستهلاك اليومي لكل الحسابات. هل تريد المتابعة؟'))
+        reply = studio_ui.ask(self, tr('مسح سجل الاستهلاك'), tr('سيُحذف سجل الاستهلاك اليومي لكل الحسابات. هل تريد المتابعة؟'),
+                              action=tr('مسح السجل'), danger=True)
         if reply == QMessageBox.StandardButton.Yes:
             usage_history.clear()
             studio_ui.notify(self, tr('تم'), tr('مُسح سجل الاستهلاك.'))
@@ -533,7 +578,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         if not snaps:
             return
         names = [s.display_name for s in snaps]
-        name, ok = QInputDialog.getItem(self, tr('ربط مجلد بحساب'), tr('الحساب الذي تكمل فيه جلسات هذا المشروع:'),
+        name, ok = glass.get_item(self, tr('ربط مجلد بحساب'), tr('الحساب الذي تكمل فيه جلسات هذا المشروع:'),
                                         names, 0, False)
         if ok and name in names:
             feats.bind_project(folder, snaps[names.index(name)].key)
@@ -831,13 +876,14 @@ def weekly_summary_text(snapshots, data: dict, now: float | None = None) -> str:
     names = {s.key: s.display_name for s in snapshots}
     parts = [tr('آخر 7 أيام: {0} عملية نقل', report["relays"])]
     if report["tokens_saved"]:
-        parts.append(tr('وفّرت ≈ {0:,} توكن', report["tokens_saved"]))
+        parts.append(tr('وفّرت نحو {0:,} توكن', report["tokens_saved"]))
     if report["busiest"]:
         parts.append(tr('الأكثر استهلاكاً: {0}', names.get(report["busiest"], report["busiest"])))
     return "  ·  ".join(parts)
 
 
 class UsageHistoryDialog(motion_fx.FxDialog, QDialog):
+    GLASS_ICON = "usage_history"
     def __init__(self, snapshots: list[studio_core.AccountSnapshot], parent: QWidget | None = None):
         super().__init__(parent)
         import studio_ui
@@ -884,7 +930,7 @@ class UsageHistoryDialog(motion_fx.FxDialog, QDialog):
         self.stat_peak = self._stat(stats, tr('أعلى يوم'))
         layout.addLayout(stats)
 
-        layout.addWidget(_section(tr('مواعيد التجديد والتوقع')))
+        layout.addWidget(_section(tr('مواعيد التجديد والتوقع'), "relay_history"))
         layout.addWidget(ForecastPanel(self._snapshots, self._data))
         self.week_line = _muted(weekly_summary_text(self._snapshots, self._data))
         layout.addWidget(self.week_line)

@@ -5,8 +5,9 @@ import os
 import sys
 import threading
 import time
+from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -21,7 +23,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -33,10 +34,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QSystemTrayIcon,
-    QInputDialog,
 )
 
 import engine
+import glass
 import motion_fx
 import studio_core
 import studio_widgets
@@ -59,8 +60,7 @@ QMainWindow, QDialog {
 }
 QWidget {
     color: #F4ECE1;
-    font-family: "thmanyah sans", "Segoe UI Variable Text", "Segoe UI", "Tahoma", sans-serif;
-    font-size: 13px;
+    font-size: 13px;      /* the family comes from apply_brand_font: one family, never a list (see there) */
 }
 QLabel { background: transparent; }
 QWidget#CardsHost, QWidget#CardsViewport { background-color: #0B090B; }
@@ -70,6 +70,24 @@ QScrollBar::handle:vertical { background: rgba(244, 230, 210, 0.12); border-radi
 QScrollBar::handle:vertical:hover { background: rgba(244, 230, 210, 0.22); }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QScrollBar:horizontal { background: transparent; height: 8px; margin: 0 4px; }
+QScrollBar::handle:horizontal { background: rgba(244, 230, 210, 0.12); border-radius: 4px; min-width: 28px; }
+QScrollBar::handle:horizontal:hover { background: rgba(244, 230, 210, 0.22); }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
+QProgressBar { background: rgba(244, 230, 210, 0.08); border: none; border-radius: 2px; }
+QProgressBar::chunk { background-color: #E97851; border-radius: 2px; }
+QAbstractSpinBox {
+    background-color: #0C0A0C;
+    border: 1px solid rgba(244, 230, 210, 0.10);
+    border-radius: 9px;
+    padding: 6px 8px;
+    color: #F4ECE1;
+}
+QAbstractSpinBox:focus { border-color: #E07A5F; }
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { border: none; background: transparent; width: 18px; }
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover { background: rgba(244, 230, 210, 0.06); border-radius: 5px; }
+QComboBoxPrivateContainer { background: transparent; border: none; }
 
 QFrame#HeaderCard {
     background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #15120F, stop:0.55 #141113, stop:1 #100D0F);
@@ -97,35 +115,42 @@ QFrame#SafetyBanner, QFrame#BestBar {
 }
 
 QPushButton {
-    background-color: #1E1A1B;
-    color: #E9DFD2;
-    border: 1px solid rgba(244, 230, 210, 0.09);
-    border-radius: 9px;
-    padding: 7px 13px;
+    /* the main window's own glass button, cut from qml/Studio/skin (see _SKIN_QSS) */
+    background: transparent;
+    color: #F1E7D8;
+    border-width: 14px 19px;
+    padding: 0 4px;
+    min-height: 18px;
     font-size: 12.5px;
-    font-weight: 600;
-}
-QPushButton::menu-indicator { image: none; width: 0px; }
-QPushButton:hover { background-color: #262123; border-color: rgba(244, 230, 210, 0.18); }
-QPushButton:pressed { background-color: #161314; }
-QPushButton:disabled { color: #6E665C; background-color: #131012; }
-QPushButton#PrimaryBtn {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #EA8A6E, stop:1 #D46C50);
-    border: 1px solid rgba(255, 214, 190, 0.35);
-    color: #24140D;
     font-weight: 700;
 }
-QPushButton#PrimaryBtn:hover { background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #F09A80, stop:1 #DD775B); }
-QPushButton#PrimaryBtn:pressed { background-color: #C96148; }
-QPushButton#PrimaryBtn:disabled { background-color: #2A1D19; color: #7A6A60; border-color: rgba(255, 214, 190, 0.10); }
+QPushButton::menu-indicator { image: none; width: 0px; }
+QPushButton { min-width: 48px; }
+QPushButton:disabled { color: #8A8076; }
+QPushButton#PrimaryBtn { color: #FFF4E8; }
+QPushButton#PrimaryBtn:disabled { color: #9C8678; }
+QPushButton#DangerBtn {
+    border-image: none;
+    border: 1px solid rgba(244, 78, 56, 0.70);
+    border-radius: 13px;
+    padding: 9px 22px;
+    margin: 5px 0;
+    color: #FFFFFF;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #C2412E, stop:1 #8E2418);
+}
+QPushButton#DangerBtn:hover { background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #D24A35, stop:1 #9C2A1C); }
+QPushButton#DangerBtn:pressed { background-color: #7E1F14; }
 QPushButton#GoldBtn {
+    border-image: none;
+    border-radius: 11px;
+    padding: 8px 14px;
     background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #E6CBA0, stop:1 #C9A574);
     border: 1px solid rgba(255, 240, 210, 0.4);
     color: #22180C;
     font-weight: 700;
 }
 QPushButton#GoldBtn:hover { background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #EED7B1, stop:1 #D3B07F); }
-QPushButton#GhostBtn { background-color: transparent; border: 1px solid transparent; }
+QPushButton#GhostBtn { border-image: none; border-radius: 9px; padding: 7px 12px; background-color: transparent; border: 1px solid transparent; }
 QPushButton#GhostBtn:hover { background-color: rgba(244, 230, 210, 0.06); border-color: rgba(244, 230, 210, 0.1); }
 
 QLineEdit, QComboBox {
@@ -140,11 +165,16 @@ QLineEdit, QComboBox {
 QLineEdit:focus, QComboBox:focus { border-color: #E07A5F; }
 QComboBox::drop-down { border: none; width: 22px; }
 QComboBox QAbstractItemView {
-    background-color: #1A1718;
-    border: 1px solid rgba(244, 230, 210, 0.12);
-    selection-background-color: rgba(224, 122, 95, 0.22);
+    background-color: rgb(24, 20, 22);
+    border: 1px solid rgba(240, 160, 120, 0.40);
+    border-radius: 12px;
+    padding: 5px;
     outline: none;
 }
+QComboBox QAbstractItemView::item { min-height: 30px; padding: 0 10px; border-radius: 8px; color: #E8DDCB; }
+QComboBox QAbstractItemView::item:hover { background-color: rgba(244, 230, 210, 0.06); }
+QComboBox QAbstractItemView::item:selected { color: #FFF4E8; border: 1px solid rgba(233, 120, 81, 0.45);
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(233,120,81,0.26), stop:1 rgba(233,120,81,0.14)); }
 QMenu {
     background-color: #1A1718;
     border: 1px solid rgba(244, 230, 210, 0.12);
@@ -162,13 +192,9 @@ QToolTip {
     border-radius: 7px;
     padding: 5px 8px;
 }
-QCheckBox { spacing: 7px; color: #CFC4B6; }
-QCheckBox::indicator {
-    width: 16px; height: 16px; border-radius: 5px;
-    border: 1px solid rgba(244, 230, 210, 0.22);
-    background-color: #0C0A0C;
-}
-QCheckBox::indicator:checked { background-color: #E07A5F; border-color: #E07A5F; }
+QCheckBox { spacing: 10px; color: #E8DDCB; }
+QCheckBox::indicator { width: 42px; height: 24px; }
+QCheckBox:disabled { color: #8A8076; }
 QTableWidget {
     background-color: #100D0F;
     alternate-background-color: #11141A;
@@ -190,34 +216,27 @@ QListWidget {
 QListWidget::item { padding: 6px 8px; border-radius: 7px; color: #E9DFD2; }
 QListWidget::item:hover { background-color: rgba(244, 230, 210, 0.05); }
 QListWidget::item:selected { background-color: rgba(224, 122, 95, 0.18); color: #FBF6EE; }
-QListWidget::indicator {
-    width: 16px; height: 16px; border-radius: 5px;
-    border: 1px solid rgba(244, 230, 210, 0.22);
-    background-color: #0C0A0C;
-}
-QListWidget::indicator:checked { background-color: #E07A5F; border-color: #E07A5F; }
-QTabWidget::pane {
-    background-color: #100D0F;
-    border: 1px solid rgba(244, 230, 210, 0.08);
-    border-radius: 12px;
-    top: -1px;
-}
+QListWidget::indicator { width: 42px; height: 24px; }
+QTabWidget::pane { background: transparent; border: none; top: 6px; }
+QTabWidget::tab-bar { alignment: center; }
+QTabBar { background: transparent; }
 QTabBar::tab {
     background-color: transparent;
-    color: #A89C8E;
+    color: #B3A899;
     padding: 7px 14px;
-    margin-right: 2px;
+    margin: 4px 2px;
     border: 1px solid transparent;
-    border-top-left-radius: 9px;
-    border-top-right-radius: 9px;
+    border-radius: 10px;
+    font-weight: 600;
 }
-QTabBar::tab:hover { color: #E9DFD2; background-color: rgba(244, 230, 210, 0.04); }
-QTabBar::tab:selected {
-    color: #FBF6EE;
-    background-color: #100D0F;
-    border-color: rgba(244, 230, 210, 0.08);
-    border-bottom: 2px solid #E07A5F;
+QTabBar::tab:hover { color: #F1E7D8; background-color: rgba(244, 230, 210, 0.05); }
+QTabBar::tab:selected { color: #FFF4E8; }
+QFrame#GlassCard {
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.045), stop:1 rgba(255,255,255,0.015));
+    border: 1px solid rgba(255, 242, 224, 0.12);
+    border-radius: 16px;
 }
+QLabel#SectionTitle { color: #D8B98A; font-size: 12.5px; font-weight: 700; }
 QTableWidget::item:selected { background-color: rgba(224, 122, 95, 0.18); color: #FBF6EE; }
 QHeaderView::section {
     background-color: #1A1618;
@@ -230,6 +249,38 @@ QHeaderView::section {
 QTableCornerButton::section { background-color: #1A1618; border: none; }
 QMessageBox QLabel { color: #F4ECE1; }
 """
+
+
+def _skin_qss() -> str:
+    """Point the buttons and switches at their images (absolute paths, from source and the built app)."""
+    from paths import RESOURCES
+
+    skin = (RESOURCES / "qml" / "Studio" / "skin").as_posix()
+    ui = (RESOURCES / "assets" / "ui").as_posix()
+    side = "rtl" if i18n.is_rtl() else "ltr"
+    slice_ = "62 80 62 80 stretch stretch"
+    rules = [
+        f'QPushButton {{ border-image: url("{skin}/glass.png") {slice_}; }}',
+        f'QPushButton:hover {{ border-image: url("{skin}/glass_hover.png") {slice_}; }}',
+        f'QPushButton:pressed {{ border-image: url("{skin}/glass_pressed.png") {slice_}; }}',
+        f'QPushButton:disabled {{ border-image: url("{skin}/glass_off.png") {slice_}; }}',
+        f'QPushButton#PrimaryBtn {{ border-image: url("{skin}/primary.png") {slice_}; }}',
+        f'QPushButton#PrimaryBtn:hover {{ border-image: url("{skin}/primary_hover.png") {slice_}; }}',
+        f'QPushButton#PrimaryBtn:pressed {{ border-image: url("{skin}/primary_pressed.png") {slice_}; }}',
+        f'QPushButton#PrimaryBtn:disabled {{ border-image: url("{skin}/primary_off.png") {slice_}; }}',
+        f'QCheckBox::indicator:unchecked {{ image: url("{ui}/switch_off_{side}.svg"); }}',
+        f'QCheckBox::indicator:checked {{ image: url("{ui}/switch_on_{side}.svg"); }}',
+        f'QListWidget::indicator:unchecked {{ image: url("{ui}/switch_off_{side}.svg"); }}',
+        f'QListWidget::indicator:checked {{ image: url("{ui}/switch_on_{side}.svg"); }}',
+        f'QComboBox::down-arrow {{ image: url("{ui}/chevron_down.svg"); width: 14px; height: 14px; }}',
+        f'QAbstractSpinBox::up-arrow {{ image: url("{ui}/chevron_up.svg"); width: 12px; height: 12px; }}',
+        f'QAbstractSpinBox::down-arrow {{ image: url("{ui}/chevron_down.svg"); width: 12px; height: 12px; }}',
+        f'QMenu::indicator:checked {{ image: url("{ui}/check.svg"); width: 16px; height: 16px; }}',
+    ]
+    return "\n".join(rules) + "\n"
+
+
+APP_STYLESHEET += _skin_qss()
 
 
 def _make_dot_icon(color_hex: str, running: bool, size: int = 10) -> QIcon:
@@ -345,11 +396,19 @@ def theme_choices() -> list[tuple[str, str]]:
 
 
 def build_brand_box(parent, kind: str, title: str, text: str,
-                    buttons=None, default=None) -> QMessageBox:
-    """A message box in the studio's look: its own emblem, never the system's blue icons."""
+                    buttons=None, default=None, *, action: str = "", danger: bool = False) -> QMessageBox:
+    """A message box in the studio's look: its own emblem, never the system's blue icons.
+
+    The glass box has no title bar, so the title leads the text. `action` names the Yes button by
+    what it does ("Delete account"); `danger` paints it red. No stays the default either way."""
+    from html import escape
+
     box = motion_fx.BrandBox(parent)
     box.setWindowTitle(title)
-    box.setText(text)
+    box.setTextFormat(Qt.TextFormat.RichText)
+    body = escape(text).replace("\n", "<br>")
+    box.setText(f'<div style="font-size:16px; font-weight:800; color:#F6EEDF;">{escape(title)}</div>'
+                f'<div style="margin-top:6px; color:#E8DDCB; line-height:150%;">{body}</div>')
     box.setLayoutDirection(i18n.qt_direction())
     asset = "vault_shield.png" if kind in ("warning", "critical") else "studio_emblem.png"
     pix = studio_widgets.load_asset_pixmap(asset, 44)
@@ -358,13 +417,24 @@ def build_brand_box(parent, kind: str, title: str, text: str,
     box.setStandardButtons(buttons if buttons is not None else QMessageBox.StandardButton.Ok)
     if default is not None:
         box.setDefaultButton(default)
+    yes, no = box.button(QMessageBox.StandardButton.Yes), box.button(QMessageBox.StandardButton.No)
+    if action and yes is not None:
+        yes.setText(action.replace("&", "&&"))
+        if no is not None:
+            no.setText(tr('إلغاء'))
+    if danger and yes is not None:
+        yes.setObjectName("DangerBtn")
+    elif yes is not None and no is not None:
+        yes.setObjectName("PrimaryBtn")
+    for btn in box.buttons():
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
     if kind in ("warning", "critical"):
         box.emphasis()
     return box
 
 
-def _brand_box(parent, kind, title, text, buttons=None, default=None):
-    box = build_brand_box(parent, kind, title, text, buttons, default)
+def _brand_box(parent, kind, title, text, buttons=None, default=None, **style):
+    box = build_brand_box(parent, kind, title, text, buttons, default, **style)
     box.exec()
     return box.standardButton(box.clickedButton())
 
@@ -373,27 +443,28 @@ def notify(parent, title, text, buttons=None, default=None):
     return _brand_box(parent, "information", title, text, buttons, default)
 
 
-def warn(parent, title, text, buttons=None, default=None):
-    return _brand_box(parent, "warning", title, text, buttons, default)
+def warn(parent, title, text, buttons=None, default=None, **style):
+    return _brand_box(parent, "warning", title, text, buttons, default, **style)
 
 
 def fail(parent, title, text, buttons=None, default=None):
     return _brand_box(parent, "critical", title, text, buttons, default)
 
 
-def ask(parent, title, text, buttons=None, default=None):
+def ask(parent, title, text, buttons=None, default=None, **style):
     yes_no = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
     return _brand_box(parent, "question", title, text, buttons if buttons is not None else yes_no,
-                      default if default is not None else QMessageBox.StandardButton.No)
+                      default if default is not None else QMessageBox.StandardButton.No, **style)
 
 
 # --- Dialogs --------------------------------------------------------------- #
 class AddAccountDialog(motion_fx.FxDialog, QDialog):
     """Create an isolated account safely without touching Main."""
+    GLASS_ICON = "add_account"
 
     def __init__(self, parent: QWidget | None = None, existing_name: str | None = None):
         super().__init__(parent)
-        self.setWindowTitle(tr('إضافة / تسجيل دخول حساب معزول') if not existing_name else tr('تسجيل دخول: {0}', existing_name))
+        self.setWindowTitle(tr('إضافة حساب') if not existing_name else tr('تسجيل دخول: {0}', existing_name))
         self.setMinimumWidth(520)
         self.setLayoutDirection(i18n.qt_direction())
         self._existing_name = existing_name
@@ -452,15 +523,23 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
         self.launch_btn.setIcon(svg_icons.svg_icon("external", "#24140D", 15))
         self.launch_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.launch_btn.clicked.connect(self._on_create_and_open)
+        if not existing_name:                   # nothing to create until it has a name
+            self.launch_btn.setEnabled(False)
+            self.name_edit.textChanged.connect(lambda text: self.launch_btn.setEnabled(bool(text.strip())))
+            self.name_edit.returnPressed.connect(self._on_create_and_open)
         layout.addWidget(self.launch_btn)
 
-        # Sign-in instructions + claude:// callback helper
+        # Sign-in instructions + claude:// callback helper: only once there is a window to sign in to
+        self.signin_box = QWidget()
+        signin_lay = QVBoxLayout(self.signin_box)
+        signin_lay.setContentsMargins(0, 0, 0, 0)
+        signin_lay.setSpacing(8)
         guide = QLabel(
             tr('سجّل الدخول في النافذة الجديدة بالبريد ورمز التحقق. وإن وصلك رابط دخول، فالصقه هنا.')
         )
         guide.setWordWrap(True)
         guide.setStyleSheet("color:#B5AA9C; font-size:12px; padding-top:4px;")
-        layout.addWidget(guide)
+        signin_lay.addWidget(guide)
 
         cb_row = QHBoxLayout()
         self.callback_edit = QLineEdit()
@@ -471,8 +550,13 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
         self.callback_btn.setIcon(svg_icons.svg_icon("link", "#E9DFD2", 15))
         self.callback_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.callback_btn.clicked.connect(self._on_send_callback)
+        self.callback_btn.setEnabled(False)     # until a link is pasted
+        self.callback_edit.textChanged.connect(lambda text: self.callback_btn.setEnabled(bool(text.strip())))
+        self.callback_edit.returnPressed.connect(self._on_send_callback)
         cb_row.addWidget(self.callback_btn)
-        layout.addLayout(cb_row)
+        signin_lay.addLayout(cb_row)
+        self.signin_box.setVisible(bool(existing_name))
+        layout.addWidget(self.signin_box)
 
         close_row = QHBoxLayout()
         close_row.addStretch()
@@ -496,6 +580,9 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
                 self._existing_name = name
                 self.name_edit.setReadOnly(True)
                 self.color_combo.setEnabled(False)
+                self.launch_btn.setText(tr('فتح نافذة الحساب'))
+                self.signin_box.setVisible(True)
+                self.adjustSize()
             studio_core.focus_or_launch_account(name)
             notify(
                 self,
@@ -540,7 +627,7 @@ def relay_modes() -> list[tuple[str, tuple]]:
         (tr('مضغوط · Sonnet 5.5 · الأوفر'), ("compact", "claude-sonnet-5-5", "medium")),
         (tr('مضغوط · Opus 5.5 · الأقوى'), ("compact", "claude-opus-5-5", "medium")),
         (tr('مضغوط · نفس الموديل'), ("compact", None, None)),
-        (tr('نسخة كاملة دون ضغط'), ("raw", None, None)),
+        (tr('الجلسة نفسها كاملة · بلا نسخ'), ("same", None, None)),
     ]
 
 
@@ -569,18 +656,55 @@ class _Job(QObject):
         threading.Thread(target=run, daemon=True).start()
 
 
-def _restart_in_background(parent: QWidget, key: str) -> None:
+def _restart_in_background(parent: QWidget, key: str, between=None, then=None) -> None:
     """Restart an account window without freezing the studio: closing it can take ~20 s
-    (grace, sign-in save, profile lock), which Windows would show as "Not Responding"."""
+    (grace, sign-in save, profile lock), which Windows would show as "Not Responding".
+    `between` runs while the window is closed and `then` after it is relaunched
+    (see studio_core.restart_account_async)."""
     job = _Job(parent)                                   # lives on the UI thread: errors arrive queued
     job.failed.connect(lambda msg: (warn(parent, tr('تعذر النقل'), msg), job.deleteLater()))
-    if not studio_core.restart_account_async(key, on_error=job.failed.emit):
+    if not studio_core.restart_account_async(key, on_error=job.failed.emit, between=between, then=then):
         job.deleteLater()
+
+
+def archive_old_session(sess, res: dict, delivery: str) -> None:
+    """After a move (on a worker thread): archive the session it left behind when that is
+    switched on, and only once the other account has the session, so it never vanishes from both."""
+    if not studio_core.get_studio_pref("relay_archive_source", False) or delivery not in ("opened", "written"):
+        return
+    try:
+        res["archive"] = studio_core.archive_left_session(sess)
+    except (OSError, ValueError) as exc:
+        res["archive_error"] = str(exc)
+
+
+def finish_archive(parent: QWidget, sess, target_key: str, res: dict, source_name: str) -> str:
+    """Back on the UI thread: restart the old account's window if it needs it (then put the new
+    account back in front) and return the line that says what happened, "" when nothing did."""
+    status = str(res.get("archive") or "")
+    if status == "restart":
+        _restart_in_background(parent, sess.source_key, studio_core.archive_later(sess),
+                               lambda: studio_core.front_again(sess.source_key, target_key))
+    if res.get("archive_error"):
+        return tr('تعذرت أرشفة القديمة: {0}', res["archive_error"])
+    return archive_note(status, source_name)
+
+
+def archive_note(status: str, source_name: str) -> str:
+    """One line on what happened to the session a move left behind (studio_core.archive_left_session)."""
+    return {
+        "done": tr('وأُرشفت القديمة في {0}.', source_name),
+        "restart": tr('وأُرشفت القديمة في {0}: تُعاد نافذته الآن لتختفي من قائمته.', source_name),
+        "later": tr('وأُرشفت القديمة في {0}، وتختفي من قائمته عند إعادة تشغيله (فيه جلسة تعمل الآن).', source_name),
+        "main": tr('القديمة في الحساب الرئيسي: أرشفها هناك بنفسك، فالأداة لا تكتب فيه.'),
+        "running": tr('لم تُؤرشف القديمة: ما زالت تعمل في {0}. أرشفها بنفسك بعد أن تنتهي.', source_name),
+    }.get(status, "")
 
 
 class SessionRelayDialog(motion_fx.FxDialog, QDialog):
     """Move a Claude Code session to another account in two short steps: pick, then (optionally)
     review the summary the new account will start from. Nothing is written until «نقل الجلسة»."""
+    GLASS_ICON = "relay"
 
     def __init__(self, snapshots: list[studio_core.AccountSnapshot], parent: QWidget | None = None,
                  *, target_key: str | None = None, session_cli: str | None = None):
@@ -630,22 +754,8 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        info_card = QFrame()
-        info_card.setObjectName("SafetyBanner")
-        info_row = QHBoxLayout(info_card)
-        info_row.setContentsMargins(12, 10, 12, 10)
-        info_row.setSpacing(10)
-        orb_lbl = QLabel()
-        orb_pix = studio_widgets.load_asset_pixmap("relay_orb.png", 32) or svg_icons.svg_pixmap("relay", "#D8B98A", 24)
-        orb_lbl.setPixmap(orb_pix)
-        orb_lbl.setFixedSize(34, 34)
-        info_row.addWidget(orb_lbl)
-        info = QLabel(tr('تنتقل الجلسة بملخص مضغوط يوفّر نحو 95% من التوكنز، وتبقى الجلسة الأصلية كما هي.'))
-        info.setWordWrap(True)
-        info.setStyleSheet("color:#E9D6B5; font-size:12px;")
-        info_row.addWidget(info, 1)
-        layout.addWidget(info_card)
-
+        # The window's title and icon say what it does; how the two methods differ is in the
+        # method list's tooltip, so the list of sessions starts at the top.
         self.search = QLineEdit()
         self.search.setPlaceholderText(tr('ابحث بالاسم أو المشروع أو الحساب'))
         self.search.setClearButtonEnabled(True)
@@ -664,15 +774,14 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         self.table.setColumnWidth(1, 155)
         self.table.setColumnWidth(2, 200)
         self.table.setColumnWidth(4, 125)
-        import shared_sessions
-
         try:
-            in_use = shared_sessions.who_uses()          # opening it in a 2nd account too would fork it
+            # Claude Code's own registry, the same check that refuses to move a session while it answers.
+            running = studio_core.running_sessions()
         except Exception:  # noqa: BLE001 - a hint only; never blocks the dialog
-            in_use = {}
+            running = {}
         for row, sess in enumerate(self._sessions):
             title_item = QTableWidgetItem(sess.title)
-            user = in_use.get(sess.filename)
+            user = studio_core.busy_where(running.get(sess.cli_session_id, []))
             if user:
                 title_item.setText(sess.title + "  ·  " + tr('مستخدمة الآن في {0}', user))
                 title_item.setForeground(QColor("#F0B45A"))
@@ -718,6 +827,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         form.addWidget(self.target_combo, 0, 1)
         form.addWidget(QLabel(tr('طريقة النقل:')), 1, 0)
         self.mode_combo = QComboBox()
+        self.mode_combo.setToolTip(tr('تكمل الجلسة في الحساب الآخر بالمحادثة نفسها بلا نسخ، أو بملخص مضغوط يوفّر نحو 95% من التوكنز. والقديمة تبقى، أو تُؤرشف إن اخترت.'))
         for label, data in relay_modes():
             self.mode_combo.addItem(label, data)
         saved = studio_core.get_studio_pref("relay_mode", 0)
@@ -725,7 +835,8 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             self.mode_combo.setCurrentIndex(saved)
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         form.addWidget(self.mode_combo, 1, 1)
-        form.addWidget(QLabel(tr('حجم الملخص:')), 2, 0)
+        self.detail_label = QLabel(tr('حجم الملخص:'))
+        form.addWidget(self.detail_label, 2, 0)
         self.detail_combo = QComboBox()
         for label, level in relay_details():
             self.detail_combo.addItem(label, level)
@@ -734,6 +845,13 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         self.detail_combo.currentIndexChanged.connect(
             lambda _i: (studio_core.set_studio_pref("relay_detail", self.detail_combo.currentData()), self._update_hint()))
         form.addWidget(self.detail_combo, 2, 1)
+        self.archive_chk = QCheckBox(tr('أرشفة الجلسة القديمة بعد النقل'))
+        self.archive_chk.setToolTip(tr('تختفي من قائمة الحساب الذي كانت فيه وتبقى في أرشيفه، فلا تكملها في المكان الخطأ.'))
+        self.archive_chk.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.archive_chk.setChecked(bool(studio_core.get_studio_pref("relay_archive_source", False)))
+        self.archive_chk.toggled.connect(
+            lambda val: (studio_core.set_studio_pref("relay_archive_source", bool(val)), self._update_hint()))
+        form.addWidget(self.archive_chk, 3, 1)
         form.setColumnStretch(1, 1)
         layout.addLayout(form)
 
@@ -753,7 +871,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         history_btn.clicked.connect(self._show_history)
         bottom.addWidget(history_btn)
         bottom.addStretch(1)
-        self.preview_btn = QPushButton(tr('معاينة وتعديل'))
+        self.preview_btn = QPushButton(tr('معاينة وتعديل').replace("&", "&&"))   # "Preview & edit": no shortcut mark
         self.preview_btn.setIcon(svg_icons.svg_icon("rename", "#E9DFD2", 15))
         self.preview_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.preview_btn.clicked.connect(self._on_preview)
@@ -858,8 +976,15 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         for row, e in enumerate(self._history):
             src = self._by_key.get(str(e.get("source_key") or ""))
             dst = self._by_key.get(str(e.get("target_key") or ""))
-            mode = tr('نسخة كاملة') if e.get("mode") == "raw" else {
-                "light": tr('خفيف'), "balanced": tr('متوازن'), "full": tr('مفصّل')}.get(str(e.get("detail")), tr('مضغوط'))
+            if e.get("mode") == "resume":
+                mode = tr('الجلسة نفسها')
+            elif e.get("mode") == "raw":
+                mode = tr('نسخة كاملة')
+            else:
+                mode = {"light": tr('خفيف'), "balanced": tr('متوازن'), "full": tr('مفصّل')}.get(
+                    str(e.get("detail")), tr('مضغوط'))
+            if e.get("archived_source"):
+                mode += " · " + tr('أُرشفت القديمة')
             title = QTableWidgetItem(str(e.get("title") or "—"))
             if not e.get("exists"):
                 title.setForeground(QColor("#5E5750"))
@@ -877,10 +1002,16 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         self._update_undo()
         self._stack.setCurrentIndex(2)
 
+    @staticmethod
+    def _has_copy(e: dict) -> bool:
+        return bool(e.get("exists")) and e.get("mode") != "resume"
+
     def _update_undo(self) -> None:
         row = self.history.currentRow()
         entries = getattr(self, "_history", [])
-        self.undo_btn.setEnabled(0 <= row < len(entries) and bool(entries[row].get("exists")))
+        e = entries[row] if 0 <= row < len(entries) else {}
+        self.undo_btn.setEnabled(bool(e.get("undoable")))
+        self.undo_btn.setText(tr('إرجاع القديمة') if e and not self._has_copy(e) else tr('حذف النسخة المنقولة'))
 
     def _on_undo(self) -> None:
         row = self.history.currentRow()
@@ -888,11 +1019,43 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         if not (0 <= row < len(entries)):
             return
         e = entries[row]
-        reply = ask(self, tr('حذف النسخة المنقولة'),
-                    tr('ستُحذف نسخة «{0}» من الحساب الذي نُقلت إليه. الجلسة الأصلية تبقى كما هي.', e.get("title") or ""))
+        key = str(e.get("source_key") or "")
+        src = self._by_key.get(key)
+        src_name = src.display_name if src else key
+        title = str(e.get("title") or "")
+        dst_key = str(e.get("target_key") or "")
+        dst = self._by_key.get(dst_key)
+        dst_name = dst.display_name if dst else dst_key
+        # An open window holds the copy in memory and writes it back if its files just vanish:
+        # it is restarted, and the files are removed again while it is closed.
+        dst_plan = (studio_core.window_plan(dst_key)
+                    if self._has_copy(e) and dst_key and dst_key != studio_core.MAIN_KEY else "done")
+        if dst_plan == "later":
+            warn(self, tr('حذف النسخة المنقولة'),
+                 tr('في {0} جلسة تعمل الآن. احذف النسخة بعد أن تنتهي، فنافذته تعيدها إن حُذفت الآن.', dst_name))
+            return
+        if self._has_copy(e):
+            text = tr('ستُحذف نسخة «{0}» من الحساب الذي نُقلت إليه. الجلسة الأصلية تبقى كما هي.', title)
+            if e.get("archived_source"):
+                text += "\n" + tr('وتعود القديمة من الأرشيف إلى قائمة {0}.', src_name)
+            if dst_plan == "restart":
+                text += "\n" + tr('تُعاد نافذة {0} الآن لتختفي منها.', dst_name)
+            reply = ask(self, tr('حذف النسخة المنقولة'), text, action=tr('حذف النسخة'), danger=True)
+        else:
+            reply = ask(self, tr('إرجاع القديمة'), tr('تعود «{0}» من الأرشيف إلى قائمة {1}.', title, src_name),
+                        action=tr('إرجاع'))
         if reply != QMessageBox.StandardButton.Yes:
             return
         studio_core.undo_relay(e)
+        if dst_plan == "restart":
+            _restart_in_background(self, dst_key, studio_core.remove_copy_later(e))
+        if e.get("archived_source") and e.get("source_file") and key and key != studio_core.MAIN_KEY:
+            plan = studio_core.window_plan(key)
+            source = Path(str(e["source_file"]))
+            if plan == "restart":                   # an open window keeps it archived in memory
+                _restart_in_background(self, key, lambda: studio_core.set_session_archived(source, False))
+            elif plan == "later":
+                notify(self, tr('إرجاع القديمة'), tr('تظهر في {0} عند إعادة تشغيله (فيه جلسة تعمل الآن).', src_name))
         self._show_history()
 
     # --- state --- #
@@ -937,8 +1100,10 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         sess = self._current_session()
         target = self._by_key.get(self.target_combo.currentData())
         mode = (self.mode_combo.currentData() or ("compact",))[0]
-        self.preview_btn.setEnabled(sess is not None and mode == "compact" and not self._busy)
-        self.detail_combo.setEnabled(mode == "compact")
+        compact = mode == "compact"
+        for widget in (self.preview_btn, self.detail_label, self.detail_combo):
+            widget.setVisible(compact)                    # a summary only exists in a compact move
+        self.preview_btn.setEnabled(sess is not None and compact and not self._busy)
         ok = sess is not None and target is not None
         if sess is None:
             text = tr('اختر جلسة من القائمة.')
@@ -948,12 +1113,22 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             text, ok = tr('افتح تبويب Code في {0} مرة واحدة، ثم انقل إليه.', target.display_name), False
         elif mode == "compact":
             text = tr('ستبدأ «{0}» في {1} بملخص مضغوط.', sess.title, target.display_name)
+        elif where := studio_core.busy_where(studio_core.session_runs(sess.cli_session_id)):
+            text, ok = studio_core.busy_message(sess.title, where) + " " + tr('أو انقلها الآن بملخص مضغوط.'), False
         else:
-            text = tr('ستُنسخ «{0}» كاملة إلى {1}.', sess.title, target.display_name)
+            text = tr('ستكمل «{0}» في {1}: المحادثة نفسها كاملة، بلا نسخ.', sess.title, target.display_name)
+            if sess.raw_tokens >= 60_000:
+                text += " " + tr('أول رسالة هناك تقرأها كلها (نحو {0:,} توكن).', sess.raw_tokens)
+        if ok and self.archive_chk.isChecked() and sess.source_key == studio_core.MAIN_KEY:
+            text += " " + archive_note("main", "")
+        blocked = not ok and sess is not None and not self._busy
         if self._busy:
-            text, ok = tr('جارٍ تجهيز الملخص…'), False
+            text, ok = (tr('جارٍ تجهيز الملخص…') if mode == "compact" else tr('جارٍ فتحها في الحساب الآخر…')), False
         self.hint.setText(text)
+        # a greyed-out button alone reads as broken: say why, in a colour that stands out
+        self.hint.setStyleSheet(f"color:{'#F0B45A' if blocked else '#B5AA9C'}; font-size:12px;")
         self.copy_btn.setEnabled(ok)
+        self.copy_btn.setToolTip(text if blocked else "")
 
     def _update_counter(self) -> None:
         if not self._distilled:
@@ -962,7 +1137,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         est = studio_core.estimate_relay_tokens(self.editor.toPlainText(),
                                                 str(self._distilled.get("final_assistant_text") or ""))
         before = int(self._distilled.get("raw_tokens") or 0)
-        text = tr('≈ {0:,} توكن بدل {1:,}', est, before) if before > est else tr('≈ {0:,} توكن', est)
+        text = tr('نحو {0:,} توكن بدل {1:,}', est, before) if before > est else tr('نحو {0:,} توكن', est)
         if not self._distilled.get("has_compact_summary"):
             text += "\n" + tr('لم تُضغط هذه الجلسة من قبل: لأدق نقل اكتب /compact فيها أولاً إن بقي في حسابها رصيد.')
         self.counter.setText(text)
@@ -1041,19 +1216,43 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             mode = "compact"
 
         target_name = target.display_name if target else target_key
+        source = self._by_key.get(sess.source_key)
+        source_name = source.display_name if source else sess.source_name
+
+        def archive_source(res: dict, delivery: str) -> None:
+            archive_old_session(sess, res, delivery)
+
+        def archive_feedback(res: dict) -> str:
+            note = finish_archive(self, sess, target_key, res, source_name)
+            return "\n" + note if note else ""
 
         def work(force: bool = False):
+            # Either way the target's own Claude Desktop opens the conversation and lists it, with
+            # no restart. Only if it does not take the link is the entry written the old way.
             if mode == "compact":
                 res = studio_core.compact_relay_code_session(
                     sess, target_key, model_override=model_ov, effort_override=effort_ov,
-                    distilled=distilled, detail=detail, force=force)
+                    distilled=distilled, detail=detail, force=force, write_entry=False)
+                if res["status"] == "copied":
+                    res["delivery"] = studio_core.deliver_session(
+                        target_key, str(res["cli"]), lambda: studio_core.write_relay_entry(res))
+                    archive_source(res, str(res["delivery"]))
                 return res["status"], int(res.get("raw_tokens") or 0), int(res.get("distilled_est_tokens") or 0), res
-            return studio_core.relay_code_session(sess, target_key), 0, 0, {}
+            res = studio_core.resume_in_account(sess, target_key)
+            archive_source(res, str(res.get("status")))
+            return "same", 0, 0, res
 
         def done(result) -> None:
             status, before, after, res = result
-            if status == "already_exists" and mode != "compact":
-                notify(self, tr('موجودة مسبقاً'), tr('هذه الجلسة منقولة مسبقاً إلى الحساب.'))
+            if status == "same":
+                delivery = str(res.get("status"))
+                msg = (tr('«{0}» مفتوحة الآن في {1}.', sess.title, target_name) if delivery == "opened"
+                       else tr('نُقلت «{0}» إلى {1}.', sess.title, target_name))
+                if res.get("source_open") and delivery != "not_opened" and res.get("archive") not in ("done", "restart"):
+                    msg += "\n" + tr('ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.',
+                                     source_name, target_name)
+                msg += archive_feedback(res)
+                self._finish_relay_feedback(msg, target_key, delivery)
                 return
             if status == "already_exists":
                 # Say WHICH copy is there: it is often an older snapshot under the source's old
@@ -1067,42 +1266,58 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
                 text += "\n\n" + tr('نقلها من جديد بملخص محدّث؟')
                 box = build_brand_box(self, "question", tr('موجودة مسبقاً'), text, QMessageBox.StandardButton.NoButton)
                 again = box.addButton(tr('نقل من جديد'), QMessageBox.ButtonRole.AcceptRole)
+                open_old = box.addButton(tr('فتح الموجودة'), QMessageBox.ButtonRole.ActionRole) if res.get("cli") else None
                 box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
                 box.setDefaultButton(again)
                 box.exec()
                 if box.clickedButton() is again:
                     self._run(lambda: work(force=True), done)
+                elif open_old is not None and box.clickedButton() is open_old:
+                    try:
+                        studio_core.open_session_in_account(target_key, str(res["cli"]))
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        warn(self, tr('تعذر النقل'), str(exc))
                 return
             if status != "copied":
                 notify(self, tr('تم التخطي'), tr('هذه الجلسة محذوفة في الحساب الهدف.'))
                 return
-            msg = tr('نُقلت «{0}» إلى {1}.', sess.title, target.display_name if target else target_key)
+            delivery = str(res.get("delivery") or "opened")
+            msg = (tr('نُقلت «{0}» إلى {1} وفُتحت هناك.', sess.title, target_name) if delivery == "opened"
+                   else tr('نُقلت «{0}» إلى {1}.', sess.title, target_name))
             if before > after > 0:
-                msg += "\n" + tr('≈ {0:,} توكن بدل {1:,}', after, before)
+                msg += "\n" + tr('نحو {0:,} توكن بدل {1:,}', after, before)
+            msg += archive_feedback(res)
             self._stack.setCurrentIndex(0)
             self._distilled, self._preview_for = None, None
-            self._finish_relay_feedback(msg, target_key, bool(target and target.running))
+            self._finish_relay_feedback(msg, target_key, delivery)
 
         self._run(work, done)
 
-    def _finish_relay_feedback(self, msg: str, target_key: str, target_running: bool) -> None:
-        """One box, one obvious next step: open the account (or restart it so the session shows)."""
-        is_main = target_key == studio_core.MAIN_KEY
-        if target_running and is_main:
-            msg += "\n\n" + tr('أعد تشغيل نافذة الحساب لتظهر الجلسة.')
-        box = build_brand_box(self, "information", tr('تم النقل'), msg, QMessageBox.StandardButton.NoButton)
+    def _finish_relay_feedback(self, msg: str, target_key: str, delivery: str) -> None:
+        """"opened": the target already shows the session, nothing left to click. "written": its
+        Claude Desktop did not take the link, so the entry was added the old way and its window
+        needs a restart (or a start). "not_opened": Main, which is never written to."""
+        if delivery == "not_opened":
+            target = self._by_key.get(target_key)
+            msg += "\n\n" + tr('لم يفتحها {0} تلقائياً. في تبويب Code عنده، استخدم زر استيراد جلسات Claude Code (Import … CLI sessions).',
+                                target.display_name if target else target_key)
+            warn(self, tr('تنبيه'), msg)
+            return
+        box = build_brand_box(self, "information", tr('تم النقل'), msg + (
+            "\n\n" + tr('أعد تشغيل نافذة الحساب لتظهر الجلسة.') if delivery == "written" else ""),
+            QMessageBox.StandardButton.NoButton)
         box.check_mark()
         primary = None
-        if target_running and not is_main:
-            primary = box.addButton(tr('إعادة تشغيل الحساب'), QMessageBox.ButtonRole.AcceptRole)
-        elif not target_running:
-            primary = box.addButton(tr('فتح الحساب'), QMessageBox.ButtonRole.AcceptRole)
+        running = bool(studio_core.find_profile_windows().get(target_key))
+        if delivery == "written":
+            primary = box.addButton(tr('إعادة تشغيل الحساب') if running else tr('فتح الحساب'),
+                                    QMessageBox.ButtonRole.AcceptRole)
         done = box.addButton(tr('تم'), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(primary or done)
         box.exec()
         if primary is None or box.clickedButton() is not primary:
             return
-        if target_running:
+        if running:
             _restart_in_background(self, target_key)
         else:
             opener = getattr(self.parent(), "_on_focus_or_launch", None)
@@ -1117,7 +1332,7 @@ def _format_quota_chip(snap: studio_core.AccountSnapshot) -> tuple[str, str, str
     worst, lbl, rst = studio_core.account_bottleneck(snap)
     if worst < 0:
         return "", "", ""
-    tag = f"{worst:.0f}% {lbl}" if lbl == "7d" and worst >= 70 else f"{worst:.0f}%"
+    tag = f"{worst:.0f}% {lbl}"            # always the window: "61%" alone left "of what?"
     if worst >= 95:
         rst_str = studio_widgets.humanize_reset_ar(rst) if rst else tr('قريباً')
         return (
@@ -1154,18 +1369,24 @@ class FloatingSwitcher(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setLayoutDirection(i18n.qt_direction())
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
-        self.setStyleSheet(
-            "FloatingSwitcher { background-color: #101318; border: 1px solid rgba(216,185,138,0.22); border-radius: 21px; }"
-        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)    # glass pill, painted below
         self._drag_pos: QPoint | None = None
         self._placed = False
         self._fade_anim = QPropertyAnimation(self, b"windowOpacity", self)
         self._fade_anim.setDuration(160)
         self._fade_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._fade_anim.finished.connect(self._after_fade)
         self._layout = QHBoxLayout(self)
-        self._layout.setContentsMargins(12, 7, 12, 7)
+        m = glass.MENU_SHADOW
+        self._layout.setContentsMargins(m + 12, m + 7, m + 12, m + 7)
         self._layout.setSpacing(6)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        m = glass.MENU_SHADOW
+        card = QRectF(self.rect()).adjusted(m, m, -m, -m)
+        glass.paint_glass(p, card, card.height() / 2, shadow=m)
+        p.end()
 
     def place_smartly(self) -> None:
         saved = studio_core.get_studio_pref("floating_pos")
@@ -1194,6 +1415,24 @@ class FloatingSwitcher(QWidget):
         if not was_visible:
             motion_fx.window_in(self, rise=-14, ms=260)      # drops in from just above its spot
 
+    def leaving(self) -> bool:
+        return self._fade_anim.state() == QAbstractAnimation.State.Running
+
+    def hide_smooth(self) -> None:
+        """Fade out, then hide; showing it again mid-fade brings it straight back."""
+        self._fade_anim.stop()
+        if not motion_fx.on() or not self.isVisible():
+            self.hide()
+            return
+        self._fade_anim.setStartValue(self.windowOpacity())
+        self._fade_anim.setEndValue(0.0)
+        self._fade_anim.start()
+
+    def _after_fade(self) -> None:
+        if self.windowOpacity() < 0.05:
+            self.hide()
+            self.setWindowOpacity(1.0)
+
     def update_accounts(self, snapshots: list[studio_core.AccountSnapshot]) -> None:
         while self._layout.count():
             item = self._layout.takeAt(0)
@@ -1215,16 +1454,17 @@ class FloatingSwitcher(QWidget):
             chip, _, _ = _format_quota_chip(snap)
             worst, _, _ = studio_core.account_bottleneck(snap)
             text = f"{short_name}" + (f"  {chip}" if chip else "")
-            border = "rgba(229,72,77,0.55)" if worst >= 95 else "rgba(244,236,225,0.08)"
+            border = "rgba(244,78,56,0.70)" if worst >= 95 else "rgba(255,242,224,0.14)"
             btn = QPushButton(text)
             btn.setIcon(_account_icon(snap, 18))
             btn.setIconSize(QSize(18, 18))
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setToolTip(tr('{0}\n{1}\nاضغط للتبديل إلى هذه النافذة', snap.display_name, snap.account_label or ''))
             btn.setStyleSheet(
-                f"QPushButton {{ background-color:#1A1718; border:1px solid {border}; color:#F4ECE1; "
-                f"border-radius:14px; padding:4px 12px 4px 8px; font-size:12px; font-weight:600; }}"
-                f"QPushButton:hover {{ background-color:#262123; border-color:rgba(216,185,138,0.45); }}"
+                f"QPushButton {{ border-image:none; min-width:0; background-color:rgba(255,255,255,0.05);"
+                f" border:1px solid {border}; color:#F4ECE1; border-radius:14px; padding:5px 12px 5px 8px;"
+                f" font-size:12px; font-weight:700; }}"
+                f"QPushButton:hover {{ background-color:rgba(233,120,81,0.16); border-color:rgba(233,120,81,0.55); }}"
             )
             key = snap.key
             btn.clicked.connect(lambda _=False, k=key: self.switch_requested.emit(k))
@@ -1234,14 +1474,14 @@ class FloatingSwitcher(QWidget):
         refresh_btn.setIcon(svg_icons.svg_icon("refresh", "#B5AA9C", 14))
         refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         refresh_btn.setToolTip(tr('تحديث الاستهلاك'))
-        refresh_btn.setStyleSheet("padding:5px 8px; border-radius:14px;")
+        refresh_btn.setStyleSheet("min-width:0; padding:0 2px;")
         refresh_btn.clicked.connect(self.refresh_requested.emit)
         self._layout.addWidget(refresh_btn)
 
         studio_btn = QPushButton(tr('لوحة التحكم'))
         studio_btn.setIcon(svg_icons.svg_icon("sliders", "#E9DFD2", 13))
         studio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        studio_btn.setStyleSheet("padding:5px 11px; font-size:11.5px; border-radius:14px;")
+        studio_btn.setStyleSheet("padding:0 4px; font-size:11.5px;")
         studio_btn.clicked.connect(self.show_studio_requested.emit)
         self._layout.addWidget(studio_btn)
         self.adjustSize()
@@ -1340,7 +1580,7 @@ class AccountCard(QFrame):
             state_txt = tr('مفتوح') if snap.window_count == 1 else tr('مفتوح • {0} نوافذ', snap.window_count)
             state_style = "background:rgba(244,236,225,0.06); color:#F4ECE1; border:1px solid rgba(244,236,225,0.16);"
         elif snap.running:
-            state_txt = tr('بالخلفية')
+            state_txt = tr('يعمل بلا نافذة')
             state_style = "background:rgba(244,236,225,0.04); color:#CFC4B6; border:1px solid rgba(244,236,225,0.10);"
         else:
             state_txt = tr('مغلق')
@@ -1433,7 +1673,7 @@ class AccountCard(QFrame):
         more_btn.setIcon(svg_icons.svg_icon("more", "#CFC4B6", 15))
         more_btn.setToolTip(tr('خيارات'))
         more_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        menu = QMenu(more_btn)
+        menu = glass.GlassMenu(more_btn)
         menu.setLayoutDirection(i18n.qt_direction())
         act_alias = QAction(svg_icons.svg_icon("tag", "#E9DFD2", 14), tr('تغيير الاسم المختصر'), menu)
         act_alias.triggered.connect(lambda: self.alias_clicked.emit(snap.key))
@@ -1560,6 +1800,7 @@ class StudioWindow(QMainWindow):
         self._toast = None                       # the autopilot card on screen, if any
         self._toast_cli = ""                     # ...and the session it is about
         self._limit_snoozed: dict[str, float] = {}   # session -> when the user said Cancel to it
+        self._waiting: dict[str, tuple[str, str]] = {}   # account -> (session, title) stopped there, not moved
         self._locked = False                     # PIN lock engaged (set again whenever the studio hides)
 
         self._spin_timer = QTimer(self)
@@ -1655,7 +1896,7 @@ class StudioWindow(QMainWindow):
         title_col.setSpacing(2)
         title = QLabel(studio_core.APP_NAME)
         title.setStyleSheet(
-            'font-family:"thmanyah sans","Segoe UI Variable Display","Segoe UI"; font-size:21px; font-weight:700; '
+            'font-size:21px; font-weight:700; '
             "color:#F4E6D2; letter-spacing:-0.3px;"
         )
         # Looking up the MSIX install runs PowerShell (~0.6 s): do it off the UI thread.
@@ -1692,7 +1933,7 @@ class StudioWindow(QMainWindow):
         tools_btn = QPushButton(tr('أدوات ▾'))
         tools_btn.setIcon(svg_icons.svg_icon("sliders", "#E9DFD2", 15))
         tools_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        tmenu = QMenu(tools_btn)
+        tmenu = glass.GlassMenu(tools_btn)
         tmenu.setLayoutDirection(i18n.qt_direction())
         act_sc = QAction(svg_icons.svg_icon("pin", "#E9DFD2", 14), tr('إنشاء اختصار على سطح المكتب'), tmenu)
         act_sc.triggered.connect(self._on_create_shortcut)
@@ -1790,7 +2031,7 @@ class StudioWindow(QMainWindow):
         tray_pix = studio_widgets.load_asset_pixmap("tray_mark.png", 32)
         self._tray = QSystemTrayIcon(QIcon(tray_pix) if tray_pix is not None else self._icon, self)
         self._tray.setToolTip(studio_core.APP_NAME)
-        self._tray_menu = QMenu()
+        self._tray_menu = glass.GlassMenu()
         self._tray.setContextMenu(self._tray_menu)
         self._tray.activated.connect(self._on_tray_activated)
         self._tray.messageClicked.connect(self._on_tray_message_clicked)
@@ -1815,7 +2056,7 @@ class StudioWindow(QMainWindow):
         for snap in self._snapshots:
             chip, _, _ = _format_quota_chip(snap)
             act = QAction(
-                _account_icon(snap, 16),
+                _account_icon(snap, glass.MENU_ICON),
                 f"{snap.display_name}" + (f" ({chip})" if chip else ""),
                 self._tray_menu,
             )
@@ -1825,20 +2066,20 @@ class StudioWindow(QMainWindow):
         act_ref = QAction(svg_icons.svg_icon("refresh", "#E9DFD2", 14), tr('تحديث الاستهلاك'), self._tray_menu)
         act_ref.triggered.connect(lambda: self.refresh_accounts(fetch_usage=True))
         self._tray_menu.addAction(act_ref)
-        act_relay = QAction(svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('نقل الجلسات'), self._tray_menu)
+        act_relay = QAction(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('نقل الجلسات'), self._tray_menu)
         act_relay.triggered.connect(self._on_open_relay)
         self._tray_menu.addAction(act_relay)
         act_now = QAction(svg_icons.svg_icon("zap", "#E9DFD2", 14), tr('انقل جلستي الحالية الآن'), self._tray_menu)
         act_now.triggered.connect(self._relay_current_now)
         self._tray_menu.addAction(act_now)
-        act_warm = QAction(svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('التسخين المجدول'), self._tray_menu)
+        act_warm = QAction(glass.menu_icon("warmup") or svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('التسخين المجدول'), self._tray_menu)
         act_warm.triggered.connect(self._on_open_warmup)
         self._tray_menu.addAction(act_warm)
         self._add_work_modes_menu(self._tray_menu)
-        act_show = QAction(svg_icons.svg_icon("layers", "#E9DFD2", 14), tr('فتح لوحة التحكم'), self._tray_menu)
+        act_show = QAction(glass.menu_icon("open_window") or svg_icons.svg_icon("layers", "#E9DFD2", 14), tr('فتح لوحة التحكم'), self._tray_menu)
         act_show.triggered.connect(self._bring_studio_front)
         self._tray_menu.addAction(act_show)
-        act_quit = QAction(svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'), self._tray_menu)
+        act_quit = QAction(glass.menu_icon("power") or svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'), self._tray_menu)
         act_quit.triggered.connect(self._quit_app)
         self._tray_menu.addAction(act_quit)
 
@@ -1913,6 +2154,11 @@ class StudioWindow(QMainWindow):
             self._on_open_relay(target_key=click[2], session_cli=click[1])
         elif click[0] == "open":
             self._on_focus_or_launch(click[1])
+        elif click[0] == "session":                  # the account renewed: go on in the stopped session
+            try:
+                studio_core.open_session_in_account(click[1], click[2])
+            except (OSError, RuntimeError, ValueError):
+                self._on_focus_or_launch(click[1])
         elif click[0] == "history":
             self._on_open_history()
         elif click[0] == "url":
@@ -1937,6 +2183,7 @@ class StudioWindow(QMainWindow):
             return                                   # told to leave it alone, or already on screen
         cli, title, source_key = hits[0]
         source = next((s for s in self._snapshots if s.key == source_key), None)
+        self._waiting[source_key] = (cli, title)          # until it is moved or its account renews
         mode = studio_features.autopilot_mode()
         if mode != "off" and not self._autopilot_busy:
             sess = next((x for x in studio_core.list_code_sessions() if x.cli_session_id == cli), None)
@@ -1979,11 +2226,18 @@ class StudioWindow(QMainWindow):
                 self._full_keys.add(s.key)
             elif s.key in self._full_keys and worst < 60:
                 self._full_keys.discard(s.key)
+                waiting = self._waiting.pop(s.key, None)
+                if waiting is not None:              # the session that stopped here can go on here now
+                    self._notify(tr('{0} متاح من جديد', s.display_name),
+                                 tr('اضغط هنا لتكمل «{0}» فيه.', waiting[1]), ("session", s.key, waiting[0]))
+                    continue
                 self._notify(tr('{0} متاح من جديد', s.display_name),
                              tr('تجدد الحد، والمستخدم الآن {0:.0f}%.', worst), ("open", s.key))
                 continue
             if worst >= alert_at and (s.key, label, reset) not in self._alerted:
                 self._alerted.add((s.key, label, reset))
+                if self._offer_before_limit(s, snapshots):
+                    continue                         # a session is working there: offer to move it now
                 best = studio_core.pick_best_account([o for o in snapshots if o.key != s.key])
                 body = tr('استُهلك {0:.0f}% من حد {1}.', worst, label)
                 if best is not None:
@@ -1991,8 +2245,33 @@ class StudioWindow(QMainWindow):
                 self._notify(tr('{0} قريب من الحد', s.display_name), body,
                              ("open", best.key) if best is not None else None)
 
+    def _offer_before_limit(self, snap, snapshots) -> bool:
+        """An account just crossed the alert level while one of its sessions is open: offer to move
+        that session before it stops mid-task. Only with autopilot on, and never over another card."""
+        import studio_features
+
+        if studio_features.autopilot_mode() == "off" or self._toast is not None or self._autopilot_busy:
+            return False
+        try:
+            runs = studio_core.running_sessions()
+        except Exception:  # noqa: BLE001 - a hint only
+            return False
+        here = [(cli, any(r.busy for r in rs)) for cli, rs in runs.items() if any(r.key == snap.key for r in rs)]
+        if not here:
+            return False
+        cli = sorted(here, key=lambda c: not c[1])[0][0]        # the one answering first
+        sess = next((x for x in studio_core.list_code_sessions() if x.cli_session_id == cli), None)
+        if sess is None:
+            return False
+        target = studio_features.choose_relay_target(snapshots, snap.key, sess.cwd)
+        if target is None:
+            return False
+        self._offer_autopilot(sess, target, countdown=False, stopped=False,
+                              title=tr('{0} قريب من الحد', snap.display_name))
+        return True
+
     # --- autopilot --- #
-    def _offer_autopilot(self, sess, target, *, countdown: bool, stopped: bool = True) -> None:
+    def _offer_autopilot(self, sess, target, *, countdown: bool, stopped: bool = True, title: str = "") -> None:
         import studio_extras
         import studio_features
 
@@ -2001,11 +2280,12 @@ class StudioWindow(QMainWindow):
         source = next((s for s in self._snapshots if s.key == sess.source_key), None)
         src_name = source.display_name if source else sess.source_name
         seconds = studio_features.autopilot_countdown() if countdown else 0
-        title = tr('وصل للحد') if stopped else tr('نقل الجلسة')
+        title = title or (tr('وصل للحد') if stopped else tr('نقل الجلسة'))
+        # a stopped session left where it is comes back when its account renews (_announce_quota_changes)
         toast = studio_extras.AutopilotToast(
             title, sess.title, src_name, target.display_name,
             tr('انقلها الآن') if countdown else tr('انقل وأكمل'),
-            seconds=seconds, dismiss=tr('ليس الآن'))
+            seconds=seconds, dismiss=tr('انتظر التجديد') if stopped else tr('ليس الآن'))
         toast.accepted.connect(lambda: self._run_autopilot(sess, target.key))
         toast.dismissed.connect(lambda: self._limit_snoozed.__setitem__(sess.cli_session_id, time.time()))
         toast.destroyed.connect(lambda *_: setattr(self, "_toast", None))
@@ -2014,7 +2294,7 @@ class StudioWindow(QMainWindow):
         toast.popup()
 
     def _run_autopilot(self, sess, target_key: str) -> None:
-        """Compact relay in the background, then bring the session up in the target account."""
+        """Compact relay in the background, then the target account opens it (no restart)."""
         import studio_features
 
         if self._autopilot_busy:
@@ -2022,9 +2302,19 @@ class StudioWindow(QMainWindow):
         self._autopilot_busy = True
         target = next((s for s in self._snapshots if s.key == target_key), None)
         name = target.display_name if target else target_key
-        was_running = bool(target and target.running)
+        source = next((s for s in self._snapshots if s.key == sess.source_key), None)
+        src_name = source.display_name if source else sess.source_name
         job = _Job(self)
         self._autopilot_job = job
+
+        def work() -> dict:
+            res = studio_core.compact_relay_code_session(
+                sess, target_key, detail=studio_features.relay_detail(), write_entry=False)
+            if res.get("status") in ("copied", "already_exists") and res.get("cli"):
+                res["delivery"] = studio_core.deliver_session(
+                    target_key, str(res["cli"]), lambda: studio_core.write_relay_entry(res))
+                archive_old_session(sess, res, str(res["delivery"]))   # it carries on there now
+            return res
 
         def done(result) -> None:
             self._autopilot_busy = False
@@ -2032,12 +2322,24 @@ class StudioWindow(QMainWindow):
             if status not in ("copied", "already_exists"):
                 self._notify(tr('تعذر النقل'), tr('هذه الجلسة محذوفة في الحساب الهدف.'), None)
                 return
-            if was_running and target_key != studio_core.MAIN_KEY:
-                _restart_in_background(self, target_key)       # a running window shows new sessions after a restart
-            else:
+            for key, (cli, _title) in list(self._waiting.items()):
+                if cli == sess.cli_session_id:
+                    self._waiting.pop(key, None)         # it goes on elsewhere: no renewal reminder
+            delivery = result.get("delivery")
+            if delivery == "written" and studio_core.find_profile_windows().get(target_key):
+                _restart_in_background(self, target_key)   # the link was not taken: show it the old way
+                body = tr('افتح الجلسة في تبويب Code واكتب «أكمل».')
+            elif delivery == "written":
                 self._on_focus_or_launch(target_key)
-            self._notify(tr('نُقلت «{0}» إلى {1}.', sess.title, name),
-                         tr('افتح الجلسة في تبويب Code واكتب «أكمل».'), ("open", target_key))
+                body = tr('افتح الجلسة في تبويب Code واكتب «أكمل».')
+            elif delivery == "not_opened":
+                body = tr('لم يفتحها {0} تلقائياً. في تبويب Code عنده، استخدم زر استيراد جلسات Claude Code (Import … CLI sessions).', name)
+            else:
+                body = tr('الجلسة مفتوحة الآن هناك. اكتب «أكمل» لتتابع.')
+            note = finish_archive(self, sess, target_key, result, src_name)
+            if note:
+                body += "\n" + note
+            self._notify(tr('نُقلت «{0}» إلى {1}.', sess.title, name), body, ("open", target_key))
             QTimer.singleShot(2500, lambda: self.refresh_accounts(fetch_usage=False))
 
         def failed(msg: str) -> None:
@@ -2046,8 +2348,7 @@ class StudioWindow(QMainWindow):
 
         job.done.connect(done)
         job.failed.connect(failed)
-        job.start(lambda: studio_core.compact_relay_code_session(
-            sess, target_key, detail=studio_features.relay_detail()))
+        job.start(work)
 
     def _relay_current_now(self) -> None:
         """Hotkey / tray: move the session touched most recently to the best other account."""
@@ -2213,7 +2514,7 @@ class StudioWindow(QMainWindow):
         import studio_features
 
         modes = studio_features.work_modes()
-        sub = menu.addMenu(svg_icons.svg_icon("layers", "#E9DFD2", 14), tr('أوضاع العمل'))
+        sub = menu.addMenu(glass.menu_icon("modes") or svg_icons.svg_icon("layers", "#E9DFD2", 14), tr('أوضاع العمل'))
         for name in sorted(modes):
             act = QAction(name, sub)
             act.triggered.connect(lambda _=False, n=name: self._launch_mode(n))
@@ -2517,7 +2818,7 @@ class StudioWindow(QMainWindow):
         if best:
             p5 = next((f"{p:.0f}%" for l, p, _ in best.rows if l == "5h"), "—")
             p7 = next((f"{p:.0f}%" for l, p, _ in best.rows if l == "7d"), "—")
-            self._rec_lbl.setText(tr('الحساب الأنسب الآن: {0}   (5h: {1} • 7d: {2})', best.display_name, p5, p7))
+            self._rec_lbl.setText(tr('الحساب الأنسب الآن: {0}   (المستخدم 5h: {1} • 7d: {2})', best.display_name, p5, p7))
             self._rec_btn.setText(tr('الانتقال إلى {0}', studio_core.short_account_label(best)))
             self._rec_btn.setVisible(True)
         else:
@@ -2586,8 +2887,8 @@ class StudioWindow(QMainWindow):
             self._relayout_grid()
 
     def _toggle_floating(self) -> None:
-        if self.floating.isVisible():
-            self.floating.hide()
+        if self.floating.isVisible() and not self.floating.leaving():
+            self.floating.hide_smooth()
         else:
             self.floating.update_accounts(self._snapshots)
             self.floating.show_smooth()
@@ -2621,6 +2922,7 @@ class StudioWindow(QMainWindow):
             self,
             tr('تأكيد الإغلاق'),
             tr("إغلاق نوافذ '{0}'؟ يبقى الحساب مسجّلاً.", key),
+            action=tr('إغلاق النوافذ'),
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
@@ -2640,7 +2942,7 @@ class StudioWindow(QMainWindow):
         self.refresh_accounts(fetch_usage=False)
 
     def _on_rename_profile(self, key: str) -> None:
-        new_name, ok = QInputDialog.getText(self, tr('إعادة تسمية'), tr('الاسم الجديد:'), text=key)
+        new_name, ok = glass.get_text(self, tr('إعادة تسمية'), tr('الاسم الجديد:'), text=key)
         if not ok or not new_name.strip() or new_name.strip() == key:
             return
         try:
@@ -2652,10 +2954,12 @@ class StudioWindow(QMainWindow):
     def _on_delete_profile(self, key: str) -> None:
         reply = warn(
             self,
-            tr('تأكيد الحذف'),
-            tr("سيُحذف الحساب '{0}' وبياناته من الجهاز نهائياً. هل تريد المتابعة؟", key),
+            tr('حذف الحساب «{0}»؟', key),
+            tr('يُحذف مجلد هذا الحساب المعزول من الجهاز: تسجيل الدخول والإعدادات والمحادثات المحفوظة فيه. '
+               'لا يمكن التراجع. حسابك الرئيسي لا يتأثر.'),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
+            action=tr('حذف الحساب'), danger=True,
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
@@ -2670,13 +2974,33 @@ class StudioWindow(QMainWindow):
         choices = theme_choices()
         current = studio_core.get_profile_color(key)
         start = next((i for i, (_, hx) in enumerate(choices) if hx == current), 0)
-        item, ok = QInputDialog.getItem(self, tr('تغيير ثيم الحساب'), tr('اختر الثيم:'),
-                                        [label for label, _ in choices], start, False)
+        item, ok = glass.get_item(self, tr('تغيير ثيم الحساب'), tr('اختر الثيم:'),
+                                 [label for label, _ in choices], start, False)
         if not ok or not item:
             return
         hx = dict(choices)[item]
         studio_core.set_profile_color(key, hx)
         self.refresh_accounts(fetch_usage=False)
+
+    def _on_change_picture(self, key: str) -> None:
+        start = Path.home() / "Pictures"
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr('اختر صورة للحساب'), str(start if start.is_dir() else Path.home()),
+            tr('الصور') + " (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.ico)")
+        if not path:
+            return
+        try:
+            studio_core.set_profile_picture(key, Path(path))
+        except (OSError, ValueError) as exc:
+            warn(self, tr('تعذر التغيير'), str(exc))
+            return
+        self._last_sig = None               # the picture is not in the signature: repaint now
+        self.refresh_accounts(fetch_usage=False)
+
+    def _on_clear_picture(self, key: str) -> None:
+        if studio_core.clear_profile_picture(key):
+            self._last_sig = None
+            self.refresh_accounts(fetch_usage=False)
 
     def _on_open_folder(self, key: str) -> None:
         snap = next((s for s in self._snapshots if s.key == key), None)
@@ -2688,7 +3012,7 @@ class StudioWindow(QMainWindow):
 
     def _on_change_alias(self, key: str) -> None:
         cur = studio_core.get_profile_alias(key)
-        new_alias, ok = QInputDialog.getText(
+        new_alias, ok = glass.get_text(
             self,
             tr('الاسم المختصر للحساب'),
             tr('اكتب اسماً مختصراً مريحاً (أو اتركه فارغاً للعودة للاسم الافتراضي):'),
@@ -2702,7 +3026,7 @@ class StudioWindow(QMainWindow):
     def _on_change_note(self, key: str) -> None:
         store = studio_core.MAIN_KEY if any(s.key == key and s.is_main for s in self._snapshots) else key
         cur = studio_core.get_profile_note(store)
-        note, ok = QInputDialog.getText(self, tr('ملاحظة على الحساب'),
+        note, ok = glass.get_text(self, tr('ملاحظة على الحساب'),
                                         tr('كلمة أو كلمتان تظهران على البطاقة، مثل «شخصي» أو «عميل X»:'), text=cur)
         if ok:
             studio_core.set_profile_note(store, note)
@@ -2713,7 +3037,7 @@ class StudioWindow(QMainWindow):
         store = studio_core.MAIN_KEY if any(s.key == key and s.is_main for s in self._snapshots) else key
         cur = studio_core.get_subscription_end(store)
         while True:
-            text, ok = QInputDialog.getText(
+            text, ok = glass.get_text(
                 self, tr('تاريخ انتهاء الاشتراك'),
                 tr('إذا كنت تعرف متى ينتهي اشتراك هذا الحساب (مثلاً اشتراك مشترى لمدة محددة)، اكتب التاريخ بصيغة YYYY-MM-DD. '
                    'اتركه فارغاً ليعود البرنامج إلى تاريخ claude.ai.'),
@@ -2737,11 +3061,10 @@ class StudioWindow(QMainWindow):
             warn(self, tr('تعذر الإنشاء'), str(exc))
 
     def _on_show_shortcuts(self) -> None:
-        notify(
-            self,
-            tr('اختصارات لوحة المفاتيح'),
-            tr('داخل البرنامج\n• F5: تحديث الاستهلاك\n• Ctrl+N: إضافة حساب\n• Ctrl+Shift+R: نقل الجلسات\n• Ctrl+F: الشريط العائم\n• Ctrl+H: سجل الاستهلاك\n• Ctrl+,: الإعدادات\n\nمن أي مكان\n• Ctrl+Alt+1…9: الحساب بترتيبه\n• Ctrl+Alt+0: الحساب الأنسب الآن\n• Ctrl+Alt+F: الشريط العائم'),
-        )
+        text = tr('داخل البرنامج\n• F5: تحديث الاستهلاك\n• Ctrl+N: إضافة حساب\n• Ctrl+Shift+R: نقل الجلسات\n• Ctrl+F: الشريط العائم\n• Ctrl+H: سجل الاستهلاك\n• Ctrl+,: الإعدادات\n\nمن أي مكان\n• Ctrl+Alt+1…9: الحساب بترتيبه\n• Ctrl+Alt+0: الحساب الأنسب الآن\n• Ctrl+Alt+F: الشريط العائم')
+        inside, _, anywhere = text.partition("\n\n")          # Ctrl+K joins the in-app list
+        notify(self, tr('اختصارات لوحة المفاتيح'),
+               inside + "\n" + tr('• Ctrl+K: أوامر سريعة') + ("\n\n" + anywhere if anywhere else ""))
 
     def _on_open_relay(self, target_key: str | None = None, session_cli: str | None = None) -> None:
         self._bring_studio_front()
@@ -2810,7 +3133,10 @@ def apply_brand_font(app) -> str:
     candidates = [f for f in (*preferred, *BRAND_FONTS) if f in installed]
     family = next((f for f in candidates if has_letters(f)), candidates[0] if candidates else "Segoe UI")
     font = QFont(app.font())
-    font.setFamilies([family, "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic"])
+    # One family, never a list: a family list (or a generic name such as sans-serif) makes Qt load a
+    # long chain of fallback fonts up front, about 25 MB private / 65 MB working set on Windows. With
+    # one family, Qt still finds a fallback by itself for a letter the family lacks, only when needed.
+    font.setFamily(family)
     font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)   # smooth shapes at 125 % scaling
     app.setFont(font)
     return family
@@ -2876,6 +3202,7 @@ def main() -> int:
     app.setApplicationName(studio_core.APP_NAME)
     app.setStyleSheet(APP_STYLESHEET)
     motion_fx.install(app)
+    glass.install(app)
 
     if "--uninstall" in sys.argv:
         return _run_uninstall(quiet="--quiet" in sys.argv)

@@ -2,20 +2,21 @@
 
 > Cladx Switcher is a free, open-source (MIT) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
 
-It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.3 (6 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.4 (7 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
 
 ## What it does
 
 - Multiple Claude accounts at once: each added account gets its own isolated Claude Desktop window and stays signed in.
 - Usage limits at a glance: live 5-hour and weekly rings per account, the account with the most room left, exact reset times, two weeks of history and a weekly forecast.
-- Session relay: continue a Claude Code session in another account as a compact summary (about 95% fewer tokens) or a full copy; the original stays and every move can be undone.
-- Autopilot: when a session stops on a usage limit, it moves to the best account (ask first, automatic, or off).
+- Session relay: continue a Claude Code session in another account, as the same conversation with nothing copied (refused while it is answering) or as a compact summary (about 95% fewer tokens). That account's Claude window opens on it by itself, with no restart. The old session stays, or is archived in the account it left when asked (`--archive`); Main is never written to.
+- Autopilot: when a session stops on a usage limit, it moves to the best account (ask first, automatic, or off). It also offers to move a working session before its account reaches the limit, and reminds you to continue a stopped session when its account renews.
+- Main window: drag a recent session onto an account card to move it; a 24-hour line shows every limit that renews today; Ctrl+K opens quick commands (accounts, actions, recent sessions).
 - Search conversations across all accounts; work modes; project-folder-to-account binding.
 - Token usage per account and in total (today, 7 days, 30 days, all time) with the equivalent cost at API prices, counted on the PC.
 - Optional shared session library: every Claude Code session shows in every account (off by default).
 - Warm-up: at a chosen time each selected account sends one tiny message so its 5-hour window is already running.
 - PIN lock, settings export/import, floating always-on-top bar, tray icon, Ctrl+Alt+1..9 hotkeys, 10 languages including Arabic.
-- Command line: `cladx list | best | switch`, `cladx sessions | relay`, `cladx tokens`, `cladx warmup`, `cladx share`, `cladx statusline`. `list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`, without tokens or e-mail addresses.
+- Command line: `cladx list | best | switch`, `cladx sessions | relay`, `cladx tokens`, `cladx parallel` (one task per account at once), `cladx warmup`, `cladx share`, `cladx statusline`. `list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`, without tokens or e-mail addresses.
 
 ## Install
 

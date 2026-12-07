@@ -22,9 +22,13 @@ def main() -> None:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     from PySide6.QtCore import QPoint
-    from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+    from PySide6.QtWidgets import QApplication, QMessageBox
 
     import i18n
+    import motion
+    import motion_fx
+    motion.enabled = lambda: False          # grab finished frames, not windows mid-animation
+    motion_fx.on = lambda: False
     app = QApplication(sys.argv[:1])
     i18n.set_language(sys.argv[sys.argv.index("--lang") + 1] if "--lang" in sys.argv
                       else "en" if "--en" in sys.argv else "ar", persist=False)
@@ -35,6 +39,8 @@ def main() -> None:
     from preview_app import sample
     studio_ui.apply_brand_font(app)
     app.setStyleSheet(studio_ui.APP_STYLESHEET)
+    import glass
+    glass.install(app)
 
     def grab(widget, name, size=None):
         if size:
@@ -104,30 +110,28 @@ def main() -> None:
         import studio_extras
         grab(studio_extras.WelcomeGuide(_Win()), "dialog_welcome")
         guide = studio_extras.WelcomeGuide(_Win())
-        for step in (1, 2):
+        for step in (1, 2, 3):
             guide._go(1)                                   # relative: one page forward
             grab(guide, f"dialog_welcome_{step}")
         grab(studio_extras.WorkModesDialog(snaps, lambda key: None), "dialog_work_modes")
         grab(studio_extras.SyncSetupDialog(snaps), "dialog_sync")
-        grab(studio_extras.PinDialog(i18n.tr('أدخل رمز PIN'), i18n.tr('أدخل رمز PIN'), confirm=False), "dialog_pin")
+        grab(studio_extras.PinDialog(studio_core.APP_NAME, i18n.tr('أدخل رمز PIN'), confirm=False), "dialog_pin")
         search = studio_extras.ConversationSearchDialog(_Win())
         search.query.setText("checkout")
         search._show([(sess, ""), (sess2, "… the checkout page keeps the old cart …")])
         grab(search, "dialog_search", (860, 480))
         toast = studio_extras.AutopilotToast(
             i18n.tr('{0} وصل إلى حده', "Work"),
-            i18n.tr('«{0}» توقفت في {1}. ستُنقل إلى {2} وتُفتح هناك خلال {3} ثوانٍ.', sess.title, "Work", "MAX", 10),
-            i18n.tr('انقلها الآن'), seconds=10)
+            sess.title, "Work", "MAX", i18n.tr('انقلها الآن'), seconds=10)
         grab(toast, "toast_autopilot")
 
-    box = studio_ui.build_brand_box(None, "warning", i18n.tr('تأكيد'),
-                                    i18n.tr("سيُحذف الحساب '{0}' وبياناته من الجهاز نهائياً. هل تريد المتابعة؟", "Work"),
+    box = studio_ui.build_brand_box(None, "warning", i18n.tr('حذف الحساب «{0}»؟', "Work"),
+                                    i18n.tr('يُحذف مجلد هذا الحساب المعزول من الجهاز: تسجيل الدخول والإعدادات والمحادثات المحفوظة فيه. '
+                                            'لا يمكن التراجع. حسابك الرئيسي لا يتأثر.'),
                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                                    QMessageBox.StandardButton.No)
+                                    QMessageBox.StandardButton.No, action=i18n.tr('حذف الحساب'), danger=True)
     grab(box, "messagebox")
-    dlg = QInputDialog()
-    dlg.setWindowTitle(i18n.tr('تغيير ثيم الحساب'))
-    dlg.setLabelText(i18n.tr('اختر الثيم:'))
+    dlg = glass._input(None, i18n.tr('تغيير ثيم الحساب'), i18n.tr('اختر الثيم:'))
     dlg.setComboBoxItems([label for label, _ in studio_ui.theme_choices()])
     grab(dlg, "inputdialog")
 
@@ -144,16 +148,43 @@ def main() -> None:
             t.stop()
         win._snapshots = snaps
         m = win._menu()
-        win._add(m, "tag", "#E9DFD2", i18n.tr('تغيير الاسم المختصر'), lambda: None)
-        win._add(m, "palette", "#2563EB", i18n.tr('تغيير الثيم'), lambda: None)
-        win._add(m, "folder", "#E9DFD2", i18n.tr('فتح مجلد البيانات'), lambda: None)
+        m.header("Work", i18n.tr('مفتوح'), "#DC2626")
+        win._add(m, "relay", "#D8B98A", i18n.tr('نقل جلسة إلى هذا الحساب'), lambda: None, art="relay")
         m.addSeparator()
-        win._add(m, "trash", "#F08A7A", i18n.tr('حذف الحساب المعزول'), lambda: None)
+        for icon, color, text, art in (
+            ("tag", "#E9DFD2", 'تغيير الاسم المختصر', "tag"),
+            ("rename", "#E9DFD2", 'ملاحظة على الحساب', "note"),
+            ("clock", "#E9DFD2", 'تاريخ انتهاء الاشتراك', "calendar"),
+            ("palette", "#2563EB", 'تغيير الثيم', "palette"),
+            ("image", "#E9DFD2", 'صورة الحساب…', "picture"),
+            ("refresh", "#E9DFD2", 'إرجاع الصورة الأصلية', "undo"),
+            ("link", "#E9DFD2", 'تسجيل / تمرير رابط الدخول', "link"),
+            ("rename", "#E9DFD2", 'إعادة تسمية مجلد البروفايل', "rename"),
+            ("folder", "#E9DFD2", 'فتح مجلد البيانات', "folder"),
+            ("close", "#E9DFD2", 'إغلاق النافذة (بدون تسجيل خروج)', "power"),
+        ):
+            win._add(m, icon, color, i18n.tr(text), lambda: None, art=art)
+        m.addSeparator()
+        win._add(m, "trash", "#FF8A78", i18n.tr('حذف الحساب…'), lambda: None, art="trash")
         m.popup(QPoint(200, 200))
         app.processEvents()
         m.grab().save(str(out / "menu_account.png"))
         m.close()
         print("saved menu_account")
+        t = win._menu()
+        for icon, text, art in (
+            ("settings", 'الإعدادات', "settings"), ("chart", 'سجل الاستهلاك', "usage_history"),
+            ("layers", 'استهلاك التوكنز', "tokens"), ("search", 'البحث في المحادثات', "search"),
+            ("relay", 'مزامنة الإعداد بين الحسابات', "sync"), ("clock", 'التسخين المجدول', "warmup"),
+            ("pin", 'إنشاء اختصار على سطح المكتب', "pin"), ("keyboard", 'اختصارات لوحة المفاتيح', "shortcuts"),
+            ("sparkle", 'دليل البداية', "guide"),
+        ):
+            win._add(t, icon, "#E9DFD2", i18n.tr(text), lambda: None, art=art)
+        t.popup(QPoint(200, 200))
+        app.processEvents()
+        t.grab().save(str(out / "menu_tools.png"))
+        t.close()
+        print("saved menu_tools")
     os._exit(0)
 
 

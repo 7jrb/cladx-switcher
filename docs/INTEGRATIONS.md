@@ -12,6 +12,7 @@ It prints plain English, never tokens, e-mail addresses or file paths of other a
 | `cladx relay <n \| text \| last> --to <n \| name \| best \| auto>` | move a session to another account |
 | `cladx statusline` | one short line for a status bar, no network |
 | `cladx tokens [--period today\|7d\|30d\|all] [--json]` | tokens used per account in Claude Code |
+| `cladx parallel "task" "task" … [--file F] [--dry-run] [--json]` | run several `claude -p` tasks at once, each on its own account with room |
 | `cladx warmup now\|schedule\|unschedule\|status` | start accounts' 5-hour window early |
 | `cladx share [on\|off\|sync\|status] [--json]` | shared session library |
 
@@ -53,7 +54,9 @@ cladx relay last --to auto
 ```
 
 The session you touched last continues on the right account with a short summary instead of the
-full transcript. Restart that account's window if it was already open.
+full transcript. That account's Claude window opens on it, even if it was already open. Add
+`--full-copy` to carry on in the same conversation instead, and `--archive` to archive the old
+session in the account it left, so only one copy stays in sight.
 
 ## Keyboard launchers
 

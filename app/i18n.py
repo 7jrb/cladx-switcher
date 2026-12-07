@@ -14,6 +14,7 @@ Adding a language: copy locales/de.json, translate the values, add the code to L
 from __future__ import annotations
 
 import json
+import unicodedata
 
 import paths
 
@@ -126,7 +127,25 @@ def tr(text: str, *args) -> str:
     else:
         english = EN.get(text, text)
         out = english if lang == "en" else catalog(lang).get(english, english)
-    return out.format(*args) if args else out
+    return lead_direction(out.format(*args)) if args else out
+
+
+_LRM, _RLM = "‎", "‏"
+
+
+def lead_direction(text: str) -> str:
+    """A filled-in sentence that starts with a name in the other script (an Arabic session title in
+    an English line, an English account name in an Arabic one) would be laid out in that script's
+    direction: Qt takes a line's direction from its first letter, which put the full stop and the
+    quotes at the wrong end. An invisible mark in front keeps the interface language's direction."""
+    rtl = is_rtl()
+    for ch in text:
+        kind = unicodedata.bidirectional(ch)
+        if kind == "L":
+            return _RLM + text if rtl else text
+        if kind in ("R", "AL"):
+            return text if rtl else _LRM + text
+    return text
 
 
 EN: dict[str, str] = {
@@ -147,7 +166,6 @@ EN: dict[str, str] = {
     "الرابط يحتوي على مسافات غير صالحة.": "The link contains invalid spaces.",
     "الرابط فارغ.": "The link is empty.",
     "اسم محجوز.": "That name is reserved.",
-    "حماية: لا نعيد تشغيل الحساب الرئيسي تلقائياً.": "Protection: the main account is never restarted automatically.",
     "معزول • نفس استهلاك Desktop 1:1": "Isolated • same usage as Desktop 1:1",
     "محمي • يدعم Cowork VM": "Protected • supports Cowork VM",
     "تعذر جلب الاستخدام عبر OAuth": "Couldn't fetch usage over OAuth",
@@ -176,7 +194,8 @@ EN: dict[str, str] = {
     "جميع الحسابات قاربت على الامتلاء — راقب عداد التجديد.": "All accounts are nearly full — watch the reset timers.",
     "جميع الحسابات قاربت على الامتلاء — راقب عداد التجديد بالأسفل.": "All accounts are nearly full — watch the reset timers below.",
     "الانتقال إلى {0}": "Switch to {0}",
-    "الحساب الأنسب الآن: {0}   (5h: {1} • 7d: {2})": "Best account now: {0}   (5h: {1} • 7d: {2})",
+    "الحساب الأنسب الآن: {0}   (المستخدم 5h: {1} • 7d: {2})": "Best account now: {0}   (used 5h: {1} • 7d: {2})",
+    "مستخدم": "used",
     "جاري تحليل رصيد الحسابات لتحديد الأنسب الآن...": "Checking account quotas to find the best one...",
     "جاهز.": "Ready.",
     "سجّل الدخول في هذا الحساب لعرض الاستهلاك": "Sign in to this account to see its usage",
@@ -188,11 +207,12 @@ EN: dict[str, str] = {
     "غير مسجّل الدخول بعد": "Not signed in yet",
     "مسجّل الدخول": "Signed in",
     "انتهت جلسة الدخول — سجّل الدخول من جديد": "Signed out — sign in again",
-    "الدخول ينتهي اليوم — افتح الحساب ليتجدد": "Sign-in ends today — open the account to renew it",
-    "الدخول ينتهي بعد {0} يوم — افتح الحساب ليتجدد": "Sign-in ends in {0} days — open the account to renew it",
+    "الدخول ينتهي اليوم — افتح الحساب ليتجدد": "Sign-in ends today: open it to renew",
+    "الدخول ينتهي بعد {0} يوم — افتح الحساب ليتجدد": "Sign-in ends in {0} days: open it to renew",
     "الدخول صالح {0} يوم": "Signed in for {0} more days",
     "مغلق": "Closed",
     "بالخلفية": "Background",
+    "يعمل بلا نافذة": "In the tray",
     "مفتوح • {0} نوافذ": "Open • {0} windows",
     "مفتوح": "Open",
     "• F5 أو Ctrl+R: تحديث استهلاك جميع الحسابات\n• Ctrl+N: إضافة / تسجيل دخول حساب معزول\n• Ctrl+Shift+R: نقل جلسات Code المضغوط\n• Ctrl+F: إظهار / إخفاء الشريط العائم\n\nكما يمكنك فتح الشريط العائم أو أيقونة الساعة للتبديل بضغطة واحدة.":
@@ -368,7 +388,7 @@ EN.update({
     'الصق رابط الدخول أولاً.': 'Paste the sign-in link first.',
     'أُرسل رابط الدخول إلى نافذة الحساب.': 'The sign-in link was sent to the account window.',
     'نقل الجلسات': 'Session Relay',
-    'تنتقل الجلسة بملخص مضغوط يوفّر نحو 95% من التوكنز، وتبقى الجلسة الأصلية كما هي.': 'Sessions move as a compact summary that saves about 95% of tokens. The original stays untouched.',
+    'تكمل الجلسة في الحساب الآخر بالمحادثة نفسها بلا نسخ، أو بملخص مضغوط يوفّر نحو 95% من التوكنز. والقديمة تبقى، أو تُؤرشف إن اخترت.': 'The session carries on in the other account as the same conversation with nothing copied, or as a compact summary that saves about 95% of the tokens. The old one stays, or is archived if you choose.',
     'الجلسة': 'Session',
     'الحساب': 'Account',
     'الحجم': 'Size',
@@ -376,7 +396,6 @@ EN.update({
     'مضغوط · Sonnet 5.5 · الأوفر': 'Compact · Sonnet 5.5 · most economical',
     'مضغوط · Opus 5.5 · الأقوى': 'Compact · Opus 5.5 · most capable',
     'مضغوط · نفس الموديل': 'Compact · same model',
-    'نسخة كاملة دون ضغط': 'Full copy, uncompressed',
     'إلى الحساب:': 'To account:',
     'نقل الجلسة': 'Move session',
     'اختر جلسة أولاً.': 'Select a session first.',
@@ -384,7 +403,6 @@ EN.update({
     'قبل الضغط: {0:,} توكن\nبعد الضغط: {1:,} توكن\n': 'Before: {0:,} tokens\nAfter: {1:,} tokens\n',
     'الموديل: {0} · الجهد: {1}': 'Model: {0} · Effort: {1}',
     'تم النقل': 'Moved',
-    'هذه الجلسة منقولة مسبقاً إلى الحساب.': 'This session was already moved to that account.',
     'يوجد في {0} نسخة سابقة من هذه الجلسة باسم «{1}» ({2}).':
         '{0} already has an earlier copy of this session, named “{1}” ({2}).',
     'هذه النسخة مؤرشفة، لذلك لا تظهر في قائمة الجلسات.': 'That copy is archived, so it does not show in the session list.',
@@ -419,9 +437,67 @@ EN.update({
     "سيُحذف الحساب '{0}' وبياناته من الجهاز نهائياً. هل تريد المتابعة؟": "'{0}' and its data will be permanently deleted from this computer. Continue?",
 })
 
+# Glass redesign of dialogs and menus (2026-12-06).
+EN.update({
+    'حذف الحساب «{0}»؟': 'Delete the account “{0}”?',
+    'يُحذف مجلد هذا الحساب المعزول من الجهاز: تسجيل الدخول والإعدادات والمحادثات المحفوظة فيه. لا يمكن التراجع. حسابك الرئيسي لا يتأثر.': "This isolated account's folder is deleted from this computer, with its sign-in, settings and saved conversations. This can't be undone. Your main account isn't affected.",
+    'حذف النسخة': 'Delete copy',
+    'في {0} جلسة تعمل الآن. احذف النسخة بعد أن تنتهي، فنافذته تعيدها إن حُذفت الآن.': 'A session is answering in {0} right now. Delete the copy once it finishes: its window would put it back if it were deleted now.',
+    'تُعاد نافذة {0} الآن لتختفي منها.': "{0}'s window restarts now so the copy leaves it.",
+    'إغلاق النوافذ': 'Close windows',
+    'حذف الحساب': 'Delete account',
+    'حذف الحساب…': 'Delete account…',
+    'عند الانتقال إلى حساب، تُصغَّر نوافذ الحسابات الأخرى.': "When you switch to an account, the other accounts' windows are minimized.",
+    'مسح السجل': 'Clear history',
+    'أنشئ أول وضع': 'Create your first mode',
+    'الحسابات التي يفتحها': 'Accounts it opens',
+    'لا مشاريع مرتبطة بعد. اربط مجلداً ليُكمل الطيار الآلي جلساته في حساب محدد.': 'No linked projects yet. Link a folder so autopilot continues its sessions in one account.',
+    'لا حسابات أخرى للمزامنة إليها.': 'No other accounts to sync to.',
+    'اكتب كلمة واضغط «بحث».': 'Type a word and press Search.',
+    'يظهر هنا كل تشغيل للتسخين.': 'Each warm-up run shows up here.',
+    'تظهر هنا أرقام كل حساب بعد قراءة السجلات.': "Each account's numbers show up here once the logs are read.",
+})
+
 # --- relay, settings, usage history, global shortcuts ---
 EN.update({
     'نُقلت «{0}» إلى {1}.': 'Moved “{0}” to {1}.',
+    'ملف الجلسة غير صالح.': 'The session file is not valid.',
+    'وأُرشفت القديمة في {0}.': 'The old one was archived in {0}.',
+    'وأُرشفت القديمة في {0}: تُعاد نافذته الآن لتختفي من قائمته.': 'The old one was archived in {0}: its window is restarting now so it leaves the list.',
+    'وأُرشفت القديمة في {0}، وتختفي من قائمته عند إعادة تشغيله (فيه جلسة تعمل الآن).': 'The old one was archived in {0} and leaves its list when that window restarts (a session there is running now).',
+    'القديمة في الحساب الرئيسي: أرشفها هناك بنفسك، فالأداة لا تكتب فيه.': 'The old one is in the main account: archive it there yourself, since the app never writes to it.',
+    'لم تُؤرشف القديمة: ما زالت تعمل في {0}. أرشفها بنفسك بعد أن تنتهي.': 'The old one was not archived: it is still running in {0}. Archive it yourself once it finishes.',
+    'أرشفة الجلسة القديمة بعد النقل': 'Archive the old session after moving',
+    'تختفي القديمة من قائمة حسابها وتبقى في أرشيفه. يسري على نافذة النقل والطيار الآلي واختصار Ctrl+Alt+R.': 'The old one leaves its account’s list and stays in that account’s archive. Applies to the move window, autopilot and the Ctrl+Alt+R shortcut.',
+    'تختفي من قائمة الحساب الذي كانت فيه وتبقى في أرشيفه، فلا تكملها في المكان الخطأ.': 'It leaves the list of the account it was in and stays in its archive, so you never carry on in the wrong place.',
+    'تعذرت أرشفة القديمة: {0}': 'Could not archive the old one: {0}',
+    'أُرشفت القديمة': 'Old one archived',
+    'إرجاع القديمة': 'Bring the old one back',
+    'وتعود القديمة من الأرشيف إلى قائمة {0}.': 'The old one also comes back from the archive into the list of {0}.',
+    'تعود «{0}» من الأرشيف إلى قائمة {1}.': '“{0}” comes back from the archive into the list of {1}.',
+    'إرجاع': 'Bring back',
+    'تظهر في {0} عند إعادة تشغيله (فيه جلسة تعمل الآن).': 'It shows up in {0} when that window restarts (a session there is running now).',
+    "حماية: لا نعيد تشغيل الحساب الرئيسي تلقائياً.": "Protection: the main account is never restarted automatically.",
+    "أعد تشغيل نافذة الحساب لتظهر الجلسة.": "Restart the account window to see the session.",
+    "إعادة تشغيل الحساب": "Restart account",
+    "افتح الجلسة في تبويب Code واكتب «أكمل».": "Open the session in the Code tab and type “continue”.",
+    "حماية: لا نكتب في الحساب الرئيسي.": "Protection: nothing is written into the main account.",
+    "لم يفتحها {0} تلقائياً. في تبويب Code عنده، استخدم زر استيراد جلسات Claude Code (Import … CLI sessions).": "{0} did not open it by itself. In its Code tab, use the button that imports Claude Code sessions (Import … CLI sessions).",
+    "جارٍ فتحها في الحساب الآخر…": "Opening it in the other account…",
+    'أو انقلها الآن بملخص مضغوط.': 'Or move it now as a compact summary.',
+    "الجلسة نفسها كاملة · بلا نسخ": "Same session, in full · nothing copied",
+    "نُقلت «{0}» إلى {1} وفُتحت هناك.": "Moved “{0}” to {1} and opened it there.",
+    "الجلسة نفسها": "Same session",
+    "«{0}» مفتوحة الآن في {1}.": "“{0}” is now open in {1}.",
+    "الجلسة مفتوحة الآن هناك. اكتب «أكمل» لتتابع.": "It is open there now. Type “continue” to carry on.",
+    "ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.": "It is still open in {0} too: carry on in {1} only, so it does not split.",
+    "فتح الموجودة": "Open the existing one",
+    "ستكمل «{0}» في {1}: المحادثة نفسها كاملة، بلا نسخ.": "“{0}” will carry on in {1}: the same conversation in full, nothing copied.",
+    "أول رسالة هناك تقرأها كلها (نحو {0:,} توكن).": "Its first message there re-reads all of it (about {0:,} tokens).",
+    "«{0}» تعمل الآن في {1}. انتظر حتى تنتهي أو أوقفها، ثم انقلها.": "“{0}” is running in {1} right now. Wait for it to finish or stop it, then move it.",
+    "الطرفية": "the terminal",
+    "رقم الجلسة غير صالح.": "Invalid session ID.",
+    "لم يتم العثور على سجل المحادثة المحلي (.jsonl) لهذه الجلسة.": "The local conversation file (.jsonl) for this session was not found.",
     'ابحث بالاسم أو المشروع أو الحساب': 'Search by name, project or account',
     'معاينة وتعديل': 'Preview & edit',
     'هذا ما سيبدأ به الحساب الجديد. عدّله إن أردت، ثم انقل.': 'This is what the other account starts from. Edit it if you like, then move.',
@@ -435,15 +511,12 @@ EN.update({
         'In the app\n• F5: refresh usage\n• Ctrl+N: add account\n• Ctrl+Shift+R: move sessions\n• Ctrl+F: floating bar\n• Ctrl+H: usage history\n• Ctrl+,: settings\n\nFrom anywhere\n• Ctrl+Alt+1…9: account by its order\n• Ctrl+Alt+0: best account now\n• Ctrl+Alt+F: floating bar',
     'لا توجد جلسات Code على هذا الجهاز بعد.': 'No Code sessions on this computer yet.',
     '  ·  افتح تبويب Code فيه أولاً': '  ·  open its Code tab first',
-    '≈ {0:,} توكن بدل {1:,}': '≈ {0:,} tokens instead of {1:,}',
-    '≈ {0:,} توكن': '≈ {0:,} tokens',
-    'أعد تشغيل نافذة الحساب لتظهر الجلسة.': 'Restart the account window to see the session.',
-    'إعادة تشغيل الحساب': 'Restart account',
+    'نحو {0:,} توكن بدل {1:,}': 'About {0:,} tokens instead of {1:,}',
+    'نحو {0:,} توكن': 'About {0:,} tokens',
     'اختر حساباً غير الحساب الذي فيه الجلسة.': 'Pick an account other than the one the session is in.',
     'الملخص فارغ.': 'The summary is empty.',
     'افتح تبويب Code في {0} مرة واحدة، ثم انقل إليه.': 'Open the Code tab in {0} once, then move to it.',
     'ستبدأ «{0}» في {1} بملخص مضغوط.': '“{0}” will continue in {1} from a compact summary.',
-    'ستُنسخ «{0}» كاملة إلى {1}.': '“{0}” will be copied in full to {1}.',
     'نقل جلسة إلى هذا الحساب': 'Move a session here',
     'تفعيل الاختصارات العامة': 'Enable system-wide shortcuts',
     '{0}\nمن الحصة الأسبوعية: {1:.1f}%\nأعلى نافذة 5 ساعات: {2:.0f}%': '{0}\nOf the weekly quota: {1:.1f}%\n5-hour peak: {2:.0f}%',
@@ -522,7 +595,6 @@ EN.update({
     'ملخص الأسبوع': 'Your week',
     'أوضاع العمل': 'Work modes',
     'إدارة الأوضاع…': 'Manage modes…',
-    'افتح الجلسة في تبويب Code واكتب «أكمل».': 'Open the session in the Code tab and type “continue”.',
     '{0}: ينتهي تسجيل الدخول قريباً': '{0}: sign-in expires soon',
     'يبقى {0} يوم. اضغط هنا لفتح الحساب فيتجدد تلقائياً.': '{0} days left. Click here to open the account and it renews by itself.',
     'البحث في المحادثات': 'Search conversations',
@@ -546,8 +618,15 @@ EN.update({
     'الوقت الافتراضي:': 'Default time:',
     'تبدأ النافذة {0} وتتجدد {1}': 'Window starts {0}, renews {1}',
     'تتجدد {0}': 'renews {0}',
-    'زر الإغلاق يُبقي البرنامج بجانب الساعة بدل الخروج': 'The close button keeps the app by the clock instead of quitting',
+    'زر الإغلاق يُبقي البرنامج بجانب الساعة بدل الخروج': 'Closing the window keeps the app in the tray',
     'عرض دليل البداية': 'Show the getting-started guide',
+    # --- an account's own picture --- #
+    'صورة الحساب…': 'Account picture…',
+    'إرجاع الصورة الأصلية': 'Use the original picture',
+    'اختر صورة للحساب': 'Choose a picture for this account',
+    'الصور': 'Images',
+    'تعذّر فتح هذه الصورة.': 'This picture could not be opened.',
+    'تعذّر حفظ الصورة.': 'The picture could not be saved.',
     'ذكّرني قبل انتهاء تسجيل الدخول بثلاثة أيام': 'Remind me three days before a sign-in expires',
     'ملخص أسبوعي كل يوم اثنين': 'Weekly summary every Monday',
     'أيقونة الساعة تعرض رصيد الحساب الأنسب': "Tray icon shows the best account's remaining quota",
@@ -573,7 +652,7 @@ EN.update({
     'يتجدد 5 ساعات': '5-hour reset',
     'يتجدد الأسبوعي': 'Weekly reset',
     'التوقع': 'Forecast',
-    'وفّرت ≈ {0:,} توكن': 'Saved ≈ {0:,} tokens',
+    'وفّرت نحو {0:,} توكن': 'Saved about {0:,} tokens',
     'الأكثر استهلاكاً: {0}': 'Busiest: {0}',
     'نبّهني عند': 'Alert me at',
     'حجم الملخص': 'Summary size',
@@ -742,7 +821,7 @@ EN.update({
     'الدفع متأخر — الاشتراك معلّق': 'Payment overdue — plan on hold',
     'الاشتراك غير مدفوع': 'Plan unpaid',
     'الاشتراك يتجدد اليوم': 'Plan renews today',
-    'التجربة تتحول لاشتراك بعد {0} يوم ({1})': 'Trial turns paid in {0} days ({1})',
+    'التجربة تتحول لاشتراك بعد {0} يوم ({1})': 'Trial becomes paid in {0} days ({1})',
     'الاشتراك يتجدد بعد {0} يوم ({1})': 'Plan renews in {0} days ({1})',
     'انتهت التجربة': 'Trial ended',
     'انتهى الاشتراك': 'Plan ended',
@@ -750,4 +829,38 @@ EN.update({
     'الاشتراك ينتهي اليوم': 'Plan ends today',
     'التجربة تنتهي بعد {0} يوم ({1})': 'Trial ends in {0} days ({1})',
     'الاشتراك ينتهي بعد {0} يوم ({1})': 'Plan ends in {0} days ({1})',
+})
+
+EN.update({
+    'خيارات الحساب': 'Account options',
+    'تخطي': 'Skip',
+    'يمكنك فتحه لاحقاً من «دليل البداية» في قائمة الأدوات': 'You can open it later from Getting started in the Tools menu',
+    'اعرف متى ينفد الحد، وانتقل قبله': 'See when a limit runs out, and move first',
+    'في بطاقة كل حساب حلقتان: حد الـ 5 ساعات والحد الأسبوعي. الأخضر يعني أن المتبقي كثير، والبرتقالي أنه يقل، والأحمر أن الحد قارب على الامتلاء.': 'Each account card has two rings: the 5-hour limit and the weekly limit. Green means plenty is left, orange that it is getting low, and red that the limit is nearly full.',
+    'الشريط أعلى النافذة يرشّح دائماً الحساب صاحب أكبر رصيد، و«الانتقال إلى…» يفتح نافذته. وإذا توقفت جلسة Claude Code عند الحد، ينقلها التطبيق إلى حساب فيه رصيد لتكمل من حيث وقفت.': 'The bar at the top always suggests the account with the most left, and “Switch to…” opens its window. If a Claude Code session stops at a limit, the app moves it to an account with room, so you carry on where you stopped.',
+})
+
+# --- today row, command palette, renewal reminder --- #
+EN.update({
+    'انتظر التجديد': 'Wait for renewal',
+    '• Ctrl+K: أوامر سريعة': '• Ctrl+K: Quick commands',
+    'اضغط هنا لتكمل «{0}» فيه.': 'Click here to continue “{0}” there.',
+    'جاهز الآن: {0}  •  أقرب تجديد {1}': 'Ready now: {0}  •  next renewal {1}',
+    'لا حساب جاهز الآن  •  أقرب تجديد {0}': 'No account ready now  •  next renewal {0}',
+    'جاهز الآن: {0}': 'Ready now: {0}',
+    'لا حساب جاهز الآن': 'No account ready now',
+    'وقبل ذلك، حين يقترب حساب من حده وفيه جلسة تعمل، يعرض عليك نقلها قبل أن تتوقف.': 'And before that, when an account nears its limit while a session works there, it offers to move it before it stops.',
+    'أفلت هنا لنقلها': 'Drop here to move it',
+    'أوامر سريعة  (Ctrl+K)': 'Quick commands  (Ctrl+K)',
+    '{0} · {1}: يتجدد {2} (المستخدم {3:.0f}%)': '{0} · {1}: renews {2} ({3:.0f}% used)',
+    'الجلسة «{0}» في {1} أصلاً.': '“{0}” is already on {1}.',
+    'أوامر سريعة': 'Quick commands',
+    'اكتب اسم حساب أو أمر أو جلسة…': 'Type an account, a command or a session…',
+    'لا شيء يطابق ما كتبت.': 'Nothing matches what you typed.',
+    'نقل «{0}»': 'Move “{0}”',
+    'نقل جلسة إلى {0}': 'Move a session to {0}',
+    'اسحب جلسة إلى بطاقة حساب لنقلها، أو اضغطها لخيارات النقل': 'Drag a session onto an account card to move it, or click it for move options',
+    'لا جلسات Code حديثة': 'No recent Code sessions',
+    'التجديدات خلال 24 ساعة': 'Renewals in the next 24 hours',
+    'لا تجديد خلال 24 ساعة': 'Nothing renews in 24 hours',
 })

@@ -15,7 +15,7 @@ from PySide6.QtGui import (
     QPixmap,
     QRadialGradient,
 )
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QLabel, QVBoxLayout, QWidget
 
 import paths
 import usage
@@ -42,6 +42,51 @@ TOKENS = {
     "warn": "#E07A5F",
     "danger": "#E5484D",
 }
+
+
+class LanguageCombo(QComboBox):
+    """The UI-language picker, each language named in its own script.
+
+    Showing 日本語 / 中文 / 한국어 / Русский makes Qt load the whole fallback font chain (about
+    26 MB, never given back), because the brand font has none of those letters. So the box
+    starts with the current language only and fills the list when the user opens it (or steps
+    through it with the keyboard or the wheel)."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(14)
+        code = i18n.current() if i18n.current() in i18n.LANG_NAMES else i18n.LANGS[0]
+        self.addItem(i18n.LANG_NAMES[code], code)
+        self._filled = False
+
+    def fill(self) -> None:
+        if self._filled:
+            return
+        self._filled = True
+        current = self.currentData()
+        blocked = self.blockSignals(True)
+        self.clear()
+        for code in i18n.LANGS:
+            self.addItem(i18n.LANG_NAMES[code], code)
+        self.setCurrentIndex(max(0, self.findData(current)))
+        self.blockSignals(blocked)
+
+    def showPopup(self) -> None:  # noqa: N802
+        self.fill()
+        super().showPopup()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802
+        self.fill()
+        super().keyPressEvent(event)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802
+        self.fill()
+        super().wheelEvent(event)
+
+
+def language_combo(parent: QWidget | None = None) -> LanguageCombo:
+    return LanguageCombo(parent)
 
 
 @lru_cache(maxsize=32)

@@ -4,7 +4,8 @@ Every helper does nothing when motion is off (the app's switch or Windows' "Anim
 the interface then changes instantly, exactly as before.
 
     FxDialog        mixin for QDialog subclasses: rises and fades in on open, fades and sinks on close
-    install(app)    menus and combo pop-ups fade in; message boxes get the same open motion
+    install(app)    menus fade in and settle toward their opener; combo pop-ups fade in
+    count_to(l, n)  a figure counts from its old value to the new one
     slide_in(w)     a page or tab content slides a little and fades in
     TabSlider       moving underline under a QTabBar, and sliding tab content
     shake(w)        "no" shake for a window (wrong PIN)
@@ -29,12 +30,13 @@ from PySide6.QtCore import (
     QTimer,
     QVariantAnimation,
 )
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QCursor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QGraphicsOpacityEffect,
     QLabel,
+    QMenu,
     QMessageBox,
     QTabWidget,
     QTableWidget,
@@ -126,6 +128,16 @@ class FxDialog:
     """Mix in before QDialog: `class X(FxDialog, QDialog)`. accept/reject/done all close with motion;
     the first result wins if the user clicks again while the window is leaving."""
 
+    GLASS_HEADER = True        # BrandBox puts its title in the text instead
+    GLASS_ICON = ""            # the heading icon in front of the title (glass.heading_pixmap)
+
+    def setVisible(self, visible: bool) -> None:  # noqa: N802 - Qt naming
+        if visible and getattr(self, "_glass", None) is None:
+            import glass
+
+            glass.glassify(self, header=self.GLASS_HEADER, icon=self.GLASS_ICON)   # frameless glass, same as the toast
+        super().setVisible(visible)
+
     def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
         super().showEvent(event)
         self._fx_closing = False
@@ -145,6 +157,8 @@ class FxDialog:
 
 class BrandBox(FxDialog, QMessageBox):
     """QMessageBox with the open/close motion; `emphasis()` pulses its emblem once it is up."""
+
+    GLASS_HEADER = False
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
@@ -176,11 +190,28 @@ class _PopupFx(QObject):
             name = obj.metaObject().className()
             if name == "QInputDialog" and not event.spontaneous():
                 window_in(obj)
-            elif name in ("QMenu", "QComboBoxPrivateContainer") and on():
+            elif isinstance(obj, QMenu) and on():
+                menu_in(obj)
+            elif name == "QComboBoxPrivateContainer" and on():
                 obj.setWindowOpacity(0.0)
-                anim = _prop(obj, b"windowOpacity", 0.0, 1.0, 140 if name == "QMenu" else 110)
+                anim = _prop(obj, b"windowOpacity", 0.0, 1.0, 110)
                 _keep(obj, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
         return False
+
+
+def menu_in(menu: QWidget, drift: int = 6, ms: int = 150) -> None:
+    """A menu fades in while it settles a few pixels toward where it opened from: down when it
+    opened below the pointer, up when it opened above it. Submenus only fade (they open sideways)."""
+    menu.setWindowOpacity(0.0)
+    group = QParallelAnimationGroup(menu)
+    group.addAnimation(_prop(menu, b"windowOpacity", 0.0, 1.0, ms - 20, parent=group))
+    if not isinstance(menu.parentWidget(), QMenu):
+        end = menu.pos()
+        below = menu.geometry().center().y() >= QCursor.pos().y()
+        group.addAnimation(_prop(menu, b"pos", end + QPoint(0, -drift if below else drift), end, ms,
+                                 parent=group))
+    group.finished.connect(lambda: menu.setWindowOpacity(1.0))
+    _keep(menu, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
 
 
 _installed: list = []
@@ -230,10 +261,12 @@ class TabSlider(QObject):
         self._tabs = tabs
         bar = tabs.tabBar()
         bar.setProperty("fxUnderline", True)
-        bar.setStyleSheet("QTabBar::tab:selected { border-bottom: 2px solid transparent; }")
-        self._line = QWidget(bar)
+        self._line = QWidget(bar)                      # an ember pill that glides under the chosen tab
         self._line.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self._line.setStyleSheet(f"background-color: {EMBER}; border-radius: 1px;")
+        self._line.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._line.setStyleSheet(
+            "background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(233,120,81,0.30),"
+            " stop:1 rgba(233,120,81,0.12)); border: 1px solid rgba(233,120,81,0.55); border-radius: 10px;")
         self._anim = QPropertyAnimation(self._line, b"geometry", self)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._last = tabs.currentIndex()
@@ -243,7 +276,7 @@ class TabSlider(QObject):
 
     def _target(self) -> QRect:
         r = self._tabs.tabBar().tabRect(self._tabs.currentIndex())
-        return QRect(r.left() + 10, r.bottom() - 2, max(8, r.width() - 20), 2)
+        return r.adjusted(2, 4, -2, -4)                 # the tab's own margin (stylesheet: 4px 2px)
 
     def _place(self, animate: bool) -> None:
         if self._tabs.currentIndex() < 0:
@@ -305,6 +338,34 @@ def fade_in(widget: QWidget, ms: int = 200) -> None:
     anim = _prop(effect, b"opacity", 0.0, 1.0, ms)
     anim.finished.connect(lambda: widget.setGraphicsEffect(None))
     _keep(widget, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+def count_to(label: QLabel, value: float, fmt, ms: int = 560) -> None:
+    """Show a number on a label, counting from what it showed before (0 the first time) so a new
+    period or a fresh reading visibly changes the figure. Without motion it is set at once."""
+    start = float(getattr(label, "_fx_value", 0.0) or 0.0)
+    old = getattr(label, "_fx_count", None)
+    label._fx_count = None
+    if old is not None:
+        try:
+            if old.state() == QAbstractAnimation.State.Running:
+                start = float(old.currentValue())     # a new figure mid-count goes on from what is shown
+            old.stop()
+        except RuntimeError:             # it already finished and Qt deleted it
+            pass
+    label._fx_value = float(value or 0.0)
+    if not on() or not label.isVisible() or start == label._fx_value:
+        label.setText(fmt(value))
+        return
+    anim = QVariantAnimation(label)
+    anim.setDuration(ms)
+    anim.setStartValue(start)
+    anim.setEndValue(label._fx_value)
+    anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+    anim.valueChanged.connect(lambda v: label.setText(fmt(v)))
+    anim.finished.connect(lambda: label.setText(fmt(value)))      # the exact figure, never a rounded step
+    label._fx_count = anim
+    _keep(label, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
 
 
 def pulse(widget: QWidget, times: int = 2, ms: int = 520) -> None:

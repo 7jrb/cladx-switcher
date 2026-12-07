@@ -250,22 +250,69 @@ def _theme_art_mtime(theme: str) -> float:
 
 
 def ensure_profile_icon(key: str) -> Path:
-    """The account's taskbar .ico (its themed Claude tile); rebuilt when missing or older than
-    the theme artwork."""
+    """The account's taskbar .ico (its own picture, else its themed Claude tile); rebuilt when
+    missing or older than that artwork."""
     icon = _icon_cache_path(key)
     theme = get_profile_theme(key)
+    own = profile_picture(key)
     try:
-        stale = not icon.is_file() or icon.stat().st_mtime < _theme_art_mtime(theme)
+        art_mtime = own.stat().st_mtime if own else _theme_art_mtime(theme)
+        stale = not icon.is_file() or icon.stat().st_mtime < art_mtime
     except OSError:
         stale = True
     if stale:
-        taskbar_tagger.generate_profile_icon(key, get_profile_color(key), icon, theme=theme)
+        taskbar_tagger.generate_profile_icon(key, get_profile_color(key), icon, theme=theme, art=own)
     return icon
 
 
+# --- An account's own picture --------------------------------------------------- #
+# A picture the user picked replaces the theme tile everywhere the account shows: its card, the
+# menus and lists, and (for an added account) its taskbar button. It is kept in data/pictures;
+# Main's own Claude files are never touched.
+def profile_picture_path(key: str) -> Path:
+    return engine.RUNTIME_DIR / "pictures" / f"{taskbar_tagger._safe_name(key)}.png"
+
+
+def profile_picture(key: str) -> Path | None:
+    path = profile_picture_path(key)
+    return path if path.is_file() else None
+
+
+def _picture_changed(key: str) -> None:
+    _unlink_icon_cache(key)
+    if key != MAIN_KEY:
+        stamp_open_account_windows(key)
+
+
+def set_profile_picture(key: str, source: Path) -> Path:
+    """Use a picture of the user's own for this account. ValueError when it cannot be read."""
+    try:
+        path = taskbar_tagger.make_picture_tile(Path(source), profile_picture_path(key))
+    except ValueError:
+        raise ValueError(tr('تعذّر فتح هذه الصورة.')) from None
+    except OSError:
+        raise OSError(tr('تعذّر حفظ الصورة.')) from None
+    _picture_changed(key)
+    return path
+
+
+def clear_profile_picture(key: str) -> bool:
+    """Back to the theme tile. False when the account had no picture of its own."""
+    path = profile_picture_path(key)
+    if not path.is_file():
+        return False
+    path.unlink()
+    _picture_changed(key)
+    return True
+
+
 def profile_icon_png(key: str, color_hex: str | None = None) -> Path | None:
-    """The picture the account card shows: Claude's own icon for Main, else its theme tile
-    (the same art as its taskbar icon). `color_hex` (the snapshot's) saves a metadata read."""
+    """The picture the account card shows: the user's own picture when there is one, else
+    Claude's own icon for Main and the theme tile (the same art as its taskbar icon) for the
+    others. `color_hex` (the snapshot's) saves a metadata read."""
+    own = profile_picture(key)
+    if own:
+        return own
     if key == MAIN_KEY:
         return taskbar_tagger._find_claude_asset_png()
     theme = taskbar_tagger.theme_for_color(color_hex) if color_hex else get_profile_theme(key)
@@ -1332,8 +1379,11 @@ def focus_or_launch_account(key: str, *, minimize_others: bool | None = None) ->
     return "launched"
 
 
-def restart_account(key: str) -> None:
-    """Safely close and relaunch an isolated account window (Main is protected)."""
+def restart_account(key: str, between: Callable[[], object] | None = None) -> None:
+    """Safely close and relaunch an isolated account window (Main is protected).
+
+    `between` runs while the window is closed: a change to its session files made then is
+    what it loads, and nothing it still held in memory can write over it."""
     if key == MAIN_KEY:
         raise ValueError(tr('حماية: لا نعيد تشغيل الحساب الرئيسي تلقائياً.'))
     pids = _account_pids(key)
@@ -1341,16 +1391,23 @@ def restart_account(key: str) -> None:
     deadline = time.monotonic() + 8.0          # the profile lock is held until every process is gone
     while time.monotonic() < deadline and any(_pid_alive(p) for p in pids):
         time.sleep(0.2)
-    focus_or_launch_account(key, minimize_others=False)
+    try:
+        if between is not None:
+            between()
+    finally:
+        focus_or_launch_account(key, minimize_others=False)
 
 
 _restarting: set[str] = set()
 _restarting_lock = threading.Lock()
 
 
-def restart_account_async(key: str, on_error: Callable[[str], None] | None = None) -> bool:
+def restart_account_async(key: str, on_error: Callable[[str], None] | None = None,
+                          between: Callable[[], object] | None = None,
+                          then: Callable[[], object] | None = None) -> bool:
     """Run restart_account on a worker thread so the UI never freezes during the close waits
     (up to ~20 s: grace, sign-in save, profile lock). A second click while one runs is ignored.
+    `then` runs on that thread once the window is relaunched (see front_again).
     Returns False when a restart of this account is already under way."""
     if key == MAIN_KEY:
         raise ValueError(tr('حماية: لا نعيد تشغيل الحساب الرئيسي تلقائياً.'))
@@ -1361,7 +1418,9 @@ def restart_account_async(key: str, on_error: Callable[[str], None] | None = Non
 
     def run() -> None:
         try:
-            restart_account(key)
+            restart_account(key, between)
+            if then is not None:
+                then()
         except Exception as exc:              # reported, never raised into a dead thread
             if on_error is not None:
                 on_error(str(exc))
@@ -1789,6 +1848,12 @@ def safe_rename_profile(old: str, new: str) -> None:
     badge = get_profile_badge(old)
     engine.rename_profile(old, new)
     _rekey_account_links(old, new)
+    picture = profile_picture(old)
+    if picture:
+        try:
+            picture.replace(profile_picture_path(new))
+        except OSError:
+            pass
     _cleanup_profile_meta(old)
     remove_profile_shortcut(old)
     _set_profile_badge(new, badge)
@@ -1806,6 +1871,7 @@ def safe_delete_profile(name: str) -> None:
     engine.delete_profile(name)
     _cleanup_profile_meta(name)
     remove_profile_shortcut(name)
+    profile_picture_path(name).unlink(missing_ok=True)
 
 
 # --- Code Session Relay (add-only, zero token touch) ---------------------- #
@@ -2374,8 +2440,11 @@ def prepare_compact_relay(session: CodeSessionEntry, detail: str = DEFAULT_RELAY
 def relay_code_session(session: CodeSessionEntry, target_key: str) -> str:
     """Copy a Code-tab session index file into target profile's own session folder.
 
-    Strictly add-only: never touches Cookies, Local State, or config.json.
+    Strictly add-only: never touches Cookies, Local State, or config.json. Only the fallback
+    when the target's Claude Desktop did not take the resume link (see deliver_session).
     """
+    if target_key == MAIN_KEY:
+        raise ValueError(tr('حماية: لا نكتب في الحساب الرئيسي.'))
     _, _, dest_org_dir = _resolve_target_session_dir(session, target_key)
     dest_file = dest_org_dir / session.filename
     if dest_file.exists():
@@ -2405,7 +2474,7 @@ def relay_code_session(session: CodeSessionEntry, target_key: str) -> str:
             meta["relay_log"] = log
         log.append({"title": session.title, "source_key": session.source_key, "target_key": target_key,
                     "ts": time.time(), "mode": "raw", "dest_file": str(dest_file),
-                    "raw_tokens": int(session.raw_tokens or 0)})
+                    "source_file": str(session.file_path), "raw_tokens": int(session.raw_tokens or 0)})
         del log[:-100]
 
     _mutate_studio_meta(_log)
@@ -2422,6 +2491,7 @@ def compact_relay_code_session(
     distilled: dict | None = None,
     detail: str = DEFAULT_RELAY_DETAIL,
     force: bool = False,
+    write_entry: bool = True,
 ) -> dict[str, object]:
     """Create a fresh ultra-lightweight distilled Code session for `target_key`.
 
@@ -2431,6 +2501,10 @@ def compact_relay_code_session(
     Never modifies the source session, avoids replaying bloated tool_result history
     into the target account's prompt cache, and optionally tunes model/effort.
     `distilled` is a reviewed (possibly edited) result of `prepare_compact_relay`.
+
+    `write_entry=False` writes only the conversation; open it with `open_session_in_account`
+    and the target's Claude Desktop adds it to its own list (no restart, nothing written into
+    that profile). "dest_file" is then the entry Desktop will create.
     """
     dest_acct, dest_org, dest_org_dir = _resolve_target_session_dir(session, target_key)
 
@@ -2441,6 +2515,7 @@ def compact_relay_code_session(
         return {
             "status": "already_exists",
             "dest_file": str(item),
+            "cli": str(data.get("cliSessionId") or ""),
             "title": str(data.get("title") or session.title),
             "existing_created": created_text,
             # The source kept going after this copy was made: the copy is an old snapshot,
@@ -2466,7 +2541,8 @@ def compact_relay_code_session(
         raise RuntimeError(tr('ملف بيانات الجلسة المصدر غير صالح.'))
 
     new_cli_uuid = str(uuid.uuid4())
-    new_local_uuid = str(uuid.uuid4())
+    # Without an entry, Desktop names it local_<cli> when it imports: a fallback entry matches that.
+    new_local_uuid = str(uuid.uuid4()) if write_entry else new_cli_uuid
     u1_uuid = str(uuid.uuid4())
     a1_uuid = str(uuid.uuid4())
     now_ms = int(time.time() * 1000)
@@ -2592,7 +2668,8 @@ def compact_relay_code_session(
         new_meta.pop("turnWrapUp", None)
 
     dest_file = dest_org_dir / f"local_{new_local_uuid}.json"
-    engine._write_atomic(dest_file, json.dumps(new_meta, ensure_ascii=False, indent=2).encode("utf-8"))
+    if write_entry:
+        engine._write_atomic(dest_file, json.dumps(new_meta, ensure_ascii=False, indent=2).encode("utf-8"))
 
     def _record_relay(meta: dict) -> None:
         relays = meta.get("compact_relays")
@@ -2605,6 +2682,7 @@ def compact_relay_code_session(
             "raw_tokens": int(raw_tokens or 0),
             "title": new_title,
             "source_key": session.source_key,
+            "source_file": str(session.file_path),
             "target_key": target_key,
             "ts": time.time(),
             "mode": "compact",
@@ -2618,7 +2696,9 @@ def compact_relay_code_session(
     return {
         "status": "copied",
         "dest_file": str(dest_file),
+        "cli": new_cli_uuid,
         "cli_jsonl": str(new_jsonl_path),
+        **({} if write_entry else {"entry": new_meta}),      # for write_relay_entry, if the link is not taken
         "title": new_title,
         "raw_bytes": raw_bytes,
         "raw_tokens": raw_tokens,
@@ -2641,34 +2721,390 @@ def relay_history() -> list[dict]:
     if isinstance(log, list):
         out.extend(dict(x) for x in log if isinstance(x, dict))
     for entry in out:
+        archived = bool(entry.get("archived_source"))
+        if entry.get("mode") == "resume":        # the same conversation went on there: no copy to remove
+            entry["exists"], entry["undoable"] = True, archived
+            continue
         entry["exists"] = bool(entry.get("dest_file")) and Path(str(entry["dest_file"])).is_file()
+        entry["undoable"] = entry["exists"] or archived
     out.sort(key=lambda e: float(e.get("ts") or 0), reverse=True)
     return out
 
 
 def undo_relay(entry: dict) -> bool:
-    """Remove a moved copy the studio created (never the original session)."""
+    """Remove a moved copy the studio created (never the original session), and bring the
+    original back from the archive if the move archived it. A "resume" move made no copy:
+    undoing it only brings the original back, and the move stays in the history."""
+    resume = entry.get("mode") == "resume"
+    removed = False if resume else _remove_copy_files(entry)
+    if entry.get("archived_source") and entry.get("source_file"):
+        source = Path(str(entry["source_file"]))
+        if source.is_file() and source.suffix == ".json":
+            try:
+                set_session_archived(source, False)
+                removed = True
+            except (OSError, ValueError):
+                pass
+
+    def _same(x: object) -> bool:
+        return isinstance(x, dict) and x.get("dest_file") == entry.get("dest_file") and x.get("ts") == entry.get("ts")
+
+    def _apply(meta: dict) -> None:
+        relays = meta.get("compact_relays")
+        if not resume and isinstance(relays, dict) and entry.get("cli") in relays:
+            relays.pop(entry["cli"], None)
+        log = meta.get("relay_log")
+        if isinstance(log, list):
+            if resume:
+                for x in log:
+                    if _same(x):
+                        x.pop("archived_source", None)
+            else:
+                meta["relay_log"] = [x for x in log if not _same(x)]
+
+    _mutate_studio_meta(_apply)
+    return removed
+
+
+def _remove_copy_files(entry: dict) -> bool:
+    """Delete a moved copy's list entry and transcript (only .json/.jsonl, never anything else)."""
     removed = False
     for key in ("dest_file", "cli_jsonl"):
         raw = entry.get(key)
-        if not raw:
-            continue
-        path = Path(str(raw))
-        if path.is_file() and path.suffix in (".json", ".jsonl"):
+        path = Path(str(raw)) if raw else None
+        if path is not None and path.is_file() and path.suffix in (".json", ".jsonl"):
             try:
                 path.unlink()
                 removed = True
             except OSError:
                 pass
+    return removed
+
+
+def remove_copy_later(entry: dict) -> Callable[[], bool]:
+    """The write for restart_account's `between` after undo_relay: a window that has the copy open
+    keeps it in memory and writes its entry back (when it fails to resume it, or on close), so the
+    copy's files are removed again while that window is closed."""
+    return lambda: _remove_copy_files(entry)
+
+
+# --- Continue a session in another account ---------------------------------- #
+# Claude Desktop's own link: it imports a conversation from the shared ~/.claude/projects folder
+# into the account that receives it and opens it there, even while that window is running. So a
+# move writes nothing into the other account's profile: its Claude Desktop does that itself. If the
+# account already has the conversation, Desktop opens that copy instead of adding a second one.
+RESUME_LINK = "claude://resume?session={0}"
+_CLI_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
+# Every Claude Code process, whatever account started it, registers here: <pid>.json holds the
+# conversation it has open and whether it is answering ("busy") or waiting ("idle").
+_RUNNING_DIR = Path.home() / ".claude" / "sessions"
+
+
+@dataclass(frozen=True)
+class SessionRun:
+    """A Claude Code process that has a conversation open right now."""
+
+    key: str      # account key, MAIN_KEY, or "" for a `claude` started in a terminal
+    busy: bool    # answering right now, not only loaded and waiting for a message
+
+
+def _run_owner(exe: str) -> str:
+    """The account whose Claude Code binary this is: each account runs its own copy."""
+    parts = [p.casefold() for p in Path(exe).parts]
+
+    def under(root: Path | None) -> bool:
+        rp = [p.casefold() for p in root.parts] if root is not None else []
+        return bool(rp) and len(parts) > len(rp) and parts[:len(rp)] == rp
+
+    profiles = engine.PROJECT_DIR / engine.CLAUDE.profiles_dirname
+    if under(profiles):
+        return Path(exe).parts[len(profiles.parts)]
+    if under(engine.default_slot_dir(engine.CLAUDE)):
+        return MAIN_KEY
+    return ""
+
+
+def _registry() -> list[dict]:
+    """Every readable entry of Claude Code's registry of running sessions."""
+    try:
+        files = list(_RUNNING_DIR.glob("*.json"))
+    except OSError:
+        return []
+    out = []
+    for f in files:
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("pid"), int):
+            out.append(data)
+    return out
+
+
+def _live_runs(entries: list[dict]) -> list[tuple[str, SessionRun]]:
+    """(conversation id, run) for the entries whose process is still Claude Code. A file whose
+    process is gone is ignored, so a crash never leaves a session looking busy forever."""
+    if not entries:
+        return []                                   # nothing to match: no process scan
+    live = {pid: exe for pid, _, exe, _ in (winproc.list_processes("claude.exe") or [])}
+    return [(str(d.get("sessionId") or ""), SessionRun(_run_owner(live[d["pid"]]), d.get("status") == "busy"))
+            for d in entries if d["pid"] in live]
+
+
+def session_runs(cli_session_id: str) -> list[SessionRun]:
+    """Which accounts have this conversation open right now, from Claude Code's own registry."""
+    return [run for _, run in _live_runs([d for d in _registry() if d.get("sessionId") == cli_session_id])]
+
+
+def running_sessions() -> dict[str, list[SessionRun]]:
+    """Every conversation open right now, by its id: one read of the registry for a whole list."""
+    out: dict[str, list[SessionRun]] = {}
+    for cli, run in _live_runs(_registry()):
+        out.setdefault(cli, []).append(run)
+    return out
+
+
+def busy_where(runs: list[SessionRun]) -> str:
+    """Name of the place where the session is answering right now, or "" when it is not."""
+    busy = next((r for r in runs if r.busy), None)
+    if busy is None:
+        return ""
+    return effective_display_name(busy.key, get_profile_alias(busy.key)) if busy.key else tr('الطرفية')
+
+
+def busy_message(title: str, where: str) -> str:
+    return tr('«{0}» تعمل الآن في {1}. انتظر حتى تنتهي أو أوقفها، ثم انقلها.', title, where)
+
+
+def open_link_in_account(key: str, url: str) -> None:
+    """Hand a claude:// link to one account's Claude Desktop. A running window takes it at once
+    (Windows passes it to the open instance); a closed account starts with it."""
+    if key != MAIN_KEY:
+        was_open = bool(find_profile_windows().get(key))
+        launch_with_callback(key, url)
+        if not was_open:
+            threading.Thread(target=_stamp_when_ready, args=(key,), daemon=True).start()
+        return
+    engine.set_app(engine.CLAUDE, persist=False)
+    exe = engine.find_app_exe(app=engine.CLAUDE)
+    if exe is None:
+        raise RuntimeError(tr('لم يتم العثور على تطبيق Claude Desktop المثبت.'))
+    subprocess.Popen([str(exe), "--", normalize_callback_url(url)], creationflags=engine.DETACHED_FLAGS,
+                     close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+
+
+def open_session_in_account(key: str, cli_session_id: str) -> None:
+    """Open a conversation from ~/.claude/projects in this account's Code tab."""
+    if not _CLI_ID_RE.match(cli_session_id or ""):
+        raise ValueError(tr('رقم الجلسة غير صالح.'))
+    open_link_in_account(key, RESUME_LINK.format(cli_session_id))
+
+
+IMPORT_WAIT_SECONDS = 20.0     # an open window lists an imported session in ~2 s; a closed one starts first
+
+
+def _account_session_dirs(key: str) -> list[Path]:
+    snap = next((s for s in list_account_snapshots(fetch_usage=False, use_disk_cache=False) if s.key == key), None)
+    if snap is None or snap.userdata_dir is None:
+        return []
+    return [d for _, _, d in _session_org_dirs(snap.userdata_dir)]
+
+
+def _lists_session(dirs: list[Path], cli_session_id: str) -> bool:
+    """True when one of these session folders already has an entry for the conversation."""
+    for folder in dirs:
+        if (folder / f"local_{cli_session_id}.json").is_file():
+            return True
+        for f in folder.glob("local_*.json"):
+            try:
+                if json.loads(f.read_text(encoding="utf-8")).get("cliSessionId") == cli_session_id:
+                    return True
+            except (OSError, ValueError, AttributeError):
+                continue
+    return False
+
+
+def _wait_for_entry(key: str, cli_session_id: str, timeout: float) -> bool:
+    """Wait for the account's Claude Desktop to write the entry it makes when it takes the link."""
+    deadline = time.monotonic() + timeout
+    while True:
+        dirs = _account_session_dirs(key)
+        if any((d / f"local_{cli_session_id}.json").is_file() for d in dirs):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.5)
+
+
+def deliver_session(key: str, cli_session_id: str, fallback: Callable[[], bool] | None = None,
+                    *, timeout: float = IMPORT_WAIT_SECONDS) -> str:
+    """Open a conversation in `key` through the resume link, and check that its Desktop took it.
+
+    "opened": the account lists it now (or listed it already). If the link was not taken (an older
+    Claude Desktop, or a question there was declined), `fallback` adds the entry the old way and
+    the answer is "written": that window must restart to show it. "not_opened" when there is no
+    fallback, when it wrote nothing, and always for Main, which is never written to."""
+    if _lists_session(_account_session_dirs(key), cli_session_id):
+        open_session_in_account(key, cli_session_id)
+        return "opened"
+    open_session_in_account(key, cli_session_id)
+    if _wait_for_entry(key, cli_session_id, timeout):
+        return "opened"
+    if key == MAIN_KEY or fallback is None or not fallback():
+        return "not_opened"
+    return "written"
+
+
+def write_relay_entry(res: dict) -> bool:
+    """Fallback for a compact relay made with write_entry=False: write the list entry it skipped."""
+    entry, dest = res.get("entry"), res.get("dest_file")
+    if not isinstance(entry, dict) or not dest:
+        return False
+    path = Path(str(dest))
+    if not path.exists():
+        engine._write_atomic(path, json.dumps(entry, ensure_ascii=False, indent=2).encode("utf-8"))
+    return True
+
+
+def resume_in_account(session: CodeSessionEntry, target_key: str, *,
+                      timeout: float = IMPORT_WAIT_SECONDS) -> dict[str, object]:
+    """Continue the same conversation in another account, with nothing copied.
+
+    Refused while the session is answering somewhere: two accounts writing one conversation
+    would split it. "source_open" says the source account still has it loaded, so the user
+    is told to carry on in the new account only. "status" is deliver_session's answer; when the
+    link was not taken the session's entry is copied over the old way ("written")."""
+    if target_key == session.source_key:
+        raise ValueError(tr('الحساب الهدف هو نفس الحساب المصدر.'))
+    if find_cli_jsonl_path(session.cli_session_id, session.cwd) is None:
+        raise RuntimeError(tr('لم يتم العثور على سجل المحادثة المحلي (.jsonl) لهذه الجلسة.'))
+    runs = session_runs(session.cli_session_id)
+    where = busy_where(runs)
+    if where:
+        raise RuntimeError(busy_message(session.title, where))
+    status = deliver_session(
+        target_key, session.cli_session_id,
+        lambda: relay_code_session(session, target_key) in ("copied", "already_exists"), timeout=timeout)
+
+    if status == "opened":                    # a fallback copy logs itself as "raw"
+        def _log(meta: dict) -> None:
+            log = meta.get("relay_log")
+            if not isinstance(log, list):
+                log = []
+                meta["relay_log"] = log
+            log.append({"title": session.title, "source_key": session.source_key, "target_key": target_key,
+                        "ts": time.time(), "mode": "resume", "cli": session.cli_session_id,
+                        "source_file": str(session.file_path), "raw_tokens": int(session.raw_tokens or 0)})
+            del log[:-100]
+
+        _mutate_studio_meta(_log)
+    return {"status": status, "source_open": any(r.key == session.source_key for r in runs)}
+
+
+# --- Archive the session a move left behind ---------------------------------- #
+# The same two marks Claude Desktop's own Archive button leaves: isArchived (with archiveSetAtMs)
+# in the session's entry, and its id in the folder's archived-sessions.idx, a list Desktop reads
+# to skip archived entries when it starts. Desktop keeps its session list in memory and does not
+# look at the files again while it runs, so an open window shows the change only after a restart,
+# and the archive is written while that window is closed (restart_account's `between`).
+# Desktop's button also marks the shared transcript in ~/.claude, which can archive the same
+# conversation in another account that opened it; this writes only the one account's entry.
+ARCHIVE_INDEX = "archived-sessions.idx"
+
+
+def set_session_archived(path: Path, archived: bool) -> bool:
+    """Archive (or bring back) one Code session entry in its own account. False if it already was."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not str(data.get("sessionId") or path.stem).startswith("local_"):
+        raise ValueError(tr('ملف الجلسة غير صالح.'))
+    changed = bool(data.get("isArchived")) != archived
+    if changed:
+        data["isArchived"] = archived
+        data["archiveSetAtMs"] = int(time.time() * 1000)
+        data.pop("archivedInTerminalAtMs", None)
+        engine._write_atomic(path, json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+    idx_path = path.parent / ARCHIVE_INDEX
+    try:
+        idx = json.loads(idx_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        idx = None                       # none yet: Desktop reads every entry, nothing to keep in step
+    ids = idx.get("archived") if isinstance(idx, dict) and idx.get("v") == 1 else None
+    if isinstance(ids, list) and (path.stem in ids) != archived:
+        kept = sorted({str(i) for i in ids if i != path.stem} | ({path.stem} if archived else set()))
+        engine._write_atomic(idx_path, json.dumps({"v": 1, "archived": kept}, separators=(",", ":")).encode("utf-8"))
+    return changed
+
+
+def _account_running_turn(key: str) -> bool:
+    """True while any Claude Code session of this account is answering."""
+    busy = [d for d in _registry() if d.get("status") == "busy"]
+    return any(run.key == key for _, run in _live_runs(busy))
+
+
+def archive_left_session(session: CodeSessionEntry) -> str:
+    """Archive the session a move left behind, in its own account only.
+
+    "main": not touched, Main is never written to (archive it there by hand).
+    "running": not touched, it is answering in that account and its window would write over it.
+    "done": archived; that account's window is closed, so its list no longer shows it.
+    "later": archived, but that window is open with another session answering, so the window is
+             left alone and drops it from its list on its next restart.
+    "restart": nothing is answering there: call restart_account(key, between=archive_later(session))
+               so the archive is written while the window is closed and it opens without it."""
+    key = session.source_key
+    if key == MAIN_KEY:
+        return "main"
+    if any(r.key == key and r.busy for r in session_runs(session.cli_session_id)):
+        return "running"
+    set_session_archived(session.file_path, True)
+    _note_archived(session)
+    return window_plan(key)
+
+
+def window_plan(key: str) -> str:
+    """How an account's window comes to show a change to its session files: "done" when it is
+    closed (it reads them when it opens), "restart" when it is open and idle, "later" when a
+    session there is answering (never cut short: the change shows on its next restart)."""
+    if not find_profile_windows().get(key):
+        return "done"
+    return "later" if _account_running_turn(key) else "restart"
+
+
+def archive_later(session: CodeSessionEntry) -> Callable[[], bool]:
+    """The write for restart_account's `between`: the window may have saved the entry on close."""
+    return lambda: set_session_archived(session.file_path, True)
+
+
+FRONT_AGAIN_SECONDS = 40.0      # a relaunched window shows up within ~20 s
+
+
+def front_again(behind_key: str, front_key: str, *, timeout: float = FRONT_AGAIN_SECONDS) -> bool:
+    """After restarting `behind_key` (the account the session left), put `front_key` (where it
+    went on) back in front: a relaunched Claude window takes the foreground when it shows up.
+    Only when the relaunched window really is in front, so a window the user picked meanwhile
+    stays where it is. True when `front_key` was brought back."""
+    deadline = time.monotonic() + timeout
+    while True:
+        windows = find_profile_windows()
+        if _USER32.GetForegroundWindow() in (windows.get(behind_key) or []):
+            front = windows.get(front_key) or []
+            return bool(front) and focus_hwnd(front[0])
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.5)
+
+
+def _note_archived(session: CodeSessionEntry) -> None:
+    """Mark the newest move of this session as one that archived it, so undo brings it back."""
+    source = str(session.file_path)
 
     def _apply(meta: dict) -> None:
-        relays = meta.get("compact_relays")
-        if isinstance(relays, dict) and entry.get("cli") in relays:
-            relays.pop(entry["cli"], None)
-        log = meta.get("relay_log")
-        if isinstance(log, list):
-            meta["relay_log"] = [x for x in log if not (isinstance(x, dict) and x.get("dest_file") == entry.get("dest_file")
-                                                        and x.get("ts") == entry.get("ts"))]
+        relays, log = meta.get("compact_relays"), meta.get("relay_log")
+        records = [x for x in relays.values() if isinstance(x, dict)] if isinstance(relays, dict) else []
+        records += [x for x in log if isinstance(x, dict)] if isinstance(log, list) else []
+        mine = [x for x in records if x.get("source_file") == source]
+        if mine:
+            max(mine, key=lambda x: float(x.get("ts") or 0))["archived_source"] = True
 
     _mutate_studio_meta(_apply)
-    return removed

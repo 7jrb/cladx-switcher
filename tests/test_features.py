@@ -308,7 +308,7 @@ class RestartAsyncTests(unittest.TestCase):
         import threading
         gate, seen, errors = threading.Event(), [], []
 
-        def slow_restart(key):
+        def slow_restart(key, between=None):
             seen.append((key, threading.current_thread() is threading.main_thread()))
             gate.wait(5)
 
@@ -339,6 +339,16 @@ class RestartAsyncTests(unittest.TestCase):
     def test_main_account_is_protected(self):
         with self.assertRaises(ValueError):
             studio_core.restart_account_async(studio_core.MAIN_KEY)
+
+    def test_the_between_step_is_passed_on_and_then_runs_after(self):
+        step, got = (lambda: None), []
+        with mock.patch.object(studio_core, "restart_account", lambda key, between=None: got.append(between)):
+            studio_core.restart_account_async("acc_3", between=step, then=lambda: got.append("then"))
+            for _ in range(50):
+                if len(got) == 2:
+                    break
+                time.sleep(0.05)
+        self.assertEqual(got, [step, "then"])
 
 
 if __name__ == "__main__":

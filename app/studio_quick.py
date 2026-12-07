@@ -7,7 +7,9 @@ slots coming back out.
 """
 from __future__ import annotations
 
+import threading
 import time
+from pathlib import Path
 
 
 from PySide6.QtCore import Property, QObject, Qt, QUrl, Signal, Slot
@@ -21,6 +23,8 @@ import studio_core
 import studio_ui
 import studio_widgets
 import svg_icons
+import usage
+import glass
 import i18n
 from i18n import tr
 
@@ -31,7 +35,7 @@ ASSETS_DIR = paths.RESOURCES / "assets"
 def _state_text(snap: studio_core.AccountSnapshot) -> str:
     if snap.running and snap.window_count > 0:
         return tr('مفتوح') if snap.window_count == 1 else tr('مفتوح • {0} نوافذ', snap.window_count)
-    return tr('بالخلفية') if snap.running else tr('مغلق')
+    return tr('يعمل بلا نافذة') if snap.running else tr('مغلق')
 
 
 def _sub_text(snap: studio_core.AccountSnapshot) -> str:
@@ -100,8 +104,10 @@ def subscription_status(snap: studio_core.AccountSnapshot, now: float | None = N
     if not snap.sub_ends:
         return "", False
     days = studio_core.days_until(snap.sub_ends, now)
-    # isolated left-to-right, or an Arabic line shows 2026-12-17 as 17-12-2026
-    date = "⁦" + _dt.date.fromtimestamp(snap.sub_ends).isoformat() + "⁩"
+    # Slashes, not hyphens: in an Arabic line "/" keeps 2026/12/17 in order on its own, while
+    # 2026-12-17 shows as 17-12-2026. (Direction marks would also fix it, but the app font has no
+    # glyph for them and Qt then loads its whole fallback font chain, about 26 MB.)
+    date = _dt.date.fromtimestamp(snap.sub_ends).strftime("%Y/%m/%d")
     trial = state == "trialing" and not snap.sub_manual
     if snap.sub_renews:
         if days <= 0:
@@ -122,7 +128,14 @@ def _icon_url(snap: studio_core.AccountSnapshot) -> str:
         path = studio_core.profile_icon_png(studio_core.MAIN_KEY if snap.is_main else snap.key, snap.color_hex)
     except Exception:
         path = None
-    return QUrl.fromLocalFile(str(path)).toString() if path else ""
+    if not path:
+        return ""
+    url = QUrl.fromLocalFile(str(path))
+    try:                                 # a new picture at the same path must not come from QML's cache
+        url.setQuery(f"v={int(Path(path).stat().st_mtime)}")
+    except OSError:
+        pass
+    return url.toString()
 
 
 def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) -> dict:
@@ -160,9 +173,79 @@ def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) ->
         # labels the card shows (already in the active language)
         "openLabel": tr("الانتقال للنافذة") if snap.running else tr("فتح الحساب"),
         "signInLabel": tr("تسجيل الدخول"),
-        "pill2": tr("الأنسب الآن") if snap.key == best_key else avail or (tr("الرئيسي • محمي") if snap.is_main else tr("معزول")),
-        "pill2Icon": "sparkle" if snap.key == best_key else "lock" if snap.is_main else "" if avail else "lock-open",
+        "moreTip": tr("خيارات الحساب"),
+        # "Isolated" / "Main · protected" repeated what the line under the name and the footer say
+        "pill2": tr("الأنسب الآن") if snap.key == best_key else avail,
+        "pill2Icon": "sparkle" if snap.key == best_key else "lock" if snap.is_main else "",
     }
+
+
+RECENT_SESSIONS = 6          # chips in the main window's "drag a session onto an account" row
+TIMELINE_HOURS = 24
+
+
+def recent_sessions_view(sessions, snaps) -> list[dict]:
+    """The newest Code sessions, newest first, as chips the main window lets you drag onto a card."""
+    by_key = {s.key: s for s in snaps}
+    out: list[dict] = []
+    for sess in sorted(sessions, key=lambda s: s.sort_ts or 0, reverse=True):
+        if not sess.cli_session_id:
+            continue                         # an entry whose conversation is gone: nothing to move
+        snap = by_key.get(sess.source_key)
+        out.append({"cli": sess.cli_session_id, "title": sess.title or "—", "key": sess.source_key,
+                    "account": snap.display_name if snap else sess.source_name,
+                    "color": snap.color_hex if snap else "#8F877D"})
+        if len(out) == RECENT_SESSIONS:
+            break
+    return out
+
+
+def reset_timeline(snaps, now: float | None = None) -> list[dict]:
+    """Every used quota window that renews in the next 24 hours, placed 0..1 along that day."""
+    span = TIMELINE_HOURS * 3600
+    out: list[dict] = []
+    for s in snaps:
+        if not s.signed_in:
+            continue
+        for label, pct, iso in s.rows:
+            secs = usage._reset_seconds(iso, now=now)
+            if secs is None or not 0 < secs <= span or pct <= 0:
+                continue
+            out.append({"key": s.key, "name": s.display_name, "color": s.color_hex, "label": label,
+                        "short": f"{studio_core.short_account_label(s)} {label}", "named": False,
+                        "pct": float(pct), "pos": secs / span,
+                        "tip": tr('{0} · {1}: يتجدد {2} (المستخدم {3:.0f}%)', s.display_name, label,
+                                  studio_widgets.humanize_reset_ar(iso), pct)})
+    out.sort(key=lambda r: r["pos"])
+    last = -1.0
+    for r in out:                    # a name under every dot that has room for one; the rest on hover
+        if r["pos"] - last >= TIMELINE_LABEL_GAP:
+            r["named"] = True
+            last = r["pos"]
+    return out
+
+
+TIMELINE_LABEL_GAP = 0.13            # of the track's width: about one short name
+
+
+def today_summary(snaps, now: float | None = None) -> str:
+    """What to act on: how many accounts have room now (under 80%), and when the next one renews."""
+    read = [s for s in snaps if s.signed_in and s.rows]
+    if not read:
+        return ""
+    ready = sum(1 for s in read if 0 <= studio_core.account_bottleneck(s)[0] < 80)
+    soonest = None
+    for s in read:
+        for _label, pct, iso in s.rows:
+            secs = usage._reset_seconds(iso, now=now)
+            if pct > 0 and secs is not None and secs > 0 and (soonest is None or secs < soonest[0]):
+                soonest = (secs, iso)
+    if soonest is None:
+        return tr('جاهز الآن: {0}', ready) if ready else tr('لا حساب جاهز الآن')
+    when = studio_widgets.humanize_reset_ar(soonest[1])
+    if not ready:
+        return tr('لا حساب جاهز الآن  •  أقرب تجديد {0}', when)
+    return tr('جاهز الآن: {0}  •  أقرب تجديد {1}', ready, when)
 
 
 class StudioBridge(QObject):
@@ -179,6 +262,9 @@ class StudioBridge(QObject):
         self._best_text = tr('جاري تحليل رصيد الحسابات لتحديد الأنسب الآن...')
         self._best_button = ""
         self._version = ""
+        self._sessions: list = []
+        self._resets: list = []
+        self._summary = ""
         self._auto_min = bool(studio_core.get_studio_pref("auto_minimize_others", True))
         self._lang = i18n.current()
         import motion
@@ -207,6 +293,10 @@ class StudioBridge(QObject):
     rtl = Property(bool, lambda self: self._lang in i18n.RTL, notify=changed)
     langShort = Property(str, lambda self: i18n.SHORT.get(self._lang, self._lang.upper()), notify=changed)
     motion = Property(bool, lambda self: self._motion, notify=changed)
+    sessions = Property("QVariantList", lambda self: self._sessions, notify=changed)
+    resets = Property("QVariantList", lambda self: self._resets, notify=changed)
+    summary = Property(str, lambda self: self._summary, notify=changed)
+    cardNote = Signal(str, str)      # (account key, text): a short note shown over that card
 
     @Slot(str, result=str)
     def tr(self, text: str) -> str:
@@ -246,6 +336,20 @@ class StudioBridge(QObject):
     def openRelay(self) -> None:
         self._win._on_open_relay()
 
+    @Slot(str, str)
+    def dropSession(self, cli: str, key: str) -> None:  # noqa: N802 - QML naming
+        """A session chip was dropped on an account card."""
+        self._win._on_drop_session(cli, key)
+
+    @Slot()
+    def palette(self) -> None:
+        self._win._open_palette()
+
+    @Slot(str)
+    def openSession(self, cli: str) -> None:  # noqa: N802
+        """A session chip was clicked: the relay window, with that session picked."""
+        self._win._on_open_relay(session_cli=cli)
+
     @Slot()
     def toggleFloating(self) -> None:
         self._win._toggle_floating()
@@ -258,6 +362,20 @@ class StudioBridge(QObject):
     @Slot()
     def openAbout(self) -> None:
         self._win._on_open_about()
+
+    @Slot(str, int, int)
+    def showTip(self, text: str, gx: int, gy: int) -> None:  # noqa: N802 - QML naming
+        """A button's name under it (icon-only buttons); Qt's own tooltip, so a card never clips it."""
+        from PySide6.QtCore import QPoint
+        from PySide6.QtWidgets import QToolTip
+
+        QToolTip.showText(QPoint(gx, gy), text)
+
+    @Slot()
+    def hideTip(self) -> None:  # noqa: N802
+        from PySide6.QtWidgets import QToolTip
+
+        QToolTip.hideText()
 
     @Slot()
     def toolsMenu(self) -> None:
@@ -274,6 +392,8 @@ class StudioBridge(QObject):
 
 class StudioQuickWindow(studio_ui.StudioWindow):
     """StudioWindow with the Obsidian Ember QML view as its whole content."""
+
+    _sessions_ready = Signal(object)
 
     def _build_ui(self) -> None:
         self.bridge = StudioBridge(self)
@@ -299,6 +419,64 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         container.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCentralWidget(container)
         self._cards: list = []          # the base class's widget cards are not used here
+        self._sessions_at = -1e9
+        self._sessions_ready.connect(lambda items: self.bridge.set(sessions=items))
+        from PySide6.QtCore import QTimer
+
+        self._today_timer = QTimer(self)            # the timeline moves on even when nothing refreshes
+        self._today_timer.setInterval(60_000)
+        self._today_timer.timeout.connect(self._push_today)
+        self._today_timer.start()
+
+    # --- the "today" row: recent sessions to drag, renewals in the next 24 hours --- #
+    def _push_today(self) -> None:
+        snaps = list(getattr(self, "_snapshots", None) or [])
+        self.bridge.set(resets=reset_timeline(snaps), summary=today_summary(snaps))
+        self._reload_sessions()
+
+    def _reload_sessions(self, *, force: bool = False) -> None:
+        """Re-read the recent sessions off the UI thread, at most every 20 s unless forced."""
+        now = time.monotonic()
+        if not force and now - self._sessions_at < 20:
+            return
+        self._sessions_at = now
+        snaps = list(getattr(self, "_snapshots", None) or [])
+
+        def work() -> None:
+            try:
+                items = recent_sessions_view(studio_core.list_code_sessions(), snaps)
+            except Exception:  # noqa: BLE001 - the row just keeps what it showed
+                return
+            self._sessions_ready.emit(items)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_drop_session(self, cli: str, key: str) -> None:
+        """Drag-and-drop move: the same confirm card as autopilot, so a slip never moves anything."""
+        target = next((s for s in self._snapshots if s.key == key), None)
+        sess = next((x for x in studio_core.list_code_sessions() if x.cli_session_id == cli), None)
+        if target is None or sess is None:
+            return
+        note = ""
+        if sess.source_key == key:
+            note = tr('الجلسة «{0}» في {1} أصلاً.', sess.title, target.display_name)
+        elif not studio_core.relay_target_ready(target):
+            note = tr('افتح تبويب Code في {0} مرة واحدة، ثم انقل إليه.', target.display_name)
+        if note:                                     # said on the card it was dropped on, and in the footer
+            self.bridge.cardNote.emit(key, note)
+            self.bridge.set(status=note)
+            return
+        if not self._ensure_unlocked():
+            return
+        self._offer_autopilot(sess, target, countdown=False, stopped=False)
+
+    def _open_palette(self) -> None:
+        import command_palette
+
+        if not self._ensure_unlocked():
+            return
+        self._bring_studio_front()
+        command_palette.run(self)
 
     def apply_language(self, lang: str) -> None:
         """Switch every visible text and the layout direction live, and remember the choice."""
@@ -333,6 +511,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
             ("Ctrl+,", self._on_open_settings),
             ("Ctrl+H", self._on_open_history),
             ("Ctrl+Shift+F", self._on_open_search),
+            ("Ctrl+K", self._open_palette),
         ):
             sc = QShortcut(QKeySequence(keys), self, activated=slot)
             sc.setContext(Qt.ShortcutContext.ApplicationShortcut)
@@ -350,7 +529,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         if best:
             p5 = next((f"{p:.0f}%" for lbl, p, _ in best.rows if lbl == "5h"), "—")
             p7 = next((f"{p:.0f}%" for lbl, p, _ in best.rows if lbl == "7d"), "—")
-            self.bridge.set(best_text=tr('الحساب الأنسب الآن: {0}   (5h: {1} • 7d: {2})', best.display_name, p5, p7),
+            self.bridge.set(best_text=tr('الحساب الأنسب الآن: {0}   (المستخدم 5h: {1} • 7d: {2})', best.display_name, p5, p7),
                             best_button=tr('الانتقال إلى {0}', studio_core.short_account_label(best)))
             return
         signed = [s for s in self._snapshots if s.signed_in]
@@ -362,6 +541,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
 
     def _render_cards(self, *, animate_gauges: bool = False) -> None:
         self.bridge.set(accounts=[snapshot_to_view(s, self._best_key) for s in self._snapshots])
+        self._push_today()
 
     def _relayout_grid(self) -> None:
         pass                             # QML lays the grid out itself
@@ -375,12 +555,11 @@ class StudioQuickWindow(studio_ui.StudioWindow):
 
     # --- native menus (keep the platform behaviour: keyboard, screen edges, RTL) --- #
     def _menu(self) -> QMenu:
-        menu = QMenu(self)
-        menu.setLayoutDirection(i18n.qt_direction())
-        return menu
+        return glass.GlassMenu(self)
 
-    def _add(self, menu: QMenu, icon: str, color: str, text: str, slot) -> None:
-        act = QAction(svg_icons.svg_icon(icon, color, 14), text, menu)
+    def _add(self, menu: QMenu, icon: str, color: str, text: str, slot, art: str = "") -> None:
+        """A menu item: its glass `art` icon when that ships, else the line `icon`."""
+        act = QAction((glass.menu_icon(art) if art else None) or svg_icons.svg_icon(icon, color, 14), text, menu)
         act.triggered.connect(slot)
         menu.addAction(act)
 
@@ -388,25 +567,27 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         m = self._menu()
         for code in i18n.LANGS:
             act = QAction(i18n.LANG_NAMES[code], m)
-            act.setCheckable(True)
-            act.setChecked(code == i18n.current())
+            if code == i18n.current():                 # a champagne check, like the menus' own marks
+                act.setIcon(svg_icons.svg_icon("check", "#D8B98A", 14))
             act.triggered.connect(lambda _=False, c=code: c != i18n.current() and self.apply_language(c))
             m.addAction(act)
         m.exec(QCursor.pos())
 
     def _show_tools_menu(self) -> None:
         m = self._menu()
-        self._add(m, "settings", "#E9DFD2", tr('الإعدادات'), self._on_open_settings)
-        self._add(m, "chart", "#E9DFD2", tr('سجل الاستهلاك'), self._on_open_history)
-        self._add(m, "layers", "#E9DFD2", tr('استهلاك التوكنز'), self._on_open_tokens)
-        self._add(m, "search", "#E9DFD2", tr('البحث في المحادثات'), self._on_open_search)
-        self._add(m, "relay", "#E9DFD2", tr('مزامنة الإعداد بين الحسابات'), self._on_open_sync)
-        self._add(m, "clock", "#E9DFD2", tr('التسخين المجدول'), self._on_open_warmup)
+        self._add(m, "search", "#D8B98A", tr('أوامر سريعة  (Ctrl+K)'), self._open_palette, art="search")
+        m.addSeparator()
+        self._add(m, "settings", "#E9DFD2", tr('الإعدادات'), self._on_open_settings, art="settings")
+        self._add(m, "chart", "#E9DFD2", tr('سجل الاستهلاك'), self._on_open_history, art="usage_history")
+        self._add(m, "layers", "#E9DFD2", tr('استهلاك التوكنز'), self._on_open_tokens, art="tokens")
+        self._add(m, "search", "#E9DFD2", tr('البحث في المحادثات'), self._on_open_search, art="search")
+        self._add(m, "relay", "#E9DFD2", tr('مزامنة الإعداد بين الحسابات'), self._on_open_sync, art="sync")
+        self._add(m, "clock", "#E9DFD2", tr('التسخين المجدول'), self._on_open_warmup, art="warmup")
         self._add_work_modes_menu(m)
         m.addSeparator()
-        self._add(m, "pin", "#E9DFD2", tr('إنشاء اختصار على سطح المكتب'), self._on_create_shortcut)
-        self._add(m, "keyboard", "#E9DFD2", tr('اختصارات لوحة المفاتيح'), self._on_show_shortcuts)
-        self._add(m, "sparkle", "#E9DFD2", tr('دليل البداية'), self._on_open_guide)
+        self._add(m, "pin", "#E9DFD2", tr('إنشاء اختصار على سطح المكتب'), self._on_create_shortcut, art="pin")
+        self._add(m, "keyboard", "#E9DFD2", tr('اختصارات لوحة المفاتيح'), self._on_show_shortcuts, art="shortcuts")
+        self._add(m, "sparkle", "#E9DFD2", tr('دليل البداية'), self._on_open_guide, art="guide")
         m.exec(QCursor.pos())
 
     def _show_account_menu(self, key: str) -> None:
@@ -414,19 +595,24 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         if snap is None:
             return
         m = self._menu()
-        self._add(m, "relay", "#D8B98A", tr('نقل جلسة إلى هذا الحساب'), lambda: self._on_open_relay(key))
+        m.header(snap.display_name, _state_text(snap), snap.color_hex)
+        self._add(m, "relay", "#D8B98A", tr('نقل جلسة إلى هذا الحساب'), lambda: self._on_open_relay(key), art="relay")
         m.addSeparator()
-        self._add(m, "tag", "#E9DFD2", tr('تغيير الاسم المختصر'), lambda: self._on_change_alias(key))
-        self._add(m, "rename", "#E9DFD2", tr('ملاحظة على الحساب'), lambda: self._on_change_note(key))
-        self._add(m, "clock", "#E9DFD2", tr('تاريخ انتهاء الاشتراك'), lambda: self._on_set_subscription_end(key))
+        self._add(m, "tag", "#E9DFD2", tr('تغيير الاسم المختصر'), lambda: self._on_change_alias(key), art="tag")
+        self._add(m, "rename", "#E9DFD2", tr('ملاحظة على الحساب'), lambda: self._on_change_note(key), art="note")
+        self._add(m, "clock", "#E9DFD2", tr('تاريخ انتهاء الاشتراك'), lambda: self._on_set_subscription_end(key), art="calendar")
         if not snap.is_main:
-            self._add(m, "palette", snap.color_hex, tr('تغيير الثيم'), lambda: self._on_change_color(key))
-            self._add(m, "link", "#E9DFD2", tr('تسجيل / تمرير رابط الدخول'), lambda: self._on_signin_helper(key))
-            self._add(m, "rename", "#E9DFD2", tr('إعادة تسمية مجلد البروفايل'), lambda: self._on_rename_profile(key))
-        self._add(m, "folder", "#E9DFD2", tr('فتح مجلد البيانات'), lambda: self._on_open_folder(key))
+            self._add(m, "palette", snap.color_hex, tr('تغيير الثيم'), lambda: self._on_change_color(key), art="palette")
+        self._add(m, "image", "#E9DFD2", tr('صورة الحساب…'), lambda: self._on_change_picture(key), art="picture")
+        if studio_core.profile_picture(key):
+            self._add(m, "refresh", "#E9DFD2", tr('إرجاع الصورة الأصلية'), lambda: self._on_clear_picture(key), art="undo")
+        if not snap.is_main:
+            self._add(m, "link", "#E9DFD2", tr('تسجيل / تمرير رابط الدخول'), lambda: self._on_signin_helper(key), art="link")
+            self._add(m, "rename", "#E9DFD2", tr('إعادة تسمية مجلد البروفايل'), lambda: self._on_rename_profile(key), art="rename")
+        self._add(m, "folder", "#E9DFD2", tr('فتح مجلد البيانات'), lambda: self._on_open_folder(key), art="folder")
         if snap.running:
-            self._add(m, "close", "#E9DFD2", tr('إغلاق النافذة (بدون تسجيل خروج)'), lambda: self._on_close_account(key))
+            self._add(m, "close", "#E9DFD2", tr('إغلاق النافذة (بدون تسجيل خروج)'), lambda: self._on_close_account(key), art="power")
         if not snap.is_main:
             m.addSeparator()
-            self._add(m, "trash", "#F08A7A", tr('حذف الحساب المعزول'), lambda: self._on_delete_profile(key))
+            self._add(m, "trash", "#FF8A78", tr('حذف الحساب…'), lambda: self._on_delete_profile(key), art="trash")
         m.exec(QCursor.pos())

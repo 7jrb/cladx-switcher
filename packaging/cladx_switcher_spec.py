@@ -17,13 +17,16 @@ datas = [
     (str(ROOT / "qml"), "qml"),
     (str(ROOT / "locales"), "locales"),
     (str(ROOT / "assets" / "themes"), "assets/themes"),
+    (str(ROOT / "assets" / "ui"), "assets/ui"),          # switch images the stylesheet points at
+    (str(ROOT / "assets" / "guide"), "assets/guide"),    # welcome guide pictures
+    (str(ROOT / "assets" / "icons"), "assets/icons"),    # glass heading icons (windows, tabs, sections)
 ]
 for name in ("studio_emblem.png", "empty_state.png", "relay_orb.png", "tray_mark.png", "vault_shield.png",
              "icon_github.png", "icon_discord.png"):
     datas.append((str(ROOT / "assets" / name), "assets"))
 
 hidden = ["crash_log", "shared_sessions", "studio_features", "studio_extras", "studio_dialogs", "updates", "global_hotkeys",
-          "limit_watch", "usage_history", "warmup", "warmup_dialog", "token_usage", "token_dialog",
+          "limit_watch", "usage_history", "warmup", "warmup_dialog", "token_usage", "token_dialog", "glass", "command_palette",
           "motion", "motion_fx", "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtSvg"]
 excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
             "PySide6.QtMultimedia", "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.QtPdf"]

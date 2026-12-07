@@ -31,6 +31,7 @@ https://github.com/TevadYt/cladx-switcher/releases/latest instead of guessing.
 | Tokens per account | `cladx tokens --period today\|7d\|30d\|all --json` |
 | Warm-up schedule and last results | `cladx warmup status --json` |
 | Shared session library state | `cladx share status --json` |
+| Which account would take which task (runs nothing) | `cladx parallel "task 1" "task 2" --dry-run --json` |
 
 Each account from `list` and `best` looks like this:
 
@@ -61,13 +62,21 @@ Each account from `list` and `best` looks like this:
 These change something, so confirm before you run them:
 
 - **Move a session:** `cladx relay <last|n|title> --to <best|auto|n|name>`.
-  The default sends a compact summary (far fewer tokens). `--full-copy` copies the whole conversation.
-  `--to auto` prefers the account bound to the session's project folder. The original session stays.
-  Afterwards, tell the user to restart that account's Claude window if it is open.
+  The default sends a compact summary (far fewer tokens). `--full-copy` continues the same
+  conversation there, nothing copied (its first message re-reads all of it). It refuses while the
+  session is answering somewhere. `--to auto` prefers the account bound to the session's project
+  folder. The original session stays, unless `--archive` archives it in the account it left (that
+  window restarts if nothing there is answering; Main is never touched). That account's Claude
+  window opens on the session by itself, with no restart.
 - **Bring an account's window up:** `cladx switch <best|n|name>`.
 - **Warm up now:** `cladx warmup now` sends one short message from each chosen account and uses a
   little of its quota.
 - **Shared session library:** `cladx share on|off|sync`.
+- **Run tasks side by side:** `cladx parallel "task 1" "task 2" [--file tasks.txt] [--cwd DIR]`
+  starts one `claude -p` per task, each on its own signed-in account with room (emptiest first),
+  in the same project folder, then waits and prints each one's result and log file. Tasks that
+  edit files need `--claude-args "--permission-mode acceptEdits"`; give them separate files so
+  they don't overwrite each other. Each task uses that account's quota. Try `--dry-run` first.
 
 ## Don't
 

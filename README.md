@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.3-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.4-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 
 <h3><img src="docs/images/sections/section-relay.svg" width="100%" alt="02 · Move a Claude Code session to another account"></h3>
 
-<p align="center">Continue a Claude Code session in another account, as a compact summary (about 95% fewer tokens) or a full copy. The original stays, and every move can be undone.</p>
+<p align="center">Continue a Claude Code session in another account, as the same conversation with nothing copied or as a compact summary (about 95% fewer tokens). That account's window opens on it by itself, with no restart. The old session stays, or is archived so you never carry on in the wrong place.</p>
 <p align="center"><img src="docs/images/relay.jpg" width="760" alt="Moving a session from PRO to ULTRA"></p>
 
 <h3><img src="docs/images/sections/section-autopilot.svg" width="100%" alt="03 · Autopilot: continue automatically when a usage limit is reached"></h3>
@@ -96,12 +96,14 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
+**New in 1.0.4:** drag a recent session onto an account card to move it · a 24-hour line of every limit that renews today · an offer to move a working session before its account hits the limit, and a reminder to continue a stopped one when its account renews · <kbd>Ctrl</kbd>+<kbd>K</kbd> quick commands · `cladx parallel` runs several Claude Code tasks at once, one account each.
+
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.3.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.4.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -125,8 +127,9 @@ window and it stays signed in. A Start-menu shortcut is added for you.
 
 ```text
 cladx list | best | switch <n|name|best>
-cladx sessions | relay <last|n> --to <n|name|best|auto>
+cladx sessions | relay <last|n> --to <n|name|best|auto> [--full-copy] [--archive]
 cladx tokens [--period today|7d|30d|all]
+cladx parallel "task 1" "task 2" [--dry-run]   # one task per account, side by side
 cladx warmup now|schedule|unschedule|status
 cladx statusline                  # one line for Claude Code's status line
 ```
@@ -167,8 +170,9 @@ gets its own isolated Claude Desktop profile, so all of them stay open and signe
 <summary><b>What happens when Claude says "usage limit reached"?</b></summary>
 
 Cladx Switcher shows which of your accounts has the most room left. For Claude Code it can move the
-session there, as a compact summary (about 95% fewer tokens) or a full copy, and Autopilot can do
-it for you. The original session is kept, and every move can be undone.
+session there, as the same conversation with nothing copied or as a compact summary (about 95% fewer
+tokens), and Autopilot can do it for you. That account's window opens on it by itself. The old session
+stays, or is archived if you choose.
 </details>
 
 <details>

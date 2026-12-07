@@ -5,7 +5,9 @@
     cladx switch <n | name | best>     bring an account up (opens it when closed)
     cladx sessions [-n 15] [--json]    recent Claude Code sessions, numbered
     cladx share on|off|sync|status     shared session library: every session in every account
-    cladx relay <n | text | last> --to <n | name | best | auto> [--detail light|balanced|full] [--full-copy]
+    cladx relay <n | text | last> --to <n | name | best | auto> [--detail light|balanced|full] [--full-copy] [--archive]
+    cladx parallel "task" "task" ... [--file tasks.txt] [--accounts ...] [--cwd DIR] [--claude-args "..."] [--dry-run]
+                                       run several Claude Code tasks at once, one account each
     cladx statusline                   one short line for Claude Code's status line (no network)
     cladx warmup now [--accounts n|name,...|all]                 one tiny message to start the 5h window
     cladx warmup schedule HH:MM [--days ...] [--accounts ...] [--at name=HH:MM ...] [--wake] | unschedule | status
@@ -182,18 +184,67 @@ def cmd_relay(args) -> None:
             sys.exit("No other account is ready: open its Code tab once, or wait for its quota to reset.")
     else:
         target = _pick_account([s for s in snaps if s.key != sess.source_key] if to == "best" else snaps, args.to)
+    # Either way the target account's Claude Desktop opens the session itself, with no restart.
+    # If it does not take the link, the entry is written the old way and that window must restart.
+    name = target.display_name
+    after_delivery = {
+        "written": f"Its window did not pick it up, so it was added the old way: restart {name}'s window to see it.",
+        "not_opened": f"{name} did not open it. In its Code tab, use the Import Claude Code CLI sessions button.",
+    }
     if args.full_copy:
-        status = studio_core.relay_code_session(sess, target.key)
-        print({"copied": f"Copied '{sess.title}' in full to {target.display_name}.",
-               "already_exists": "It is already there."}.get(status, "Skipped: deleted in the target account."))
+        try:
+            res = studio_core.resume_in_account(sess, target.key)
+        except (RuntimeError, ValueError) as exc:
+            sys.exit(str(exc))
+        if res["status"] == "opened":
+            print(f"Opened '{sess.title}' in {name}: the same conversation, nothing copied.")
+        else:
+            print(after_delivery[str(res["status"])])
+        archived = _archive_left(sess, target.key, str(res["status"])) if args.archive else ""
+        if res.get("source_open") and res["status"] != "not_opened" and archived not in ("done", "restart"):
+            print(f"It is still open in {sess.source_name} too: carry on in {name} only.")
         return
-    res = studio_core.compact_relay_code_session(sess, target.key, detail=args.detail)
+    res = studio_core.compact_relay_code_session(sess, target.key, detail=args.detail, write_entry=False)
+    delivery = studio_core.deliver_session(target.key, str(res["cli"]), lambda: studio_core.write_relay_entry(res)) \
+        if res.get("cli") else "not_opened"
     if res["status"] == "already_exists":
-        print("It is already there.")
+        print(f"It is already there: opened it in {name}." if delivery == "opened" else after_delivery[delivery])
         return
     before, after = int(res.get("raw_tokens") or 0), int(res.get("distilled_est_tokens") or 0)
     saved = f" (~{after:,} tokens instead of {before:,})" if before > after > 0 else ""
-    print(f"Moved '{sess.title}' to {target.display_name}{saved}. Restart that account's window if it is open.")
+    print(f"Moved '{sess.title}' to {name}{saved}" + (" and opened it there." if delivery == "opened" else "."))
+    if delivery != "opened":
+        print(after_delivery[delivery])
+    if args.archive:
+        _archive_left(sess, target.key, delivery)
+
+
+def _archive_left(sess, target_key: str, delivery: str) -> str:
+    """--archive: archive the session the move left behind, once the target has it."""
+    if delivery not in ("opened", "written"):
+        print("The old one was left as it is, since the move did not reach the other account.")
+        return ""
+    src = sess.source_name
+    try:
+        status = studio_core.archive_left_session(sess)
+    except (OSError, ValueError) as exc:
+        print(f"Could not archive the old one: {exc}")
+        return ""
+    print({
+        "done": f"Archived the old one in {src}.",
+        "restart": f"Archived the old one in {src}: restarting its window so it leaves the list...",
+        "later": f"Archived the old one in {src}; it leaves the list when that window restarts "
+                 "(a session there is answering now).",
+        "main": "The old one is in the main account, which cladx never writes to: archive it there yourself.",
+        "running": f"Not archived: the old one is still answering in {src}. Archive it there once it is done.",
+    }[status])
+    if status == "restart":
+        try:
+            studio_core.restart_account(sess.source_key, between=studio_core.archive_later(sess))
+            studio_core.front_again(sess.source_key, target_key)    # the relaunched window took the front
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"Restart it yourself to hide the old one ({exc}).")
+    return status
 
 
 def _print_warm_results(results: list, as_json: bool = False) -> None:
@@ -422,6 +473,108 @@ class _NoEmails:
         return getattr(self._stream, name)
 
 
+PARALLEL_CEILING = 95.0          # an account this full gets no new task
+
+
+def plan_parallel(snaps: list, tasks: list[str]) -> list[tuple[str, object]]:
+    """(task, account) pairs: tasks dealt in turn over the signed-in accounts that still have room,
+    the emptiest first, so three tasks on three accounts each get their own."""
+    room = []
+    for s in snaps:
+        if not s.signed_in:
+            continue
+        worst = studio_core.account_bottleneck(s)[0] if s.rows else 0.0
+        if worst < PARALLEL_CEILING:
+            room.append((worst, s))
+    room.sort(key=lambda r: r[0])
+    if not room:
+        return []
+    return [(task, room[i % len(room)][1]) for i, task in enumerate(tasks)]
+
+
+def _parallel_tasks(args) -> list[str]:
+    tasks = [t.strip() for t in args.task if t.strip()]
+    if args.file:
+        text = Path(args.file).read_text(encoding="utf-8")
+        tasks += [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    return tasks
+
+
+def cmd_parallel(args) -> None:
+    import subprocess
+    import time
+
+    import engine
+    import warmup
+
+    tasks = _parallel_tasks(args)
+    if not tasks:
+        sys.exit("No task given. Example: cladx parallel \"write the tests\" \"update the README\"")
+    snaps = _accounts(fetch=True)
+    if args.accounts:
+        snaps = [_pick_account(snaps, ref.strip()) for ref in args.accounts.split(",") if ref.strip()]
+    plan = plan_parallel(snaps, tasks)
+    if not plan:
+        sys.exit("No signed-in account has room for a task right now. Run: cladx list")
+    cwd = Path(args.cwd or Path.cwd()).resolve()
+    extra = args.claude_args.split() if args.claude_args else []
+    if args.dry_run:
+        rows = [{"task": t, "account": s.display_name} for t, s in plan]
+        if args.json:
+            _print_json({"cwd": str(cwd), "plan": rows})
+        else:
+            for n, row in enumerate(rows, 1):
+                print(f"[{n}] {row['account']}: {row['task']}")
+        return
+    runs_dir = engine.RUNTIME_DIR / "runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    running = []
+    for n, (task, snap) in enumerate(plan, 1):
+        log = runs_dir / f"{stamp}-task{n}.log"      # no account name: folders are often e-mail addresses
+        token, problem = warmup._token_state(snap)
+        cli = warmup.find_claude_cli(snap)
+        if token is None or not cli:
+            why = "Claude Code CLI not found" if token is not None else f"account {problem}"
+            running.append({"n": n, "task": task, "account": snap.display_name, "proc": None,
+                            "log": log, "error": why, "started": time.monotonic()})
+            continue
+        env = warmup.child_env(token, cwd)
+        env.pop("CLAUDE_CONFIG_DIR", None)          # the usual ~/.claude: `claude --resume` and `cladx tokens` see the run
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write(_shown(f"# task: {task}\n# account: {snap.display_name}\n# cwd: {cwd}\n\n"))   # no e-mail in a file either
+        out = open(log, "a", encoding="utf-8")       # noqa: SIM115 - closed when the run ends
+        proc = subprocess.Popen([cli, "-p", task, *extra], cwd=str(cwd), env=env, stdout=out,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                creationflags=engine.NO_WINDOW)
+        running.append({"n": n, "task": task, "account": snap.display_name, "proc": proc, "out": out,
+                        "log": log, "error": "", "started": time.monotonic()})
+        if not args.json:
+            print(f"[{n}] started on {snap.display_name}: {task}")
+    results = []
+    deadline = time.monotonic() + args.timeout * 60 if args.timeout else None
+    for r in running:
+        code = None
+        if r["proc"] is not None:
+            try:
+                left = None if deadline is None else max(1.0, deadline - time.monotonic())
+                code = r["proc"].wait(timeout=left)
+            except subprocess.TimeoutExpired:
+                r["proc"].kill()
+                r["error"] = f"stopped after {args.timeout} min"
+            finally:
+                r["out"].close()
+        results.append({"task": r["task"], "account": r["account"], "ok": code == 0 and not r["error"],
+                        "exit": code, "seconds": round(time.monotonic() - r["started"]),
+                        "error": r["error"], "log": str(r["log"])})
+    if args.json:
+        _print_json({"cwd": str(cwd), "results": results})
+        return
+    for n, res in enumerate(results, 1):
+        state = "done" if res["ok"] else (res["error"] or f"exit code {res['exit']}")
+        print(f"[{n}] {res['account']}: {state} in {res['seconds']} s, log: {res['log']}")
+
+
 def main(argv: list[str] | None = None) -> int:
     # Run from a terminal inside a Claude Code session (how AI agents use cladx), the environment
     # belongs to that session's account: its e-mail, UUIDs and session tokens, and its profile's
@@ -465,7 +618,8 @@ def _run(argv: list[str] | None) -> int:
     p.add_argument("session", help="number from 'cladx sessions', part of its title, or 'last'")
     p.add_argument("--to", required=True, help="number, name, 'best', or 'auto' (project binding first)")
     p.add_argument("--detail", choices=studio_core.RELAY_DETAILS, default=studio_core.DEFAULT_RELAY_DETAIL)
-    p.add_argument("--full-copy", action="store_true", help="copy the whole conversation (costs its full size)")
+    p.add_argument("--full-copy", action="store_true", help="continue the same conversation there, nothing copied (its first message re-reads all of it)")
+    p.add_argument("--archive", action="store_true", help="archive the old session in the account it left (restarts that window if nothing there is answering)")
     p.set_defaults(fn=cmd_relay)
     _add_warmup_parser(sub)
     p = sub.add_parser("share", help="shared session library: every Claude Code session in every account")
@@ -476,6 +630,16 @@ def _run(argv: list[str] | None) -> int:
     p.add_argument("--period", choices=("today", "7d", "30d", "all"), default="7d")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(fn=cmd_tokens)
+    p = sub.add_parser("parallel", help="run several Claude Code tasks at once, one account each")
+    p.add_argument("task", nargs="*", help="a task in quotes; give several to run them side by side")
+    p.add_argument("--file", help="a text file with one task per line (# starts a comment)")
+    p.add_argument("--accounts", help="only these accounts: numbers or names, comma-separated")
+    p.add_argument("--cwd", help="the project folder the tasks work in (default: this folder)")
+    p.add_argument("--claude-args", default="", help="passed to every claude run, e.g. \"--permission-mode acceptEdits\"")
+    p.add_argument("--timeout", type=float, default=0, help="stop a task after this many minutes (default: no limit)")
+    p.add_argument("--dry-run", action="store_true", help="show which account gets which task, run nothing")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_parallel)
     args = parser.parse_args(argv)
     try:
         args.fn(args)

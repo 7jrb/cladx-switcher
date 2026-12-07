@@ -18,17 +18,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import glass
 import i18n
 import motion_fx
 import studio_core
 import token_usage as tu
 from i18n import tr
-from studio_extras import CHAMPAGNE, EMBER, INK, MUTED, _Worker, _button, _muted, _title
+from studio_extras import EMBER, INK, MUTED, _Worker, _button, _muted, _title
 
 
 def _tile(label: str) -> tuple[QFrame, QLabel]:
     box = QFrame()
-    box.setObjectName("SafetyBanner")
+    box.setObjectName("GlassCard")
     lay = QVBoxLayout(box)
     lay.setContentsMargins(14, 10, 14, 10)
     lay.setSpacing(2)
@@ -42,6 +43,7 @@ def _tile(label: str) -> tuple[QFrame, QLabel]:
 
 
 class TokenUsageDialog(motion_fx.FxDialog, QDialog):
+    GLASS_ICON = "tokens"
     def __init__(self, snapshots=None, parent: QWidget | None = None):
         super().__init__(parent)
         self._snaps = snapshots
@@ -56,8 +58,9 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 14)
         lay.setSpacing(10)
-        lay.addWidget(_title(tr('كم توكن استهلك كل حساب في Claude Code')))
-        lay.addWidget(_muted(tr('من سجلات جلسات Code على هذا الجهاز. المحادثات العادية خارج تبويب Code لا تحفظ أرقام التوكنز، فلا تُحسب هنا.')))
+        head = _title(tr('كم توكن استهلك كل حساب في Claude Code'))
+        head.setToolTip(tr('من سجلات جلسات Code على هذا الجهاز. المحادثات العادية خارج تبويب Code لا تحفظ أرقام التوكنز، فلا تُحسب هنا.'))
+        lay.addWidget(head)
 
         periods = QHBoxLayout()
         periods.setSpacing(6)
@@ -70,8 +73,11 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setProperty("period", code)
             btn.setStyleSheet(
-                "QPushButton { padding:6px 14px; border-radius:14px; }"
-                f"QPushButton:checked {{ background-color:{CHAMPAGNE}; color:#15110F; font-weight:700; }}")
+                "QPushButton { border-image:none; background:rgba(255,255,255,0.04); border:1px solid rgba(255,242,224,0.12);"
+                " padding:6px 14px; border-radius:14px; }"
+                "QPushButton:hover { border-color: rgba(255,242,224,0.26); }"
+                "QPushButton:checked { background: rgba(216,184,138,0.16); border: 1px solid rgba(216,184,138,0.70);"
+                " color: #F7E6CB; font-weight: 700; }")
             self._group.addButton(btn)
             periods.addWidget(btn)
         self._group.buttonClicked.connect(lambda b: self._set_period(b.property("period")))
@@ -99,6 +105,7 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
         heads = (tr('الحساب'), tr('التكلفة المكافئة'), tr('النسبة'), tr('الإجمالي'), tr('الإدخال'), tr('المُخرَج'), tr('كتابة الكاش'),
                  tr('قراءة الكاش'), tr('الردود'))
         self.table = QTableWidget(0, len(heads))
+        glass.empty_hint(self.table, tr('تظهر هنا أرقام كل حساب بعد قراءة السجلات.'))
         self.table.setHorizontalHeaderLabels(heads)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -169,12 +176,13 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
             return
         s = tu.summary(self._report, self._period)
         all_t = s["all"]
-        self.cost_value.setText(tu.money(all_t["cost"]))
-        self.total_value.setText(tu.compact(all_t["total"]))
+        # The figures count from the last period's values, so switching period shows what changed.
+        motion_fx.count_to(self.cost_value, all_t["cost"], tu.money)
+        motion_fx.count_to(self.total_value, all_t["total"], tu.compact)
         self.total_value.setToolTip(f"{all_t['total']:,}")
-        self.output_value.setText(tu.compact(all_t["output"]))
+        motion_fx.count_to(self.output_value, all_t["output"], tu.compact)
         self.output_value.setToolTip(f"{all_t['output']:,}")
-        self.answers_value.setText(f"{all_t['answers']:,}")
+        motion_fx.count_to(self.answers_value, all_t["answers"], lambda v: f"{round(v):,}")
 
         rows = list(s["accounts"])
         other = s["other"]

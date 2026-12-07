@@ -22,15 +22,30 @@ def _days(n: float) -> float:
     return time.time() + n * 86400 + 3600
 
 
+def _in(hours: float) -> str:
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat()
+
+
+def sample_sessions():
+    import studio_core as c
+    rows = [("Work", "Checkout page redesign", 5), ("Main", "Fix login redirect", 4), ("Dev", "Write API tests", 3),
+            ("Work", "Refactor billing service", 2), ("Main", "Update README", 1)]
+    return [c.CodeSessionEntry(source_key=k, source_name=k, account_uuid="", org_uuid="", filename="f",
+                               file_path=Path("f"), cli_session_id=f"0000000{i}-0000-0000-0000-000000000000",
+                               title=t, cwd="C:/Projects/shop", last_activity="", sort_ts=ts)
+            for i, (k, t, ts) in enumerate(rows)]
+
+
 def sample(n: int):
     import studio_core as c
     base = [
         dict(key="Main", display_name="Main", is_main=True, color_hex="#D97757", running=True, window_count=1,
-             signed_in=True, account_label="main@example.com", rows=[("5h", 34.0, ""), ("7d", 61.0, "")], usage_fetched=True, login_expires=_days(26)),
+             signed_in=True, account_label="main@example.com", rows=[("5h", 34.0, _in(2.6)), ("7d", 61.0, _in(70))], usage_fetched=True, login_expires=_days(26)),
         dict(key="Work", display_name="Work", is_main=False, color_hex="#DC2626", running=True, window_count=1,
-             signed_in=True, account_label="work@example.com", rows=[("5h", 88.0, ""), ("7d", 92.0, "")], usage_fetched=True, login_expires=_days(5)),
+             signed_in=True, account_label="work@example.com", rows=[("5h", 88.0, _in(0.8)), ("7d", 92.0, _in(19))], usage_fetched=True, login_expires=_days(5)),
         dict(key="Dev", display_name="Dev", is_main=False, color_hex="#2563EB", running=False,
-             signed_in=True, account_label="dev@example.com", rows=[("5h", 12.0, ""), ("7d", 18.0, "")], usage_fetched=True),
+             signed_in=True, account_label="dev@example.com", rows=[("5h", 12.0, _in(4.3)), ("7d", 18.0, _in(130))], usage_fetched=True),
         dict(key="Lab", display_name="Lab", is_main=False, color_hex="#10B981", running=True, window_count=0,
              signed_in=False),
         dict(key="Team", display_name="Team", is_main=False, color_hex="#E4E4E7", running=False,
@@ -58,7 +73,7 @@ def main() -> None:
     import usage_history
     studio_ui.apply_brand_font(app)
     with mock.patch.object(studio_core, "list_account_snapshots", side_effect=lambda **_: sample(n)), \
-         mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None: default),          mock.patch.object(studio_core, "set_studio_pref"),          mock.patch.object(usage_history, "record"):         # sample accounts never reach the real history
+         mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None: default),          mock.patch.object(studio_core, "set_studio_pref"),          mock.patch.object(studio_core, "list_code_sessions", side_effect=lambda **_: sample_sessions()),          mock.patch.object(usage_history, "record"):         # sample accounts never reach the real history
         win = studio_quick.StudioQuickWindow(enable_tray=False)
         for t in (win._poll_timer, win._usage_timer):
             t.stop()
@@ -72,7 +87,8 @@ def main() -> None:
 
         if "--switch" in sys.argv:        # exercise the live switch, then grab
             QTimer.singleShot(1200, lambda: win.apply_language("ar" if i18n.current() == "en" else "en"))
-        QTimer.singleShot(2500, grab)
+        wait = int(sys.argv[sys.argv.index("--wait") + 1]) if "--wait" in sys.argv else 2500   # ms, after the intro
+        QTimer.singleShot(wait, grab)
         QTimer.singleShot(15000, lambda: os._exit(3))
         app.exec()
 

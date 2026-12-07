@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import glass
 import i18n
 import motion_fx
 import warmup
@@ -138,11 +139,12 @@ class _AccountRow(QWidget):
 
 class WarmupDialog(motion_fx.FxDialog, QDialog):
     """Pick accounts, time and days; save registers the Windows scheduled task."""
+    GLASS_ICON = "warmup"
 
     def __init__(self, snapshots, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr('التسخين المجدول'))
-        self.setMinimumSize(620, 780)
+        self.setMinimumSize(620, 460)
         self.setLayoutDirection(i18n.qt_direction())
         self._snaps = list(snapshots)
         self._workers: list[_Worker] = []
@@ -151,12 +153,17 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 14)
         lay.setSpacing(10)
-        lay.addWidget(_title(tr('ابدأ نافذة الخمس ساعات مبكراً')))
-        lay.addWidget(_muted(tr('في الوقت المحدد يرسل كل حساب مختار رسالة قصيرة جداً، فتبدأ نافذة الخمس ساعات وأنت نائم وتتجدد أبكر حين تبدأ العمل.')))
+        body = QWidget()                                 # scrolls on a small screen; the buttons stay below
+        body_lay = QVBoxLayout(body)
+        body_lay.setContentsMargins(0, 0, 0, 0)
+        body_lay.setSpacing(10)
+        head = _title(tr('ابدأ نافذة الخمس ساعات مبكراً'))
+        head.setToolTip(tr('في الوقت المحدد يرسل كل حساب مختار رسالة قصيرة جداً، فتبدأ نافذة الخمس ساعات وأنت نائم وتتجدد أبكر حين تبدأ العمل.'))
+        body_lay.addWidget(head)
 
         self.enabled = QCheckBox(tr('تشغيل التسخين المجدول'))
         self.enabled.setChecked(settings["enabled"])
-        lay.addWidget(self.enabled)
+        body_lay.addWidget(self.enabled)
 
         clock = settings["clock"]
         self._h12 = system_uses_12h() if clock == "auto" else clock == "12"
@@ -176,7 +183,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self.renew_label.setStyleSheet(f"color:{CHAMPAGNE}; font-size:12px;")
         time_row.addWidget(self.renew_label)
         time_row.addStretch(1)
-        lay.addLayout(time_row)
+        body_lay.addLayout(time_row)
 
         days_row = QHBoxLayout()
         days_row.setSpacing(4)
@@ -190,12 +197,12 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
             btn.toggled.connect(self._style_days)
             days_row.addWidget(btn)
             self.day_buttons.append(btn)
-        lay.addLayout(days_row)
+        body_lay.addLayout(days_row)
         self._style_days()
 
         self.wake = QCheckBox(tr('أيقظ الكمبيوتر من السكون للتشغيل'))
         self.wake.setChecked(settings["wake"])
-        lay.addWidget(self.wake)
+        body_lay.addWidget(self.wake)
 
         acc_row = QHBoxLayout()
         acc_row.addWidget(QLabel(tr('الحسابات:')))
@@ -208,11 +215,11 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self.spread.setToolTip(tr('يبدأ من الوقت أعلاه ويضع ساعة بين كل حساب والذي يليه، فيتجدد حد كل حساب في وقت مختلف.'))
         self.spread.clicked.connect(self._on_spread)
         acc_row.addWidget(self.spread)
-        lay.addLayout(acc_row)
+        body_lay.addLayout(acc_row)
         self.all_isolated = QCheckBox(tr('كل الحسابات المعزولة (ومنها ما يُضاف لاحقاً)'))
         self.all_isolated.setChecked(warmup.ALL in settings["accounts"])
         self.all_isolated.toggled.connect(self._sync_all)
-        lay.addWidget(self.all_isolated)
+        body_lay.addWidget(self.all_isolated)
         self.accounts = QListWidget()
         self.accounts.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.accounts.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -231,7 +238,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         rows = min(max(len(self._snaps), 2), 5)          # up to five accounts without scrolling
         row_h = self.accounts.sizeHintForRow(0) if self.accounts.count() else 44
         self.accounts.setFixedHeight(rows * (row_h + self.accounts.spacing()) + 2 * self.accounts.frameWidth() + 10)
-        lay.addWidget(self.accounts)
+        body_lay.addWidget(self.accounts)
         self._sync_all(self.all_isolated.isChecked())
 
         msg_row = QHBoxLayout()
@@ -240,27 +247,30 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self.message.setMaxLength(40)
         self.message.textChanged.connect(self._update_preview)
         msg_row.addWidget(self.message, 1)
-        lay.addLayout(msg_row)
+        body_lay.addLayout(msg_row)
         self._model = settings["model"]
         self.preview = _muted("")
-        lay.addWidget(self.preview)
+        body_lay.addWidget(self.preview)
         self._update_preview()
 
         self.next_label = QLabel("")
         self.next_label.setStyleSheet(f"color:{CHAMPAGNE}; font-size:12px;")
-        lay.addWidget(self.next_label)
+        body_lay.addWidget(self.next_label)
 
-        lay.addWidget(QLabel(tr('آخر تشغيل:')))
+        body_lay.addWidget(QLabel(tr('آخر تشغيل:')))
         self.table = QTableWidget(0, 3)
+        glass.empty_hint(self.table, tr('يظهر هنا كل تشغيل للتسخين.'))
         self.table.setHorizontalHeaderLabels([tr('الحساب'), tr('النتيجة'), tr('الوقت')])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table.setMinimumHeight(150)
-        lay.addWidget(self.table, 1)
+        body_lay.addWidget(self.table, 1)
         self.status = _muted("")
-        lay.addWidget(self.status)
+        body_lay.addWidget(self.status)
+
+        lay.addWidget(glass.FitScroll(body), 1)
 
         bottom = QHBoxLayout()
         self.test = _button(tr('جرّب الآن'))
@@ -293,10 +303,11 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
     def _style_days(self, *_args) -> None:
         for btn in self.day_buttons:
             on = btn.isChecked()
-            btn.setStyleSheet(
-                f"padding:5px 8px; border-radius:8px; font-size:12px;"
-                f"color:{'#1A1210' if on else MUTED}; background:{CHAMPAGNE if on else 'transparent'};"
-                f"border:1px solid {CHAMPAGNE if on else 'rgba(244,230,210,0.15)'};")
+            btn.setStyleSheet(                       # a toggle chip, like the account chips in Work modes
+                "border-image:none; min-width:0; padding:6px 8px; border-radius:14px; font-size:12px; font-weight:700;"
+                f"color:{'#F7E6CB' if on else MUTED};"
+                f"background:{'rgba(216,184,138,0.16)' if on else 'rgba(255,255,255,0.03)'};"
+                f"border:1px solid {'rgba(216,184,138,0.70)' if on else 'rgba(255,242,224,0.12)'};")
 
     def _sync_all(self, on: bool) -> None:
         for row in self.rows:
@@ -376,7 +387,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         if nxt is None:
             self.next_label.setText(tr('التسخين المجدول متوقف'))
         else:
-            self.next_label.setText(tr('التشغيل القادم: {0}', "⁦" + nxt.strftime("%Y-%m-%d") + "⁩ " + self._fmt(nxt.strftime("%H:%M"))))
+            self.next_label.setText(tr('التشغيل القادم: {0}', nxt.strftime("%Y/%m/%d") + " " + self._fmt(nxt.strftime("%H:%M"))))
 
     def _fill_results(self, last: dict) -> None:
         results = last.get("results") if isinstance(last.get("results"), dict) else {}

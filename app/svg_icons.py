@@ -8,6 +8,10 @@ from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 _PATHS: dict[str, str] = {
+    "check": '<path d="M20 6 9 17l-5-5"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/>',
+    "arrow-right": '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+    "arrow-left": '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
     "refresh": (
         '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>'
         '<path d="M3 3v5h5"/>'
@@ -58,6 +62,11 @@ _PATHS: dict[str, str] = {
     "tag": (
         '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/>'
         '<circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>'
+    ),
+    "image": (
+        '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>'
+        '<circle cx="9" cy="9" r="2"/>'
+        '<path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'
     ),
     "palette": (
         '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>'

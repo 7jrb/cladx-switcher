@@ -2,20 +2,21 @@
 
 > Cladx Switcher is a free, open-source (MIT) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
 
-It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.3 (6 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.4 (7 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
 
 ## What it does
 
 - Multiple Claude accounts at once: each added account gets its own isolated Claude Desktop window and stays signed in.
 - Usage limits at a glance: live 5-hour and weekly rings per account, the account with the most room left, exact reset times, two weeks of history and a weekly forecast.
-- Session relay: continue a Claude Code session in another account as a compact summary (about 95% fewer tokens) or a full copy; the original stays and every move can be undone.
-- Autopilot: when a session stops on a usage limit, it moves to the best account (ask first, automatic, or off).
+- Session relay: continue a Claude Code session in another account, as the same conversation with nothing copied (refused while it is answering) or as a compact summary (about 95% fewer tokens). That account's Claude window opens on it by itself, with no restart. The old session stays, or is archived in the account it left when asked (`--archive`); Main is never written to.
+- Autopilot: when a session stops on a usage limit, it moves to the best account (ask first, automatic, or off). It also offers to move a working session before its account reaches the limit, and reminds you to continue a stopped session when its account renews.
+- Main window: drag a recent session onto an account card to move it; a 24-hour line shows every limit that renews today; Ctrl+K opens quick commands (accounts, actions, recent sessions).
 - Search conversations across all accounts; work modes; project-folder-to-account binding.
 - Token usage per account and in total (today, 7 days, 30 days, all time) with the equivalent cost at API prices, counted on the PC.
 - Optional shared session library: every Claude Code session shows in every account (off by default).
 - Warm-up: at a chosen time each selected account sends one tiny message so its 5-hour window is already running.
 - PIN lock, settings export/import, floating always-on-top bar, tray icon, Ctrl+Alt+1..9 hotkeys, 10 languages including Arabic.
-- Command line: `cladx list | best | switch`, `cladx sessions | relay`, `cladx tokens`, `cladx warmup`, `cladx share`, `cladx statusline`. `list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`, without tokens or e-mail addresses.
+- Command line: `cladx list | best | switch`, `cladx sessions | relay`, `cladx tokens`, `cladx parallel` (one task per account at once), `cladx warmup`, `cladx share`, `cladx statusline`. `list`, `best`, `sessions`, `tokens`, `share` and `warmup status` print JSON with `--json`, without tokens or e-mail addresses.
 
 ## Install
 
@@ -69,7 +70,7 @@ Live 5-hour and weekly rings for every account, and the one with the most room i
 
 ### 02 · Move a Claude Code session to another account
 
-Continue a Claude Code session in another account, as a compact summary (about 95% fewer tokens) or a full copy. The original stays, and every move can be undone.
+Continue a Claude Code session in another account, as the same conversation with nothing copied or as a compact summary (about 95% fewer tokens). That account's window opens on it by itself, with no restart. The old session stays, or is archived so you never carry on in the wrong place.
 
 ### 03 · Autopilot: continue automatically when a usage limit is reached
 
@@ -103,12 +104,14 @@ Tokens per account and in total, for today, 7 days, 30 days or all time, with wh
 
 At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.
 
+**New in 1.0.4:** drag a recent session onto an account card to move it · a 24-hour line of every limit that renews today · an offer to move a working session before its account hits the limit, and a reminder to continue a stopped one when its account renews · Ctrl+K quick commands · `cladx parallel` runs several Claude Code tasks at once, one account each.
+
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.3.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.4.exe`** from the [latest release](https://github.com/TevadYt/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -129,8 +132,9 @@ window and it stays signed in. A Start-menu shortcut is added for you.
 
 ```text
 cladx list | best | switch <n|name|best>
-cladx sessions | relay <last|n> --to <n|name|best|auto>
+cladx sessions | relay <last|n> --to <n|name|best|auto> [--full-copy] [--archive]
 cladx tokens [--period today|7d|30d|all]
+cladx parallel "task 1" "task 2" [--dry-run]   # one task per account, side by side
 cladx warmup now|schedule|unschedule|status
 cladx statusline                  # one line for Claude Code's status line
 ```
@@ -166,8 +170,9 @@ gets its own isolated Claude Desktop profile, so all of them stay open and signe
 ### What happens when Claude says "usage limit reached"?
 
 Cladx Switcher shows which of your accounts has the most room left. For Claude Code it can move the
-session there, as a compact summary (about 95% fewer tokens) or a full copy, and Autopilot can do
-it for you. The original session is kept, and every move can be undone.
+session there, as the same conversation with nothing copied or as a compact summary (about 95% fewer
+tokens), and Autopilot can do it for you. That account's window opens on it by itself. The old session
+stays, or is archived if you choose.
 
 ### Can I see when my Claude limit resets?
 
@@ -239,6 +244,7 @@ It prints plain English, never tokens, e-mail addresses or file paths of other a
 | `cladx relay <n \| text \| last> --to <n \| name \| best \| auto>` | move a session to another account |
 | `cladx statusline` | one short line for a status bar, no network |
 | `cladx tokens [--period today\|7d\|30d\|all] [--json]` | tokens used per account in Claude Code |
+| `cladx parallel "task" "task" … [--file F] [--dry-run] [--json]` | run several `claude -p` tasks at once, each on its own account with room |
 | `cladx warmup now\|schedule\|unschedule\|status` | start accounts' 5-hour window early |
 | `cladx share [on\|off\|sync\|status] [--json]` | shared session library |
 
@@ -280,7 +286,9 @@ cladx relay last --to auto
 ```
 
 The session you touched last continues on the right account with a short summary instead of the
-full transcript. Restart that account's window if it was already open.
+full transcript. That account's Claude window opens on it, even if it was already open. Add
+`--full-copy` to carry on in the same conversation instead, and `--archive` to archive the old
+session in the account it left, so only one copy stays in sight.
 
 ## Keyboard launchers
 
@@ -351,6 +359,7 @@ https://github.com/TevadYt/cladx-switcher/releases/latest instead of guessing.
 | Tokens per account | `cladx tokens --period today\|7d\|30d\|all --json` |
 | Warm-up schedule and last results | `cladx warmup status --json` |
 | Shared session library state | `cladx share status --json` |
+| Which account would take which task (runs nothing) | `cladx parallel "task 1" "task 2" --dry-run --json` |
 
 Each account from `list` and `best` looks like this:
 
@@ -381,13 +390,21 @@ Each account from `list` and `best` looks like this:
 These change something, so confirm before you run them:
 
 - **Move a session:** `cladx relay <last|n|title> --to <best|auto|n|name>`.
-  The default sends a compact summary (far fewer tokens). `--full-copy` copies the whole conversation.
-  `--to auto` prefers the account bound to the session's project folder. The original session stays.
-  Afterwards, tell the user to restart that account's Claude window if it is open.
+  The default sends a compact summary (far fewer tokens). `--full-copy` continues the same
+  conversation there, nothing copied (its first message re-reads all of it). It refuses while the
+  session is answering somewhere. `--to auto` prefers the account bound to the session's project
+  folder. The original session stays, unless `--archive` archives it in the account it left (that
+  window restarts if nothing there is answering; Main is never touched). That account's Claude
+  window opens on the session by itself, with no restart.
 - **Bring an account's window up:** `cladx switch <best|n|name>`.
 - **Warm up now:** `cladx warmup now` sends one short message from each chosen account and uses a
   little of its quota.
 - **Shared session library:** `cladx share on|off|sync`.
+- **Run tasks side by side:** `cladx parallel "task 1" "task 2" [--file tasks.txt] [--cwd DIR]`
+  starts one `claude -p` per task, each on its own signed-in account with room (emptiest first),
+  in the same project folder, then waits and prints each one's result and log file. Tasks that
+  edit files need `--claude-args "--permission-mode acceptEdits"`; give them separate files so
+  they don't overwrite each other. Each task uses that account's quota. Try `--dry-run` first.
 
 ## Don't
 

@@ -14,6 +14,7 @@ Item {
     implicitWidth: 395; implicitHeight: 430
     property bool animateIn: false     // first appearance only: rise + fade in, after `delay` ms
     property int delay: 0
+    property string ringCaption: ""     // under each ring's number: "used"
     property var memory: null          // shared {key/label: pct} so rings glide between refreshes
 
     HoverHandler { id: hover }
@@ -112,6 +113,7 @@ Item {
                 glowDot: !!card.acc.running
             }
             Pill {
+                visible: text !== ""
                 width: (pills.width - 10) / 2; height: 36
                 text: card.acc.pill2 || ""
                 icon: card.acc.pill2Icon || ""
@@ -133,7 +135,7 @@ Item {
                         readonly property real d: Math.min(well.height - 20, (well.width - 10 * (card.rings.length - 1)) / Math.max(1, card.rings.length), 142)
                         Ring {
                             readonly property string memKey: (card.acc.key || "") + "/" + modelData.label
-                            width: parent.d; height: parent.d; pct: modelData.pct; label: modelData.label
+                            width: parent.d; height: parent.d; pct: modelData.pct; label: modelData.label; caption: card.ringCaption
                             from: card.memory && card.memory[memKey] !== undefined ? card.memory[memKey]
                                   : card.animateIn ? 0 : modelData.pct
                             delay: card.animateIn ? card.delay + Theme.intro * 0.4 : 0
@@ -144,11 +146,21 @@ Item {
                     }
                 }
             }
-            Text {
+            Column {        // no rings yet: a quiet mark above the message, so the slot does not look broken
                 visible: card.rings.length === 0
-                anchors.centerIn: parent; width: parent.width - 24
-                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                text: card.acc.hint || ""; color: card.acc.hintWarn ? "#F0B45A" : Theme.inkMuted; font.pixelSize: 13
+                anchors.centerIn: parent; width: parent.width - 24; spacing: 12
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 54; height: 54; radius: 27; color: Qt.rgba(1, 0.92, 0.84, 0.04)
+                    border.width: 1; border.color: card.acc.hintWarn ? Qt.rgba(0.94, 0.71, 0.35, 0.45) : Qt.rgba(1, 0.92, 0.84, 0.10)
+                    Icon { anchors.centerIn: parent; size: 24; name: card.acc.hintWarn ? "clock" : "chart"
+                           color: card.acc.hintWarn ? "#F0B45A" : Theme.inkFaint }
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                    text: card.acc.hint || ""; color: card.acc.hintWarn ? "#F0B45A" : Theme.inkMuted; font.pixelSize: 13
+                }
             }
         }
 
@@ -164,7 +176,7 @@ Item {
                 onClicked: card.openClicked()
             }
             GlassButton { id: signIn; visible: actions.needsSignIn; height: 46; width: 118; icon: "link"; text: card.acc.signInLabel || ""; onClicked: card.signInClicked() }
-            GlassButton { square: true; icon: "dots"; width: 64; height: 46; onClicked: card.moreClicked() }
+            GlassButton { square: true; icon: "dots"; width: 64; height: 46; tip: card.acc.moreTip || ""; onClicked: card.moreClicked() }
         }
     }
 }

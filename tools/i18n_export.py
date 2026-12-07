@@ -19,7 +19,8 @@ sys.path.insert(0, str(ROOT / "app"))
 import i18n  # noqa: E402
 
 SOURCES = ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py",
-           "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py")
+           "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py",
+           "command_palette.py")
 
 
 def used_english() -> list[str]:

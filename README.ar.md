@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.3-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/TevadYt/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.4-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="https://tevadyt.github.io/cladx-switcher/ar/">الموقع</a></p>
@@ -29,7 +29,7 @@
 ## المزايا
 
 - **كل الحسابات في نظرة واحدة:** حلقات حيّة لحد الـ 5 ساعات والحد الأسبوعي، مع اسم الحساب الذي عنده أكبر مساحة.
-- **نقل جلسة Claude Code لحساب آخر:** كملخص مضغوط (أقل بحوالي 95% من التوكنز) أو كنسخة كاملة. الأصل يبقى، وكل نقل يمكن التراجع عنه.
+- **نقل جلسة Claude Code لحساب آخر:** المحادثة نفسها بلا نسخ، أو ملخص مضغوط (أقل بحوالي 95% من التوكنز). تنفتح في نافذة الحساب الآخر وحدها بلا إعادة تشغيل، والقديمة تبقى أو تتأرشف عشان ما تكمل في المكان الغلط.
 - **الطيار الآلي:** توقفت جلسة بسبب الحد؟ تنتقل لأفضل حساب: يسألك أولاً، أو تلقائياً، أو مطفأ.
 - **السجل والتوقعات:** أسبوعان من الاستخدام اليومي، وكل أوقات إعادة الضبط، وهل يكفيك الأسبوع بهذا المعدل.
 - **البحث في كل الحسابات:** ابحث عن أي محادثة بكلمة منها، ثم افتحها أو انقلها.
@@ -37,6 +37,7 @@
 - **قفل برمز PIN ونسخ احتياطي للإعدادات.** الرمز لا يخرج من جهازك.
 - **شريط عائم وأيقونة في شريط المهام واختصارات** <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.
 - **استهلاك التوكنز** لكل حساب وللمجموع: اليوم، 7 أيام، 30 يوماً، أو الكل، مع تكلفتها المكافئة بأسعار API. يُحسب على جهازك فقط.
+- **جديد في 1.0.4:** اسحب جلسة حديثة إلى بطاقة حساب لتنقلها · خط لكل الحدود التي تتجدد خلال 24 ساعة · عرض لنقل جلسة تعمل قبل أن يبلغ حسابها الحد، وتذكير لتكمل جلسة توقفت حين يتجدد حسابها · أوامر سريعة بـ <kbd>Ctrl</kbd>+<kbd>K</kbd> · `cladx parallel` يشغّل عدة مهام Claude Code معاً، كل مهمة على حساب.
 - **التسخين المسبق:** في وقت تختاره، يرسل كل حساب رسالة صغيرة، فتكون نافذة الـ 5 ساعات بدأت قبل أن تبدأ أنت. مطفأ افتراضياً.
 
 <p align="center"><img src="docs/images/hero.jpg" width="760" alt="لوحة Cladx Switcher مع ستة حسابات Claude"></p>
@@ -46,7 +47,7 @@
 
 ## التثبيت
 
-حمّل **`CladxSwitcher-Setup-1.0.3.exe`** من [آخر إصدار](https://github.com/TevadYt/cladx-switcher/releases/latest) وشغّله.
+حمّل **`CladxSwitcher-Setup-1.0.4.exe`** من [آخر إصدار](https://github.com/TevadYt/cladx-switcher/releases/latest) وشغّله.
 يثبّت لحسابك فقط (بدون صلاحيات مدير)، ويضيف اختصاراً في قائمة ابدأ، ويتحدّث في مكانه بدون أن يلمس حساباتك.
 قد يظهر ويندوز رسالة «Windows protected your PC» لأن البرنامج جديد وغير موقّع: اختر **More info ← Run anyway**.
 

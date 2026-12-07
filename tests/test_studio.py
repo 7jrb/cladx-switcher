@@ -166,45 +166,6 @@ class StudioCoreTests(unittest.TestCase):
         relaunch = studio_core._relaunch_cmd_for_profile("Work 2")
         self.assertIn('--app=claude "Work 2"', relaunch)
 
-    def test_code_session_relay_is_add_only_and_deduplicates(self) -> None:
-        main_dir = self.root / "MainSlot"
-        work_dir = studio_core.create_safe_profile("Work")
-        main_sess_dir = main_dir / "claude-code-sessions" / "acct-1" / "org-1"
-        work_sess_dir = work_dir / "claude-code-sessions" / "acct-2" / "org-2"
-        main_sess_dir.mkdir(parents=True)
-        work_sess_dir.mkdir(parents=True)
-
-        (main_dir / "config.json").write_text('{"lastKnownAccountUuid":"acct-1"}', encoding="utf-8")
-        (work_dir / "config.json").write_text('{"lastKnownAccountUuid":"acct-2"}', encoding="utf-8")
-
-        (main_sess_dir / "local_1111.json").write_text(
-            json.dumps({"cliSessionId": "cli-1", "title": "Fix API", "cwd": "D:\\proj", "lastActivityAt": "2026-12-03T12:00:00Z"}),
-            encoding="utf-8",
-        )
-        (main_sess_dir / "local_2222.json").write_text(
-            json.dumps({"cliSessionId": "cli-2", "title": "Deleted in Work", "cwd": "D:\\proj", "lastActivityAt": "2026-12-03T11:00:00Z"}),
-            encoding="utf-8",
-        )
-        (work_sess_dir / "deleted_2222").write_bytes(b"")
-
-        with mock.patch.object(engine, "default_slot_dir", return_value=main_dir), mock.patch.object(
-            studio_core, "map_running_profiles", return_value=({}, [], {})
-        ), mock.patch.object(studio_core, "find_profile_windows", return_value={}):
-            sessions = studio_core.list_code_sessions()
-            self.assertEqual(len(sessions), 2)
-            self.assertEqual(sessions[0].title, "Fix API")
-
-            res1 = studio_core.relay_code_session(sessions[0], "Work")
-            self.assertEqual(res1, "copied")
-            self.assertTrue((work_sess_dir / "local_1111.json").is_file())
-
-            res2 = studio_core.relay_code_session(sessions[0], "Work")
-            self.assertEqual(res2, "already_exists")
-
-            res_del = studio_core.relay_code_session(sessions[1], "Work")
-            self.assertEqual(res_del, "skipped_deleted")
-            self.assertFalse((work_sess_dir / "local_2222.json").exists())
-
     def test_compact_relay_code_session_distills_bloat_and_preserves_main(self) -> None:
         main_dir = self.root / "MainSlot"
         main_sess_dir = main_dir / "claude-code-sessions" / "acct-a" / "org-a"
@@ -358,6 +319,22 @@ class StudioCoreTests(unittest.TestCase):
             self.assertTrue(work_sess.is_compact)
             self.assertGreater(work_sess.raw_tokens, 0)
             self.assertTrue(raw_jsonl.is_file())
+
+            # Opened through the resume link: only the conversation is written. The target's
+            # Claude Desktop adds the entry itself, under the name dest_file gives.
+            entries_before = sorted(p.name for p in work_sess_dir.glob("local_*.json"))
+            res5 = studio_core.compact_relay_code_session(later, "Work", force=True, write_entry=False)
+            self.assertEqual(res5["status"], "copied")
+            self.assertEqual(sorted(p.name for p in work_sess_dir.glob("local_*.json")), entries_before)
+            self.assertEqual(Path(res5["dest_file"]).name, f"local_{res5['cli']}.json")
+            self.assertFalse(Path(res5["dest_file"]).exists())
+            self.assertEqual(res5["entry"]["sessionId"], f"local_{res5['cli']}")   # matches Desktop's own name
+            self.assertTrue(studio_core.write_relay_entry(res5))                   # the fallback
+            self.assertEqual(json.loads(Path(res5["dest_file"]).read_text(encoding="utf-8"))["cliSessionId"],
+                             res5["cli"])
+            self.assertEqual(Path(res5["cli_jsonl"]).stem, res5["cli"])
+            self.assertTrue(Path(res5["cli_jsonl"]).is_file())
+            self.assertIn('"accountUuid": "acct-b"', Path(res5["cli_jsonl"]).read_text(encoding="utf-8"))
             self.assertTrue(src_meta_file.is_file())
 
     def test_rename_and_delete_migrate_or_clean_metadata(self) -> None:
@@ -381,6 +358,89 @@ class StudioCoreTests(unittest.TestCase):
         meta2 = studio_core.load_studio_meta()
         self.assertNotIn("NewName", meta2.get("colors", {}))
         self.assertNotIn("NewName", meta2.get("aliases", {}))
+
+    def test_an_account_can_use_its_own_picture(self) -> None:
+        from PySide6.QtGui import QColor, QGuiApplication, QImage
+
+        QGuiApplication.instance() or QGuiApplication([])
+        studio_core.create_safe_profile("Work", "#10B981")
+        src = self.root / "photo.bmp"
+        photo = QImage(300, 200, QImage.Format.Format_RGB32)
+        photo.fill(QColor("#2563EB"))
+        self.assertTrue(photo.save(str(src), "BMP"))
+        theme_tile = studio_core.profile_icon_png("Work")
+
+        with mock.patch.object(studio_core, "stamp_open_account_windows"):
+            path = studio_core.set_profile_picture("Work", src)
+        self.assertEqual(studio_core.profile_icon_png("Work"), path)
+        tile = QImage(str(path))
+        self.assertEqual((tile.width(), tile.height()), (256, 256))
+        self.assertEqual(tile.pixelColor(0, 0).alpha(), 0)            # rounded like the theme tiles
+        self.assertEqual(tile.pixelColor(128, 128).name(), "#2563eb")  # the middle of the photo
+
+        icon = studio_core.ensure_profile_icon("Work")                 # the taskbar icon follows it
+        self.assertTrue(icon.is_file())
+
+        with mock.patch.object(studio_core, "stamp_open_account_windows"):
+            self.assertTrue(studio_core.clear_profile_picture("Work"))
+            self.assertFalse(studio_core.clear_profile_picture("Work"))
+        self.assertEqual(studio_core.profile_icon_png("Work"), theme_tile)
+        self.assertFalse(icon.exists())                                # rebuilt from the theme next time
+
+        bad = self.root / "notes.png"
+        bad.write_text("not a picture", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            studio_core.set_profile_picture("Work", bad)
+
+    def test_the_picture_follows_a_rename_and_goes_with_the_account(self) -> None:
+        studio_core.create_safe_profile("Old", "#10B981")
+        pic = studio_core.profile_picture_path("Old")
+        pic.parent.mkdir(parents=True, exist_ok=True)
+        pic.write_bytes(b"png")
+        with mock.patch.object(engine, "running_profiles", return_value={}):
+            studio_core.safe_rename_profile("Old", "New")
+        self.assertFalse(pic.exists())
+        self.assertIsNotNone(studio_core.profile_picture("New"))
+        with mock.patch.object(engine, "running_profiles", return_value={}):
+            studio_core.safe_delete_profile("New")
+        self.assertIsNone(studio_core.profile_picture("New"))
+
+    def test_main_can_have_a_picture_without_touching_its_profile(self) -> None:
+        pic = studio_core.profile_picture_path(studio_core.MAIN_KEY)
+        self.assertEqual(pic.parent, engine.RUNTIME_DIR / "pictures")
+        pic.parent.mkdir(parents=True, exist_ok=True)
+        pic.write_bytes(b"png")
+        self.assertEqual(studio_core.profile_icon_png(studio_core.MAIN_KEY), pic)
+
+    def test_the_account_menu_offers_a_picture_and_the_way_back(self) -> None:
+        from types import SimpleNamespace
+        from PySide6.QtWidgets import QApplication
+        import studio_quick
+
+        QApplication.instance() or QApplication([])
+        snap = studio_core.AccountSnapshot(key="Work", display_name="Work", is_main=False, profile_dir=None,
+                                           userdata_dir=None, color_hex="#2563EB")
+        seen: list[str] = []
+        fake = SimpleNamespace(
+            _snapshots=[snap], _menu=lambda: mock.MagicMock(),
+            _add=lambda _m, _icon, _color, text, _slot, art="": seen.append(text),
+            **{name: (lambda *_a: None) for name in (
+                "_on_open_relay", "_on_change_alias", "_on_change_note", "_on_set_subscription_end",
+                "_on_change_color", "_on_change_picture", "_on_clear_picture", "_on_signin_helper",
+                "_on_rename_profile", "_on_open_folder", "_on_close_account", "_on_delete_profile")})
+        with mock.patch.object(studio_quick, "QCursor"):
+            studio_quick.StudioQuickWindow._show_account_menu(fake, "Work")
+            self.assertIn("صورة الحساب…", seen)
+            self.assertNotIn("إرجاع الصورة الأصلية", seen)
+            pic = studio_core.profile_picture_path("Work")
+            pic.parent.mkdir(parents=True, exist_ok=True)
+            pic.write_bytes(b"png")
+            seen.clear()
+            studio_quick.StudioQuickWindow._show_account_menu(fake, "Work")
+            self.assertIn("إرجاع الصورة الأصلية", seen)
+        url = studio_quick._icon_url(snap)                  # a new picture is never served from QML's cache
+        self.assertIn("pictures", url)
+        self.assertRegex(url, r"\?v=\d+$")
 
     def test_bottleneck_and_pick_best_account(self) -> None:
         s_weekly_capped = studio_core.AccountSnapshot(
@@ -563,11 +623,65 @@ class StudioCoreTests(unittest.TestCase):
             win._on_refresh_done(win._snapshots, False)
             self.assertEqual(win._cards, before)
             relay_dlg = studio_ui.SessionRelayDialog(win._snapshots, win)
+            self.assertFalse(relay_dlg.archive_chk.isChecked())          # archiving the old one is opt-in
+            relay_dlg.archive_chk.setChecked(True)
+            self.assertIs(studio_core.get_studio_pref("relay_archive_source"), True)
+            for status in ("done", "restart", "later", "main", "running"):
+                self.assertTrue(studio_ui.archive_note(status, "Work"))
             relay_dlg.close()
             add_dlg = studio_ui.AddAccountDialog(win)
             add_dlg.close()
             win.close()
             app.processEvents()
+
+    def test_buttons_with_nothing_to_do_yet_are_off(self) -> None:
+        """A button that stays lit but does nothing (or only scolds after the click) reads as broken."""
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from types import SimpleNamespace
+
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QIcon
+        from PySide6.QtWidgets import QApplication, QPushButton
+        import studio_dialogs
+        import studio_extras
+        import studio_ui
+        from i18n import tr
+
+        app = QApplication.instance() or QApplication([])
+        add = studio_ui.AddAccountDialog(None)
+        self.assertFalse(add.launch_btn.isEnabled())                      # no name, nothing to create
+        add.name_edit.setText("Work")
+        self.assertTrue(add.launch_btn.isEnabled())
+        self.assertTrue(add.signin_box.isHidden())                        # the link field waits for the window
+        self.assertFalse(add.callback_btn.isEnabled())                    # no sign-in link pasted yet
+        add.callback_edit.setText("https://claude.ai/magic-link#x")
+        self.assertTrue(add.callback_btn.isEnabled())
+        add.callback_edit.setText("  ")
+        self.assertFalse(add.callback_btn.isEnabled())
+        add.close()
+
+        settings = studio_dialogs.SettingsDialog(None)
+        unbind = next(b for b in settings.findChildren(QPushButton) if b.text() == tr('إلغاء الربط'))
+        self.assertFalse(unbind.isEnabled())                             # nothing bound, nothing picked
+        settings.close()
+
+        snaps = [SimpleNamespace(key=k, display_name=k, userdata_dir=self.root / k, is_main=False, running=False)
+                 for k in ("Work", "Dev")]
+        with mock.patch.object(studio_ui, "_account_icon", return_value=QIcon()), \
+                mock.patch.object(studio_extras.feats, "desktop_setup", return_value={"mcp": [], "extensions": []}), \
+                mock.patch.object(studio_core, "_account_pids", return_value=[]):
+            sync = studio_extras.SyncSetupDialog(snaps, None)
+            self.assertTrue(sync.go.isEnabled())                          # Dev is ticked
+            sync.targets.item(0).setCheckState(Qt.CheckState.Unchecked)
+            self.assertFalse(sync.go.isEnabled())                         # nothing left to copy to
+            sync.targets.item(0).setCheckState(Qt.CheckState.Checked)
+            self.assertTrue(sync.go.isEnabled())
+            sync.close()
+        chip, _, _ = studio_ui._format_quota_chip(studio_core.AccountSnapshot(
+            key="x", display_name="x", is_main=False, profile_dir=None, userdata_dir=None,
+            color_hex="#2563EB", signed_in=True, rows=[("5h", 34.0, ""), ("7d", 20.0, "")]))
+        self.assertEqual(chip, "34% 5h")                                  # every chip names its window
+        app.processEvents()
 
     def test_quick_window_pushes_accounts_to_qml(self) -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -640,6 +754,19 @@ class StudioCoreTests(unittest.TestCase):
             i18n.set_language("ar", persist=False)
             self.assertEqual(i18n.tr("مفتوح • {0} نوافذ", 3), "مفتوح • 3 نوافذ")
             self.assertTrue(i18n.is_rtl())
+        finally:
+            i18n.set_language("ar", persist=False)
+
+    def test_a_line_that_starts_with_a_name_keeps_the_interface_direction(self) -> None:
+        import i18n
+
+        try:
+            i18n.set_language("en", persist=False)
+            self.assertEqual(i18n.lead_direction("مشروع is running"), "‎مشروع is running")
+            self.assertEqual(i18n.lead_direction("Merteva is open"), "Merteva is open")
+            i18n.set_language("ar", persist=False)
+            self.assertEqual(i18n.lead_direction("Merteva مفتوح"), "‏Merteva مفتوح")
+            self.assertEqual(i18n.lead_direction("«مشروع» يعمل"), "«مشروع» يعمل")
         finally:
             i18n.set_language("ar", persist=False)
 
@@ -989,12 +1116,12 @@ class SubscriptionDateTests(unittest.TestCase):
         text = lambda **kw: studio_quick.subscription_status(self._snap(**kw), now)
         self.assertEqual(text(), ("", False))
         renews, warn = text(sub_ends=now + 12 * day, sub_renews=True, sub_status="active")
-        self.assertEqual(renews, "الاشتراك يتجدد بعد 12 يوم (⁦2026-12-17⁩)")
+        self.assertEqual(renews, "الاشتراك يتجدد بعد 12 يوم (2026/12/17)")
         self.assertFalse(warn)                          # a plan that renews never warns
         self.assertEqual(text(sub_ends=now + 3 * day, sub_status="active"),
-                         ("الاشتراك ينتهي بعد 3 يوم (⁦2026-12-08⁩)", True))
+                         ("الاشتراك ينتهي بعد 3 يوم (2026/12/08)", True))
         self.assertFalse(text(sub_ends=now + 9 * day)[1])
-        self.assertEqual(text(sub_ends=now + 2 * day, sub_status="trialing")[0], "التجربة تنتهي بعد 2 يوم (⁦2026-12-07⁩)")
+        self.assertEqual(text(sub_ends=now + 2 * day, sub_status="trialing")[0], "التجربة تنتهي بعد 2 يوم (2026/12/07)")
         self.assertEqual(text(sub_ends=now + 3600), ("الاشتراك ينتهي اليوم", True))
         self.assertEqual(text(sub_ends=now - day), ("انتهى الاشتراك", True))
         self.assertEqual(text(sub_status="past_due"), ("الدفع متأخر — الاشتراك معلّق", True))

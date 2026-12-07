@@ -6,15 +6,16 @@
     WorkModesDialog         named groups of accounts opened together
     ConversationSearchDialog search every account's conversations, then move or open the hit
     PinDialog               set / check the PIN lock
-    WelcomeGuide            three-step first-run guide
+    WelcomeGuide            four-step first-run guide, with pictures
 """
 from __future__ import annotations
 
+import html
 import threading
 
 from PySide6.QtCore import (QEasingCurve, QElapsedTimer, QObject, QParallelAnimationGroup, QPoint,
                             QPropertyAnimation, QRectF, Qt, QTimer, Signal)
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QRegularExpressionValidator
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QRegularExpressionValidator, QTransform
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -36,14 +38,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import glass
 import i18n
 import motion_fx
 import studio_core
 import studio_features as feats
 import studio_widgets
+import svg_icons
 from i18n import tr
 
-INK, MUTED, CHAMPAGNE, EMBER = "#F6EEDF", "#8F877D", "#D8B98A", "#E97851"
+INK, SOFT, MUTED, CHAMPAGNE, EMBER = "#F6EEDF", "#E8DDCB", "#A39A8F", "#D8B98A", "#E97851"
 OK, WARN, DANGER = "#52DB43", "#FFAA2E", "#F44E38"
 
 
@@ -76,14 +80,7 @@ def _elide(text: str, limit: int) -> str:
 
 
 def _blurred(pix: QPixmap) -> QPixmap:
-    """A soft blur: shrink hard, then grow back smoothly (twice), the cheap way to frost glass."""
-    w, h = pix.width(), pix.height()
-    out = pix
-    for factor in (14, 6):
-        out = out.scaled(max(1, w // factor), max(1, h // factor), Qt.AspectRatioMode.IgnoreAspectRatio,
-                         Qt.TransformationMode.SmoothTransformation)
-        out = out.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    return out
+    return glass.blurred(pix)
 
 
 class AutopilotToast(QWidget):
@@ -129,10 +126,8 @@ class AutopilotToast(QWidget):
         self.title = QLabel(title)
         self.title.setStyleSheet(f"color:{INK}; font-size:15px; font-weight:700; background:transparent;")
         head.addWidget(self.title, 1)
-        self.close_btn = QPushButton("✕")
+        self.close_btn = glass.CloseButton(26)
         self.close_btn.setObjectName("ToastClose")
-        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.close_btn.setFixedSize(26, 26)
         self.close_btn.setToolTip(dismiss or tr('إلغاء'))
         self.close_btn.clicked.connect(self._dismiss)
         head.addWidget(self.close_btn, 0, Qt.AlignmentFlag.AlignTop)
@@ -141,8 +136,9 @@ class AutopilotToast(QWidget):
         route = QHBoxLayout()
         route.setSpacing(8)
         route.addWidget(self._chip(source, DANGER, strong=False))
-        arrow = QLabel("←" if i18n.is_rtl() else "→")
-        arrow.setStyleSheet(f"color:{CHAMPAGNE}; font-size:16px; font-weight:700; background:transparent;")
+        arrow = QLabel()          # an icon, not "→": the app font has no arrow letters (see glass.CloseButton)
+        arrow.setPixmap(svg_icons.svg_pixmap("arrow-left" if i18n.is_rtl() else "arrow-right", CHAMPAGNE, 16))
+        arrow.setStyleSheet("background:transparent;")
         route.addWidget(arrow)
         route.addWidget(self._chip(target, OK, strong=True))
         route.addStretch(1)
@@ -179,13 +175,6 @@ class AutopilotToast(QWidget):
         buttons.addStretch(1)
         col.addLayout(buttons)
 
-        self.setStyleSheet(
-            "#ToastGhost { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);"
-            f" border-radius: 14px; padding: 7px 18px; color: {INK}; font-weight: 600; }}"
-            "#ToastGhost:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.24); }"
-            f"#ToastClose {{ background: transparent; border: none; border-radius: 13px; color: {MUTED};"
-            " font-size: 12px; padding: 0; }"
-            f"#ToastClose:hover {{ background: rgba(255,255,255,0.10); color: {INK}; }}")
         self.setFixedWidth(self.WIDTH + 2 * m)
 
         self._clock = QElapsedTimer()
@@ -194,71 +183,39 @@ class AutopilotToast(QWidget):
         self._timer.timeout.connect(self._tick)
 
     @staticmethod
-    def _chip(name: str, dot: str, *, strong: bool) -> QLabel:
-        from html import escape
-
-        lbl = QLabel(f"<span style='color:{dot}'>●</span>&nbsp;<b>{escape(_elide(name, 22))}</b>")
-        lbl.setToolTip(name)
+    def _chip(name: str, dot: str, *, strong: bool) -> QFrame:
+        chip = QFrame()
+        chip.setObjectName("RouteChip")
+        chip.setToolTip(name)
         if strong:
             css = (f"color:{INK}; background: rgba(233,120,81,0.16); border: 1px solid rgba(233,120,81,0.60);")
         else:
             css = (f"color:{MUTED}; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);")
-        lbl.setStyleSheet(css + " border-radius: 12px; padding: 4px 11px; font-size: 12px;")
-        return lbl
+        chip.setStyleSheet(f"QFrame#RouteChip {{ {css} border-radius: 12px; }}")
+        row = QHBoxLayout(chip)
+        row.setContentsMargins(10, 4, 11, 4)
+        row.setSpacing(6)
+        mark = QLabel()           # a painted dot, not "●" (the app font lacks it, see glass.CloseButton)
+        mark.setFixedSize(8, 8)
+        mark.setStyleSheet(f"background:{dot}; border-radius:4px; border:none;")
+        row.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
+        text = QLabel(_elide(name, 22))
+        text.setStyleSheet(f"color:{INK if strong else MUTED}; font-size:12px; font-weight:700;"
+                           " background:transparent; border:none;")
+        row.addWidget(text)
+        return chip
 
     # --- glass ---------------------------------------------------------------- #
     def _grab_backdrop(self) -> None:
-        """What is on screen behind the card, blurred. Taken once before it shows (the card is small
+        """What is on screen behind the card, frosted. Taken once before it shows (the card is small
         and short-lived, so a still frame reads as glass)."""
-        screen = QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
-        if screen is None:
-            return
-        origin = screen.geometry().topLeft()
-        g = self.geometry()
-        try:
-            shot = screen.grabWindow(0, g.x() - origin.x(), g.y() - origin.y(), g.width(), g.height())
-        except Exception:
-            shot = None
-        if shot is not None and not shot.isNull():
-            self._backdrop = _blurred(shot)
+        self._backdrop = glass.grab_backdrop(self) or self._backdrop
 
     def paintEvent(self, event) -> None:
-        from PySide6.QtGui import QLinearGradient, QPainterPath
-
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         m = self.SHADOW
-        card = QRectF(self.rect()).adjusted(m, m, -m, -m)
-        for i in range(m, 0, -2):                               # soft shadow
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(0, 0, 0, int(28 * (1 - i / m)) + 4))
-            p.drawRoundedRect(card.adjusted(-i, -i + 3, i, i + 3), self.RADIUS + i, self.RADIUS + i)
-        path = QPainterPath()
-        path.addRoundedRect(card, self.RADIUS, self.RADIUS)
-        p.save()
-        p.setClipPath(path)
-        if self._backdrop is not None:
-            p.drawPixmap(0, 0, self._backdrop)
-            p.fillPath(path, QColor(16, 13, 14, 178))           # smoked tint over the frosted desktop
-        else:
-            p.fillPath(path, QColor(21, 18, 20, 240))
-        sheen = QLinearGradient(card.topLeft(), card.bottomLeft())
-        sheen.setColorAt(0.0, QColor(255, 255, 255, 22))
-        sheen.setColorAt(0.35, QColor(255, 255, 255, 4))
-        sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-        p.fillPath(path, sheen)
-        glow = QLinearGradient(card.topLeft(), card.topLeft() + QPoint(0, 40))
-        glow.setColorAt(0.0, QColor(233, 120, 81, 40))
-        glow.setColorAt(1.0, QColor(233, 120, 81, 0))
-        p.fillPath(path, glow)
-        p.restore()
-        rim = QLinearGradient(card.topLeft(), card.bottomLeft())
-        rim.setColorAt(0.0, QColor(240, 160, 120, 170))
-        rim.setColorAt(0.5, QColor(244, 230, 210, 46))
-        rim.setColorAt(1.0, QColor(244, 230, 210, 26))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(rim, 1.0))
-        p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), self.RADIUS, self.RADIUS)
+        glass.paint_glass(p, QRectF(self.rect()).adjusted(m, m, -m, -m), self.RADIUS,
+                          backdrop=self._backdrop, shadow=m)
         p.end()
 
     # --- show / leave ----------------------------------------------------------- #
@@ -385,6 +342,7 @@ class _Worker(QObject):
 # --- Desktop setup sync -------------------------------------------------------- #
 class SyncSetupDialog(motion_fx.FxDialog, QDialog):
     """Copy one account's MCP servers and Desktop extensions to other accounts (add-only)."""
+    GLASS_ICON = "sync"
 
     def __init__(self, snapshots, parent: QWidget | None = None):
         super().__init__(parent)
@@ -397,8 +355,9 @@ class SyncSetupDialog(motion_fx.FxDialog, QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 14)
         lay.setSpacing(10)
-        lay.addWidget(_title(tr('انسخ خوادم MCP والإضافات مرة واحدة')))
-        lay.addWidget(_muted(tr('الإضافة فقط: ما في الحساب الهدف يبقى كما هو. إعدادات Claude Code (CLAUDE.md والمهارات والإعدادات) مشتركة أصلاً بين كل الحسابات.')))
+        head = _title(tr('انسخ خوادم MCP والإضافات مرة واحدة'))
+        head.setToolTip(tr('الإضافة فقط: ما في الحساب الهدف يبقى كما هو. إعدادات Claude Code (CLAUDE.md والمهارات والإعدادات) مشتركة أصلاً بين كل الحسابات.'))
+        lay.addWidget(head)
 
         src_row = QHBoxLayout()
         src_row.addWidget(QLabel(tr('من الحساب:')))
@@ -412,6 +371,7 @@ class SyncSetupDialog(motion_fx.FxDialog, QDialog):
         lay.addWidget(self.summary)
         lay.addWidget(QLabel(tr('إلى الحسابات:')))
         self.targets = QListWidget()
+        glass.empty_hint(self.targets, tr('لا حسابات أخرى للمزامنة إليها.'))
         lay.addWidget(self.targets, 1)
 
         bottom = QHBoxLayout()
@@ -420,10 +380,12 @@ class SyncSetupDialog(motion_fx.FxDialog, QDialog):
         close.clicked.connect(self.reject)
         self.go = _button(tr('مزامنة'), primary=True)
         self.go.clicked.connect(self._on_sync)
+        self.targets.itemChanged.connect(lambda _item: self._update_go())
         bottom.addWidget(close)
         bottom.addWidget(self.go)
         lay.addLayout(bottom)
         self._fill()
+        self._update_go()
 
     def _setup_text(self, snap) -> str:
         setup = feats.desktop_setup(snap.userdata_dir)
@@ -450,6 +412,14 @@ class SyncSetupDialog(motion_fx.FxDialog, QDialog):
             item.setFlags(flags)
             item.setCheckState(Qt.CheckState.Unchecked if busy else Qt.CheckState.Checked)
             self.targets.addItem(item)
+        self._update_go()
+
+    def _update_go(self) -> None:
+        """«مزامنة» only when there is a source and at least one account ticked to copy to."""
+        if not hasattr(self, "go"):
+            return
+        ticked = any(self.targets.item(i).checkState() == Qt.CheckState.Checked for i in range(self.targets.count()))
+        self.go.setEnabled(self.source.currentData() is not None and ticked)
 
     def _on_sync(self) -> None:
         import studio_ui
@@ -485,6 +455,7 @@ class SyncSetupDialog(motion_fx.FxDialog, QDialog):
 # --- work modes ------------------------------------------------------------------ #
 class WorkModesDialog(motion_fx.FxDialog, QDialog):
     """Named groups of accounts ("Work" = MAX + TEAM) that open together."""
+    GLASS_ICON = "modes"
 
     def __init__(self, snapshots, opener, parent: QWidget | None = None):
         super().__init__(parent)
@@ -498,13 +469,34 @@ class WorkModesDialog(motion_fx.FxDialog, QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 14)
         lay.setSpacing(10)
-        lay.addWidget(_title(tr('افتح مجموعة حسابات بضغطة')))
-        lay.addWidget(_muted(tr('مثلاً «العمل» يفتح MAX وTEAM معاً، و«شخصي» يفتح الرئيسي فقط.')))
+        lay.addWidget(_muted(tr('افتح مجموعة حسابات بضغطة')))
+        self.empty = QFrame()                          # shown until the first mode is saved
+        self.empty.setObjectName("EmptyCard")
+        self.empty.setStyleSheet("QFrame#EmptyCard { border: 1px dashed rgba(216,185,138,0.30); border-radius: 16px;"
+                                 " background: rgba(255,255,255,0.025); }")
+        ecol = QVBoxLayout(self.empty)
+        ecol.setContentsMargins(20, 18, 20, 18)
+        ecol.setSpacing(6)
+        orb = QLabel()
+        orb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pix = studio_widgets.load_asset_pixmap("relay_orb.png", 40)
+        if pix is not None:
+            orb.setPixmap(pix)
+        ecol.addWidget(orb)
+        head = _title(tr('أنشئ أول وضع'))
+        head.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ecol.addWidget(head)
+        example = _muted(tr('مثلاً «العمل» يفتح MAX وTEAM معاً، و«شخصي» يفتح الرئيسي فقط.'))
+        example.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ecol.addWidget(example)
+        lay.addWidget(self.empty)
         self.modes = QListWidget()
         self.modes.setMaximumHeight(130)
         self.modes.currentItemChanged.connect(self._load)
         lay.addWidget(self.modes)
-        mrow = QHBoxLayout()
+        self.mode_row = QWidget()
+        mrow = QHBoxLayout(self.mode_row)
+        mrow.setContentsMargins(0, 0, 0, 0)
         self.open_btn = _button(tr('فتح الوضع'), primary=True)
         self.open_btn.clicked.connect(self._on_open)
         self.del_btn = _button(tr('حذف'))
@@ -512,23 +504,44 @@ class WorkModesDialog(motion_fx.FxDialog, QDialog):
         mrow.addWidget(self.open_btn)
         mrow.addWidget(self.del_btn)
         mrow.addStretch(1)
-        lay.addLayout(mrow)
+        lay.addWidget(self.mode_row)
 
+        lay.addSpacing(4)
         lay.addWidget(QLabel(tr('اسم الوضع:')))
         self.name = QLineEdit()
         self.name.setPlaceholderText(tr('مثلاً: العمل'))
         self.name.setMaxLength(30)
         lay.addWidget(self.name)
-        self.accounts = QListWidget()
+        lay.addWidget(QLabel(tr('الحسابات التي يفتحها')))
+        self.chips: dict[str, QPushButton] = {}         # one toggle chip per account, in its own colour
+        grid_host = QWidget()
+        chip_grid = QGridLayout(grid_host)
+        chip_grid.setContentsMargins(0, 0, 0, 0)
+        chip_grid.setSpacing(8)
         running = {s.key for s in snapshots if s.running}
-        for snap in snapshots:
-            item = QListWidgetItem(studio_ui._account_icon(snap, 16), snap.display_name)
-            item.setData(Qt.ItemDataRole.UserRole, snap.key)
-            item.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
-            item.setCheckState(Qt.CheckState.Checked if snap.key in running else Qt.CheckState.Unchecked)
-            self.accounts.addItem(item)
-        self.accounts.setMinimumHeight(min(max(len(snapshots), 2), 5) * 38 + 12)   # up to 5 rows visible
-        lay.addWidget(self.accounts, 1)
+        for i, snap in enumerate(snapshots):
+            chip = QPushButton(snap.display_name)
+            chip.setObjectName("AccountChip")
+            chip.setCheckable(True)
+            chip.setChecked(snap.key in running)
+
+            def _mark(on: bool, chip=chip, snap=snap) -> None:
+                chip.setIcon(svg_icons.svg_icon("check", "#F7E6CB", 16) if on else studio_ui._account_icon(snap, 18))
+
+            chip.toggled.connect(_mark)
+            _mark(chip.isChecked())
+            chip.setCursor(Qt.CursorShape.PointingHandCursor)
+            chip.setStyleSheet(
+                "QPushButton#AccountChip { border-image: none; border-radius: 16px; padding: 7px 14px; margin: 0;"
+                " background: rgba(255,255,255,0.02); border: 1px solid rgba(255,242,224,0.10); color: #8F877D; }"
+                "QPushButton#AccountChip:hover { border-color: rgba(255,242,224,0.26); }"
+                "QPushButton#AccountChip:checked { background: rgba(216,184,138,0.26); font-weight: 700;"
+                " border: 1px solid rgba(232,200,150,0.95); color: #FFF1DC; }")
+            chip.setProperty("key", snap.key)
+            self.chips[snap.key] = chip
+            chip_grid.addWidget(chip, i // 3, i % 3)
+        lay.addWidget(grid_host)
+        lay.addStretch(1)
         bottom = QHBoxLayout()
         bottom.addStretch(1)
         close = _button(tr('إغلاق'))
@@ -550,8 +563,13 @@ class WorkModesDialog(motion_fx.FxDialog, QDialog):
             if name == select:
                 self.modes.setCurrentItem(item)
         has = self.modes.count() > 0
-        self.open_btn.setEnabled(has)
-        self.del_btn.setEnabled(has)
+        first = has and self.modes.isHidden() and self.isVisible()     # the first mode was just saved
+        self.empty.setVisible(not has)
+        self.modes.setVisible(has)
+        self.mode_row.setVisible(has)
+        if first:
+            motion_fx.fade_in(self.modes, 260)
+            motion_fx.fade_in(self.mode_row, 260)
 
     def _current(self) -> str:
         item = self.modes.currentItem()
@@ -563,15 +581,13 @@ class WorkModesDialog(motion_fx.FxDialog, QDialog):
         if not name:
             return
         self.name.setText(name)
-        for i in range(self.accounts.count()):
-            it = self.accounts.item(i)
-            it.setCheckState(Qt.CheckState.Checked if it.data(Qt.ItemDataRole.UserRole) in keys else Qt.CheckState.Unchecked)
+        for key, chip in self.chips.items():
+            chip.setChecked(key in keys)
 
     def _on_save(self) -> None:
         import studio_ui
 
-        keys = [self.accounts.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.accounts.count())
-                if self.accounts.item(i).checkState() == Qt.CheckState.Checked]
+        keys = [key for key, chip in self.chips.items() if chip.isChecked()]
         try:
             name = feats.save_work_mode(self.name.text(), keys)
         except ValueError:
@@ -595,6 +611,7 @@ class WorkModesDialog(motion_fx.FxDialog, QDialog):
 # --- conversation search ------------------------------------------------------- #
 class ConversationSearchDialog(motion_fx.FxDialog, QDialog):
     """Find a conversation in any account by a word in it, then move it or open its account."""
+    GLASS_ICON = "search"
 
     def __init__(self, win, parent: QWidget | None = None):
         super().__init__(parent or win)
@@ -609,10 +626,10 @@ class ConversationSearchDialog(motion_fx.FxDialog, QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 14)
         lay.setSpacing(10)
-        lay.addWidget(_title(tr('ابحث في كل الحسابات مرة واحدة')))
         row = QHBoxLayout()
         self.query = QLineEdit()
         self.query.setPlaceholderText(tr('مثلاً: صفحة الدفع'))
+        self.query.setToolTip(tr('ابحث في كل الحسابات مرة واحدة'))
         self.query.returnPressed.connect(self._on_search)
         row.addWidget(self.query, 1)
         self.deep = QCheckBox(tr('داخل نص المحادثات'))
@@ -628,6 +645,7 @@ class ConversationSearchDialog(motion_fx.FxDialog, QDialog):
         self.bar.hide()
         lay.addWidget(self.bar)
         self.table = QTableWidget(0, 4)
+        glass.empty_hint(self.table, tr('اكتب كلمة واضغط «بحث».'))
         self.table.setHorizontalHeaderLabels([tr('الجلسة'), tr('الحساب'), tr('المشروع'), tr('المقطع')])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -792,8 +810,60 @@ class PinDialog(motion_fx.FxDialog, QDialog):
 
 
 # --- welcome guide ------------------------------------------------------------------ #
+class _GuideArt(QWidget):
+    """One picture of the welcome guide (assets/guide/<name>.png), fitted into a fixed slot.
+
+    The PNGs are glow on transparency, so they sit on the glass. A picture that shows movement is
+    drawn for one reading direction (``drawn_for`` "rtl" or "ltr") and flipped for the other, so
+    the movement always follows the text. The file is read when its page is first painted and
+    only the scaled copy is kept (the full one would hold ~1.4 MB per picture). A missing file
+    hides the slot instead of leaving a hole."""
+
+    def __init__(self, name: str, height: int, *, drawn_for: str = "", parent: QWidget | None = None):
+        super().__init__(parent)
+        self._path = studio_widgets.ASSETS_DIR / "guide" / f"{name}.png"
+        self._flip = bool(drawn_for) and (drawn_for == "rtl") != i18n.is_rtl()
+        self._pix: QPixmap | None = None
+        self.setFixedHeight(height)
+        if not self._path.is_file():
+            self.hide()
+
+    def picture(self, size) -> QPixmap:
+        """The picture fitted into ``size`` device pixels (null if the file is missing or broken)."""
+        src = QPixmap(str(self._path))
+        if src.isNull():
+            return src
+        pix = src.scaled(size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        return pix.transformed(QTransform().scale(-1, 1)) if self._flip else pix
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        dpr = self.devicePixelRatioF()
+        want = self.size() * dpr
+        if self._pix is None or (self._pix.width() < want.width() - 1 and self._pix.height() < want.height() - 1):
+            self._pix = self.picture(want)
+            self._pix.setDevicePixelRatio(dpr)
+        if self._pix.isNull():
+            return
+        w, h = self._pix.width() / dpr, self._pix.height() / dpr
+        p = QPainter(self)
+        p.drawPixmap(int((self.width() - w) / 2), int((self.height() - h) / 2), self._pix)
+        p.end()
+
+
+def _body(text: str, colour: str = "#C7BDB0") -> QLabel:
+    """Guide text: 13 px with room between the lines, so a paragraph reads at a glance."""
+    lbl = QLabel(f'<div style="line-height:145%;">{html.escape(text)}</div>')
+    lbl.setTextFormat(Qt.TextFormat.RichText)
+    lbl.setWordWrap(True)
+    lbl.setStyleSheet(f"color:{colour}; font-size:13px;")
+    return lbl
+
+
 class WelcomeGuide(motion_fx.FxDialog, QDialog):
-    """Three short steps on first run: what the app does, add accounts, choose the automation."""
+    """Four short steps on first run: what the app does, add accounts, read the limits and move,
+    choose the automation. Every step can be skipped; skipping counts as seen."""
+
+    PAGES = 4
 
     def __init__(self, win, parent: QWidget | None = None):
         super().__init__(parent or win)
@@ -801,64 +871,88 @@ class WelcomeGuide(motion_fx.FxDialog, QDialog):
 
         self._win = win
         self.setWindowTitle(studio_core.APP_NAME)
-        self.setMinimumSize(620, 460)
+        # fits a 1366x768 laptop at 125% (about 576 px of free height): smaller pictures there
+        screen = self.screen() or QApplication.primaryScreen()
+        avail = screen.availableGeometry() if screen else None
+        roomy = avail is None or avail.height() >= 660
+        art_h, auto_h = (200, 150) if roomy else (160, 120)
+        self.setMinimumSize(600, 500)
+        if avail is not None:
+            self.resize(min(660, avail.width() - 40), min(580, avail.height() - 40))
         self.setLayoutDirection(i18n.qt_direction())
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(22, 18, 22, 16)
+        lay.setContentsMargins(26, 18, 26, 16)
         self.pages = QStackedWidget()
         lay.addWidget(self.pages, 1)
+        start = Qt.AlignmentFlag.AlignLeft          # Qt mirrors it to the right in RTL
+
+        def page() -> QVBoxLayout:
+            w = QWidget()
+            v = QVBoxLayout(w)
+            v.setContentsMargins(0, 0, 0, 0)
+            v.setSpacing(10)
+            self.pages.addWidget(w)
+            return v
 
         # 1 · welcome
-        p1 = QWidget()
-        v = QVBoxLayout(p1)
-        v.setSpacing(12)
+        v = page()
+        v.addStretch(1)
         art = QLabel()
-        pix = studio_widgets.load_asset_pixmap("studio_emblem.png", 110)
+        pix = studio_widgets.load_asset_pixmap("studio_emblem.png", 104)
         if pix is not None:
             art.setPixmap(pix)
         art.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(art)
-        head = _title(tr('أهلاً بك في Cladx Switcher'), 20)
+        v.addSpacing(4)
+        head = _title(tr('أهلاً بك في Cladx Switcher'), 21)
         head.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(head)
-        v.addWidget(_muted(tr('شغّل كل حسابات Claude Desktop معاً: Pro وMax وTeam وغيرها، كل حساب في نافذة معزولة. ترى رصيد كل حساب، وتنتقل للأنسب بضغطة، وإذا امتلأ حساب تكمل جلستك في غيره من حيث وقفت.')))
+        intro = _body(tr('شغّل كل حسابات Claude Desktop معاً: Pro وMax وTeam وغيرها، كل حساب في نافذة معزولة. ترى رصيد كل حساب، وتنتقل للأنسب بضغطة، وإذا امتلأ حساب تكمل جلستك في غيره من حيث وقفت.'))
+        intro.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        v.addWidget(intro)
+        v.addSpacing(8)
         lang_row = QHBoxLayout()
+        lang_row.addStretch(1)
         lang_row.addWidget(QLabel(tr('اللغة')))
-        self.lang = QComboBox()
-        for code in i18n.LANGS:
-            self.lang.addItem(i18n.LANG_NAMES[code], code)
-        self.lang.setCurrentIndex(max(0, self.lang.findData(i18n.current())))
+        self.lang = studio_widgets.language_combo()
+        self.lang.setMinimumWidth(200)
         self.lang.currentIndexChanged.connect(self._on_language)
-        lang_row.addWidget(self.lang, 1)
+        lang_row.addWidget(self.lang)
+        lang_row.addStretch(1)
         v.addLayout(lang_row)
-        v.addStretch(1)
-        self.pages.addWidget(p1)
+        v.addStretch(2)
 
         # 2 · accounts
-        p2 = QWidget()
-        v = QVBoxLayout(p2)
-        v.setSpacing(12)
+        v = page()
+        v.addWidget(_GuideArt("accounts", art_h))
         v.addWidget(_title(tr('أضف حساباتك'), 18))
-        v.addWidget(_muted(tr('حسابك الحالي هو «الرئيسي» ويبقى محمياً. أضف كل حساب آخر مرة واحدة، وسجّل دخوله في نافذته. لا خروج، ولا تعارض، ولا مشاركة لبيانات الدخول بين الحسابات.')))
+        v.addWidget(_body(tr('حسابك الحالي هو «الرئيسي» ويبقى محمياً. أضف كل حساب آخر مرة واحدة، وسجّل دخوله في نافذته. لا خروج، ولا تعارض، ولا مشاركة لبيانات الدخول بين الحسابات.')))
         add = _button(tr('إضافة حساب'), primary=True)
         add.clicked.connect(lambda: getattr(self._win, "_on_add_account", lambda: None)())
-        v.addWidget(add, 0, Qt.AlignmentFlag.AlignLeft if not i18n.is_rtl() else Qt.AlignmentFlag.AlignRight)
+        v.addWidget(add, 0, start)
         v.addWidget(_muted(tr('بعد إضافة الحسابات، «مزامنة الإعداد» في قائمة الأدوات تنسخ خوادم MCP والإضافات إليها.')))
         v.addStretch(1)
-        self.pages.addWidget(p2)
 
-        # 3 · automation
-        p3 = QWidget()
-        v = QVBoxLayout(p3)
-        v.setSpacing(12)
+        # 3 · limits and moving a session
+        v = page()
+        v.addWidget(_GuideArt("relay", art_h, drawn_for="rtl"))
+        v.addWidget(_title(tr('اعرف متى ينفد الحد، وانتقل قبله'), 18))
+        v.addWidget(_body(tr('في بطاقة كل حساب حلقتان: حد الـ 5 ساعات والحد الأسبوعي. الأخضر يعني أن المتبقي كثير، والبرتقالي أنه يقل، والأحمر أن الحد قارب على الامتلاء.')))
+        v.addWidget(_body(tr('الشريط أعلى النافذة يرشّح دائماً الحساب صاحب أكبر رصيد، و«الانتقال إلى…» يفتح نافذته. وإذا توقفت جلسة Claude Code عند الحد، ينقلها التطبيق إلى حساب فيه رصيد لتكمل من حيث وقفت.')))
+        v.addStretch(1)
+
+        # 4 · automation
+        v = page()
+        v.addWidget(_GuideArt("auto", auto_h, drawn_for="ltr"))
         v.addWidget(_title(tr('اختر مستوى الأتمتة'), 18))
-        v.addWidget(QLabel(tr('عند توقف جلسة عند الحد')))
+        v.addWidget(_body(tr('عند توقف جلسة عند الحد'), SOFT))
         self.autopilot = QComboBox()
         for label, data in ((tr('اسألني بنافذة صغيرة'), "ask"), (tr('انقلها تلقائياً بعد عدّ تنازلي'), "auto"),
                             (tr('لا تفعل شيئاً'), "off")):
             self.autopilot.addItem(label, data)
         self.autopilot.setCurrentIndex(max(0, self.autopilot.findData(feats.autopilot_mode())))
         v.addWidget(self.autopilot)
+        v.addSpacing(4)
         self.hotkeys = QCheckBox(tr('اختصارات من أي مكان (Ctrl+Alt+1…9، و0 للأنسب، وR لنقل جلستك الحالية)'))
         self.hotkeys.setChecked(bool(studio_core.get_studio_pref("global_hotkeys", True)))
         v.addWidget(self.hotkeys)
@@ -866,16 +960,22 @@ class WelcomeGuide(motion_fx.FxDialog, QDialog):
         self.autostart.setChecked(updates.autostart_enabled())
         v.addWidget(self.autostart)
         v.addStretch(1)
-        self.pages.addWidget(p3)
 
         nav = QHBoxLayout()
-        self.dots = motion_fx.PageDots(3, CHAMPAGNE)
+        nav.setSpacing(8)
+        self.dots = motion_fx.PageDots(self.PAGES, CHAMPAGNE)
         nav.addWidget(self.dots, 0, Qt.AlignmentFlag.AlignVCenter)
         nav.addStretch(1)
+        self.skip = _button(tr('تخطي'))
+        self.skip.setObjectName("GhostBtn")
+        self.skip.setToolTip(tr('يمكنك فتحه لاحقاً من «دليل البداية» في قائمة الأدوات'))
+        self.skip.clicked.connect(self.reject)
         self.back = _button(tr('رجوع'))
         self.back.clicked.connect(lambda: self._go(-1))
         self.next = _button(tr('التالي'), primary=True)
         self.next.clicked.connect(lambda: self._go(1))
+        self.next.setDefault(True)
+        nav.addWidget(self.skip)
         nav.addWidget(self.back)
         nav.addWidget(self.next)
         lay.addLayout(nav)
@@ -891,13 +991,16 @@ class WelcomeGuide(motion_fx.FxDialog, QDialog):
         self.pages.setCurrentIndex(idx)
         if idx != before:
             motion_fx.slide_in(self.pages.currentWidget(), forward=idx > before, distance=40)
-        self.back.setEnabled(idx > 0)
-        self.next.setText(tr('ابدأ') if idx == self.pages.count() - 1 else tr('التالي'))
+        last = idx == self.pages.count() - 1
+        self.back.setVisible(idx > 0)
+        self.skip.setVisible(not last)
+        self.next.setText(tr('ابدأ') if last else tr('التالي'))
         self.dots.set_current(idx)
+        self.next.setFocus()
 
     def _on_language(self, _i: int) -> None:
         code = self.lang.currentData()
-        if code != i18n.current() and hasattr(self._win, "apply_language"):
+        if code and code != i18n.current() and hasattr(self._win, "apply_language"):
             self._win.apply_language(code)
             self.done(2)                 # reopened by the caller in the new language
 

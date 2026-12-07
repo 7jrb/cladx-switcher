@@ -1,0 +1,9 @@
+[
+  {
+    "name": "what-isolated-accounts",
+    "section": "#what (What is Cladx Switcher?)",
+    "attach": ["docs/images/screenshot-main.jpg", "assets/guide/accounts.png"],
+    "prompt": "Create an image. A wide 16:9 hero-style illustration for the website of a dark Windows desktop app called Cladx Switcher, matching the attached screenshots exactly in material, palette and lighting: polished obsidian-black frosted glass panels with a thin lit top edge, warm copper/ember rim light (#A5563A to #E97851), champagne-gold highlights (#D8B98A), soft premium 3D render, cinematic. Subject: six rounded frosted-glass app windows, like the account cards in the attached screenshot, floating in a gentle shallow arc in dark space, all open at the same time. Each window is sealed and clearly separate from the others, with its own thin glowing outline and its own soft inner glow colour: ember orange, red, violet, blue, green and silver. Each window shows only one or two glowing circular progress rings (no numbers). The window on the far left, slightly in front, carries a small champagne-gold shield emblem, showing it is protected. No cables or links between the windows: they are isolated. Background: very dark warm charcoal (#0B090B) with a faint ember haze low in the frame and a soft reflective floor; no frame, no border. Absolutely no text, letters, numbers, percentages, logos, UI labels or watermarks.",
+    "out": "docs/img/generated/what-isolated-accounts.png"
+  }
+]

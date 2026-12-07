@@ -263,13 +263,49 @@ def _downscale(img: QImage, size: int) -> QImage:
     return img.scaled(size, size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
 
-def generate_profile_icon(name: str, color_hex: str | None, out_path: Path, theme: str | None = None) -> Path:
+PICTURE_SIZE = 256
+
+
+def make_picture_tile(source: Path, out_path: Path, size: int = PICTURE_SIZE) -> Path:
+    """An account's own picture as a tile like the theme ones: the middle square of `source`,
+    with the same margin and rounded corners, saved as a PNG. ValueError when it is not a picture,
+    OSError when it cannot be written."""
+    img = QImage(str(source))
+    if img.isNull() or img.width() < 8 or img.height() < 8:
+        raise ValueError(f"not a picture: {source.name}")
+    side = min(img.width(), img.height())
+    img = img.copy((img.width() - side) // 2, (img.height() - side) // 2, side, side)
+    img = img.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    margin = round(size * 0.05)
+    inner = size - 2 * margin
+    canvas = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+    canvas.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(canvas)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+    clip = QPainterPath()
+    clip.addRoundedRect(margin, margin, inner, inner, inner * 0.23, inner * 0.23)
+    painter.setClipPath(clip)
+    painter.drawImage(margin, margin, _downscale(img, inner) if side > inner else
+                      img.scaled(inner, inner, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                 Qt.TransformationMode.SmoothTransformation))
+    painter.end()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_suffix(".tmp.png")
+    if not canvas.save(str(tmp), "PNG"):
+        raise OSError(f"could not write {tmp}")
+    os.replace(tmp, out_path)
+    return out_path
+
+
+def generate_profile_icon(name: str, color_hex: str | None, out_path: Path, theme: str | None = None,
+                          art: Path | None = None) -> Path:
     """Create a profile's .ico without modifying Claude's files.
 
-    With `theme` (and its art present) the icon is that themed Claude tile; otherwise a
-    coloured tile with the Claude mark (or the name's first letter).
+    With `art` (the account's own picture) or `theme` (and its art present) the icon is that
+    tile; otherwise a coloured tile with the Claude mark (or the name's first letter).
     """
-    art = theme_png(theme) if theme else None
+    art = art or (theme_png(theme) if theme else None)
     source = QImage(str(art)) if art else QImage()
     if not source.isNull():
         from PySide6.QtCore import QBuffer, QIODevice

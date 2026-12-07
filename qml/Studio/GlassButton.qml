@@ -15,6 +15,7 @@ Item {
     property bool spinning: false         // rotates the icon (refresh in progress)
     property bool forceHover: false       // design comparison renders
     property bool forcePressed: false
+    property string tip: ""               // its name, shown under it after a short hover (icon-only buttons)
     signal clicked()
     readonly property bool down: (ma.pressed || forcePressed) && enabledState
     readonly property bool hov: (ma.containsMouse || forceHover) && enabledState && !down
@@ -68,5 +69,11 @@ Item {
         Text { visible: b.text !== ""; text: b.text; color: b.fg; font.pixelSize: Math.round(b.height * 0.32); font.weight: Font.DemiBold; font.family: Theme.text; anchors.verticalCenter: parent.verticalCenter }
         Rectangle { visible: b.placeholder > 0; width: b.placeholder; height: Math.max(2, b.height * 0.06); radius: height / 2; color: b.fg; anchors.verticalCenter: parent.verticalCenter }
     }
-    MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: b.enabledState; cursorShape: Qt.PointingHandCursor; onClicked: { if (Theme.motion) clickFx.restart(); b.clicked() } }
+    MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: b.enabledState; cursorShape: Qt.PointingHandCursor
+                onClicked: { b.hideTip(); if (Theme.motion) clickFx.restart(); b.clicked() }
+                onContainsMouseChanged: if (containsMouse && b.tip !== "") tipTimer.restart(); else b.hideTip() }
+    Timer { id: tipTimer; interval: 550
+            onTriggered: if (ma.containsMouse && typeof studio !== "undefined") {
+                const p = b.mapToGlobal(b.width / 2, b.height + 4); studio.showTip(b.tip, p.x, p.y) } }
+    function hideTip() { tipTimer.stop(); if (b.tip !== "" && typeof studio !== "undefined") studio.hideTip() }
 }

@@ -9,3 +9,4 @@ Icon 1.0 Icon.qml
 Frame 1.0 Frame.qml
 EmptyCard 1.0 EmptyCard.qml
 Switch 1.0 Switch.qml
+FadeText 1.0 FadeText.qml

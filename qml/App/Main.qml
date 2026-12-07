@@ -28,9 +28,15 @@ Rectangle {
         for (let i = 0; same && i < list.length; i++)
             same = cardModel.get(i).key === (list[i].empty ? "__empty" : list[i].key)
         if (!same) {
+            // a card whose key was not there before (an account just added) arrives like at start-up
+            const known = {}
+            for (let i = 0; i < cardModel.count; i++) known[cardModel.get(i).key] = true
+            const first = cardModel.count === 0
             cardModel.clear()
-            for (let i = 0; i < list.length; i++)
-                cardModel.append({ key: list[i].empty ? "__empty" : list[i].key, json: JSON.stringify(list[i]) })
+            for (let i = 0; i < list.length; i++) {
+                const key = list[i].empty ? "__empty" : list[i].key
+                cardModel.append({ key: key, json: JSON.stringify(list[i]), fresh: !first && !known[key] })
+            }
             return
         }
         for (let i = 0; i < list.length; i++) {
@@ -39,7 +45,16 @@ Rectangle {
         }
     }
     onCardsChanged: syncCards()
-    Component.onCompleted: syncCards()
+    // a language switch mirrors the whole layout: let it settle in with a short fade, not a jump
+    property string shownLang: ""
+    readonly property string langNow: studio.lang
+    onLangNowChanged: {
+        if (shownLang !== "" && shownLang !== langNow && Theme.motion) langFade.restart()
+        shownLang = langNow
+    }
+    NumberAnimation { id: langFade; targets: [header, banner, today, grid]; property: "opacity"; from: 0.25; to: 1
+                      duration: Theme.medium + 60; easing.type: Easing.OutCubic }
+    Component.onCompleted: { syncCards(); shownLang = studio.lang }
     Timer { running: !root.introDone && root.accounts.length > 0; interval: 900 + root.cards.length * Theme.stagger
             onTriggered: root.introDone = true }
 
@@ -82,12 +97,15 @@ Rectangle {
         Row {
             anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
             spacing: 10; layoutDirection: Qt.LeftToRight
-            GlassButton { square: true; width: 50; height: 44; text: studio.langShort; onClicked: studio.toggleLanguage() }
+            GlassButton { square: true; width: 50; height: 44; text: studio.langShort; tip: root.t("اللغة"); onClicked: studio.toggleLanguage() }
             GlassButton { kind: "primary"; icon: "plus"; text: root.t("إضافة حساب"); height: 44; onClicked: studio.addAccount() }
-            GlassButton { icon: "sliders"; text: header.compact ? "" : root.t("أدوات"); square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toolsMenu() }
-            GlassButton { icon: "layers"; text: header.compact ? "" : root.t("الشريط العائم"); square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toggleFloating() }
-            GlassButton { icon: "relay"; text: header.compact ? "" : root.t("نقل الجلسات"); square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.openRelay() }
-            GlassButton { icon: "refresh"; text: root.t("تحديث الاستهلاك"); height: 44; spinning: studio.refreshing
+            GlassButton { icon: "search"; square: true; width: 50; height: 44; tip: root.t("أوامر سريعة  (Ctrl+K)")
+                          onClicked: studio.palette() }
+            GlassButton { icon: "sliders"; text: header.compact ? "" : root.t("أدوات"); tip: header.compact ? root.t("أدوات") : ""; square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toolsMenu() }
+            GlassButton { icon: "layers"; text: header.compact ? "" : root.t("الشريط العائم"); tip: header.compact ? root.t("الشريط العائم") : ""; square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toggleFloating() }
+            GlassButton { icon: "relay"; text: root.t("نقل الجلسات"); height: 44; onClicked: studio.openRelay() }
+            GlassButton { icon: "refresh"; text: header.compact ? "" : root.t("تحديث الاستهلاك"); tip: header.compact ? root.t("تحديث الاستهلاك") : ""
+                          square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; spinning: studio.refreshing
                           enabledState: !studio.refreshing; onClicked: studio.refresh() }
         }
     }
@@ -113,7 +131,7 @@ Rectangle {
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             source: studio.asset("vault_shield.png"); width: 30; height: 30; sourceSize: Qt.size(60, 60); smooth: true; mipmap: true
         }
-        Text {
+        FadeText {          // a new best account eases in instead of jumping
             anchors { right: shield.left; rightMargin: 10; left: bannerActions.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
             horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
             text: studio.bestText; color: "#E9D6B5"; font.pixelSize: 13; font.weight: Font.DemiBold
@@ -122,8 +140,17 @@ Rectangle {
             id: bannerActions
             anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 14; layoutDirection: Qt.LeftToRight
-            GlassButton { visible: studio.bestButton !== ""; kind: "primary"; icon: "zap"; text: studio.bestButton; height: 40
-                          onClicked: studio.switchBest() }
+            GlassButton {   // fades in when a better account appears; keeps its label while fading out
+                id: bestBtn
+                property string label: ""
+                readonly property bool wanted: studio.bestButton !== ""
+                Component.onCompleted: label = studio.bestButton
+                Connections { target: studio; function onChanged() { if (studio.bestButton !== "") bestBtn.label = studio.bestButton } }
+                opacity: wanted ? 1 : 0
+                visible: opacity > 0.01; enabledState: wanted
+                Behavior on opacity { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } }
+                kind: "primary"; icon: "zap"; text: label; height: 40
+                onClicked: studio.switchBest() }
             Row {
                 spacing: 8; anchors.verticalCenter: parent.verticalCenter; layoutDirection: Qt.LeftToRight
                 Switch { checked: studio.autoMinimize; anchors.verticalCenter: parent.verticalCenter; onToggled: v => studio.setAutoMinimize(v) }
@@ -132,10 +159,151 @@ Rectangle {
         }
     }
 
+    // ---- today: recent sessions to drag onto a card, and what renews in the next 24 hours ----
+    Item {
+        id: today
+        // a short window (a laptop screen) gives its height to the cards: this row is a shortcut,
+        // everything in it is also in the relay window and on the cards
+        readonly property bool wanted: root.accounts.length >= 2 && root.height >= 760
+                                       && (studio.sessions.length > 0 || studio.resets.length > 0 || studio.summary !== "")
+        anchors { top: banner.bottom; topMargin: wanted ? 10 : 0; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18 }
+        height: wanted ? 76 : 0
+        visible: wanted
+        Frame { anchors.fill: parent; fit: "unit"; name: "header" }       // quieter than the banner above it
+
+        Item {                                      // sessions: drag one onto an account card
+            id: sessBox
+            anchors { right: parent.right; rightMargin: 16; top: parent.top; bottom: parent.bottom }
+            width: Math.round(parent.width * 0.56)
+            Text {
+                id: sessCap
+                anchors { right: parent.right; left: parent.left; top: parent.top; topMargin: 8 }
+                horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                text: studio.sessions.length ? root.t("اسحب جلسة إلى بطاقة حساب لنقلها، أو اضغطها لخيارات النقل")
+                                             : root.t("لا جلسات Code حديثة")
+                color: Theme.inkMuted; font.pixelSize: 11
+            }
+            Row {
+                id: chips
+                anchors { right: parent.right; left: parent.left; top: sessCap.bottom; topMargin: 7 }
+                spacing: 8; layoutDirection: Qt.RightToLeft
+                readonly property int fit: Math.max(1, Math.min(studio.sessions.length, Math.floor((width + 8) / 158)))
+                readonly property int chipW: Math.min(230, Math.floor((width - 8 * (fit - 1)) / fit))
+                Repeater {
+                    model: studio.sessions.slice(0, chips.fit)
+                    delegate: Rectangle {
+                        id: chip
+                        required property var modelData
+                        width: chips.chipW; height: 30; radius: 15
+                        color: chipArea.containsMouse ? Qt.rgba(1, 0.95, 0.88, 0.11) : Qt.rgba(1, 0.95, 0.88, 0.05)
+                        border.color: chipArea.containsMouse ? Theme.rimHover : Theme.rim
+                        opacity: dragging ? 0.35 : 1
+                        Behavior on color { ColorAnimation { duration: Theme.fast } }
+                        readonly property bool dragging: chipArea.drag.active
+                        onDraggingChanged: {
+                            if (dragging) { studio.hideTip(); dragProxy.Drag.active = true }
+                            else { dragProxy.Drag.drop(); dragProxy.Drag.active = false }
+                        }
+                        Rectangle { id: chipDot; width: 8; height: 8; radius: 4; color: chip.modelData.color
+                                    anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter } }
+                        Text {
+                            anchors { right: chipDot.left; rightMargin: 7; left: parent.left; leftMargin: 11; verticalCenter: parent.verticalCenter }
+                            horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                            text: chip.modelData.title; color: Theme.inkSoft; font.pixelSize: 12
+                        }
+                        MouseArea {
+                            id: chipArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            drag.target: dragProxy
+                            drag.threshold: 6
+                            onPressed: {
+                                const p = chip.mapToItem(root, 0, 0)
+                                dragProxy.x = p.x; dragProxy.y = p.y; dragProxy.width = chip.width
+                                dragProxy.cli = chip.modelData.cli; dragProxy.title = chip.modelData.title
+                                dragProxy.dot = chip.modelData.color
+                            }
+                            onClicked: studio.openSession(chip.modelData.cli)
+                            onContainsMouseChanged: {
+                                if (containsMouse && !pressed) {
+                                    const p = chip.mapToGlobal(chip.width / 2, chip.height + 4)
+                                    studio.showTip(chip.modelData.title + "\n" + chip.modelData.account, p.x, p.y)
+                                } else studio.hideTip()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {                                 // hairline between the two halves
+            anchors { right: sessBox.left; rightMargin: 14; top: parent.top; bottom: parent.bottom; topMargin: 14; bottomMargin: 14 }
+            width: 1; color: Theme.rim
+        }
+
+        Item {                                      // renewals in the next 24 hours
+            id: timeBox
+            anchors { left: parent.left; leftMargin: 18; right: sessBox.left; rightMargin: 30; top: parent.top; bottom: parent.bottom }
+            Text {
+                id: leftCap
+                anchors { right: parent.right; left: parent.left; top: parent.top; topMargin: 8 }
+                horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                text: studio.summary !== "" ? studio.summary : root.t("التجديدات خلال 24 ساعة")
+                color: "#E9D6B5"; font.pixelSize: 11; font.weight: Font.DemiBold
+            }
+            Item {
+                id: track
+                anchors { left: parent.left; right: parent.right; top: leftCap.bottom; topMargin: 21 }
+                height: 4
+                Rectangle { anchors.fill: parent; radius: 2; color: Theme.track; opacity: 0.8 }
+                Repeater {
+                    model: studio.resets
+                    delegate: Item {
+                        id: mark
+                        required property var modelData
+                        // time runs from "now" at the reading start: right in Arabic, left in English
+                        x: (studio.rtl ? 1 - modelData.pos : modelData.pos) * track.width - width / 2
+                        y: -7; width: 18; height: 18
+                        Text {                      // which account, without hovering
+                            visible: mark.modelData.named
+                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: -2 }
+                            text: mark.modelData.short; color: Theme.inkSoft; font.pixelSize: 10
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: markArea.containsMouse ? 13 : 10; height: width; radius: width / 2
+                            color: mark.modelData.color; border.color: Theme.canvas; border.width: 2
+                            Behavior on width { NumberAnimation { duration: Theme.fast } }
+                        }
+                        MouseArea {
+                            id: markArea
+                            anchors.fill: parent; anchors.margins: -3
+                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: studio.openAccount(mark.modelData.key)
+                            onContainsMouseChanged: {
+                                if (containsMouse) {
+                                    const p = mark.mapToGlobal(mark.width / 2, mark.height + 4)
+                                    studio.showTip(mark.modelData.tip, p.x, p.y)
+                                } else studio.hideTip()
+                            }
+                        }
+                    }
+                }
+            }
+            Text { anchors { right: parent.right; top: track.bottom; topMargin: 8 }
+                   text: root.t("الآن"); color: Theme.inkFaint; font.pixelSize: 10 }
+            Text { anchors { horizontalCenter: track.horizontalCenter; top: track.bottom; topMargin: 8 }
+                   text: studio.resets.length ? "12h" : root.t("لا تجديد خلال 24 ساعة"); color: Theme.inkFaint; font.pixelSize: 10 }
+            Text { anchors { left: parent.left; top: track.bottom; topMargin: 8 }
+                   text: "24h"; color: Theme.inkFaint; font.pixelSize: 10 }
+        }
+    }
+
     // ---- cards grid ----
     GridView {
         id: grid
-        anchors { top: banner.bottom; topMargin: 14; bottom: footer.top; bottomMargin: 8; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18 }
+        anchors { top: today.bottom; topMargin: 14; bottom: footer.top; bottomMargin: 8; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18 }
         clip: true
         layoutDirection: Qt.RightToLeft
         readonly property int cols: Math.max(1, Math.min(3, Math.floor((width + 16) / (340 + 16))))
@@ -148,12 +316,65 @@ Rectangle {
             required property string key
             required property string json
             required property int index
+            required property bool fresh
             width: grid.cellWidth; height: grid.cellHeight
             Loader {
                 x: 8; y: 10; width: parent.width - 16; height: 430      // room above for the hover lift and glow
                 sourceComponent: cell.key === "__empty" ? emptyCard : accountCard
                 readonly property var acc: JSON.parse(cell.json)
                 readonly property int order: cell.index
+                readonly property bool fresh: cell.fresh
+            }
+            DropArea {                               // a session chip dropped here moves to this account
+                id: dropZone
+                anchors.fill: parent
+                keys: ["session"]
+                enabled: cell.key !== "__empty"
+                onDropped: drop => { drop.accept(); studio.dropSession(drop.source.cli, cell.key) }
+            }
+            Rectangle {
+                x: 8; y: 10; width: parent.width - 16; height: 430
+                radius: Theme.rCard; color: Qt.rgba(0.04, 0.03, 0.04, 0.55)
+                border.width: 3; border.color: Theme.emberRim
+                opacity: dropZone.containsDrag ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+                Rectangle {                          // below the middle: the dragged chip sits on the middle
+                    anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 120 }
+                    width: dropRow.implicitWidth + 32; height: 44; radius: 22
+                    color: Theme.glassTop; border.color: Theme.emberRim
+                    Row {
+                        id: dropRow
+                        anchors.centerIn: parent; spacing: 8
+                        Icon { name: "relay"; size: 16; color: Theme.ink; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: root.t("أفلت هنا لنقلها"); color: Theme.ink; font.pixelSize: 13; font.weight: Font.DemiBold
+                               anchors.verticalCenter: parent.verticalCenter }
+                    }
+                }
+            }
+            Rectangle {                              // a note about this card (a drop that moved nothing)
+                id: cardNote
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 96 }
+                width: Math.min(parent.width - 48, noteText.implicitWidth + 32); height: noteText.implicitHeight + 18
+                radius: 14; color: Theme.glassTop; border.color: Theme.rimBest
+                opacity: 0; visible: opacity > 0; z: 5
+                Text { id: noteText; anchors.centerIn: parent; width: parent.width - 32
+                       horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                       color: Theme.ink; font.pixelSize: 12 }
+                SequentialAnimation {
+                    id: noteShow
+                    NumberAnimation { target: cardNote; property: "opacity"; to: 1; duration: Theme.fast }
+                    PauseAnimation { duration: 3200 }
+                    NumberAnimation { target: cardNote; property: "opacity"; to: 0; duration: Theme.medium }
+                }
+                Connections {
+                    target: studio
+                    function onCardNote(key, text) {
+                        if (key !== cell.key) return
+                        noteText.text = text
+                        noteShow.restart()
+                    }
+                }
             }
         }
     }
@@ -161,9 +382,10 @@ Rectangle {
         id: accountCard
         AccountCard {
             acc: parent ? parent.acc : ({})
-            animateIn: !root.introDone
-            delay: (parent ? parent.order : 0) * Theme.stagger + Theme.stagger * 3
+            animateIn: !root.introDone || (parent ? parent.fresh : false)
+            delay: parent && parent.fresh && root.introDone ? 0 : (parent ? parent.order : 0) * Theme.stagger + Theme.stagger * 3
             memory: root.ringMemory
+            ringCaption: root.t("مستخدم")
             onOpenClicked: studio.openAccount(acc.key)
             onMoreClicked: studio.moreMenu(acc.key)
             onSignInClicked: studio.signIn(acc.key)
@@ -172,8 +394,28 @@ Rectangle {
     Component {
         id: emptyCard
         EmptyCard { art: studio.asset("empty_state.png"); onAddClicked: studio.addAccount()
+                    animateIn: Theme.motion && (!root.introDone || (parent ? parent.fresh : false))
+                    delay: root.introDone ? 0 : (parent ? parent.order : 0) * Theme.stagger + Theme.stagger * 3
                     title: root.t("أضف حسابك الثاني"); button: root.t("إضافة حساب")
                     body: root.t("كل حساب يُفتح في نسخة معزولة من Claude Desktop، ويبقى الرئيسي محمياً.") }
+    }
+
+    // the chip that follows the pointer while a session is dragged onto a card
+    Rectangle {
+        id: dragProxy
+        property string cli: ""
+        property string title: ""
+        property color dot: Theme.inkMuted
+        visible: Drag.active
+        z: 100; height: 30; radius: 15
+        color: Theme.glassTop; border.color: Theme.rimBest; border.width: 1
+        Drag.keys: ["session"]
+        Drag.hotSpot.x: width / 2; Drag.hotSpot.y: height / 2
+        Rectangle { id: proxyDot; width: 8; height: 8; radius: 4; color: dragProxy.dot
+                    anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter } }
+        Text { anchors { right: proxyDot.left; rightMargin: 7; left: parent.left; leftMargin: 11; verticalCenter: parent.verticalCenter }
+               horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+               text: dragProxy.title; color: Theme.ink; font.pixelSize: 12; font.weight: Font.DemiBold }
     }
 
     // ---- footer ----
@@ -181,8 +423,8 @@ Rectangle {
         id: footer
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 18; bottomMargin: 12 }
         height: 20
-        Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-               text: studio.status; color: "#B5AA9C"; font.pixelSize: 12 }
+        FadeText { anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                   text: studio.status; color: "#B5AA9C"; font.pixelSize: 12 }
         Row {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             spacing: 6; layoutDirection: Qt.RightToLeft
