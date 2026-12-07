@@ -12,6 +12,20 @@
     });
   }
 
+  // Star count next to the GitHub link; the link works without it.
+  const stars = document.querySelector(".top .stars");
+  if (stars && window.fetch) {
+    fetch("https://api.github.com/repos/7jrb/cladx-switcher")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.stargazers_count > 0) {
+          stars.textContent = d.stargazers_count.toLocaleString(document.documentElement.lang);
+          stars.hidden = false;
+        }
+      })
+      .catch(() => {});
+  }
+
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const { gsap, ScrollTrigger, Lenis } = window;
   if (reduce || !gsap || !ScrollTrigger) return;
