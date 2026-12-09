@@ -56,6 +56,21 @@ def last_record(path: Path) -> dict | None:
     return None
 
 
+def stopped_on_limit(cli_session_id: str, root: Path | None = None) -> bool:
+    """Did this conversation's last answer end on a usage-limit notice? (Its transcript only.)"""
+    root = root or PROJECTS_ROOT
+    try:
+        folders = [d.path for d in os.scandir(root) if d.is_dir()]
+    except OSError:
+        return False
+    for folder in folders:
+        path = Path(folder) / f"{cli_session_id}.jsonl"
+        if path.is_file():
+            rec = last_record(path)
+            return rec is not None and rec.get("type") == "assistant" and _is_limit_notice(rec)
+    return False
+
+
 PRIMED = "__primed__"
 
 

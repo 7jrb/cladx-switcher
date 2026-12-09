@@ -4,6 +4,9 @@
 
     CladxSwitcher-Setup.exe            install or update for the current user (no admin rights)
     CladxSwitcher-Setup.exe --silent [--dir PATH] [--desktop] [--no-shortcuts] [--no-register]
+    CladxSwitcher-Setup.exe --update --dir PATH
+                                       started by the app's Update button: the window installs at once
+                                       into PATH (the running app's folder), then opens the app again
     python installer/setup_app.py --demo [--page welcome|progress|done|error]
                                        the same window with nothing written (previews, screenshots)
     CladxSwitcher-Setup.exe --selftest load the window off-screen and exit 0 if it loads (build check)
@@ -30,7 +33,7 @@ import install_core  # noqa: E402
 try:
     from updates import STUDIO_VERSION as VERSION      # one version number for the app and its setup
 except Exception:                                      # pragma: no cover - frozen without updates
-    VERSION = "1.0.6"
+    VERSION = "1.0.7"
 BRAND_FONTS = ("thmanyah sans", "Segoe UI Variable Display", "Segoe UI")
 
 
@@ -39,14 +42,15 @@ class SetupBridge(QObject):
     progressed = Signal(float, str)
     finished = Signal(bool, str)
 
-    def __init__(self, demo: bool, page: str):
+    def __init__(self, demo: bool, page: str, target: str = "", update: bool = False):
         super().__init__()
         self._demo = demo
         self._page = page
+        self._update = update
         self._progress, self._status, self._error = 0.0, "", ""
         self._existing = "" if demo else (install_core.installed_version() or "")
         where = None if demo else install_core.installed_location()
-        self._target = str(where or install_core.default_install_dir())
+        self._target = target or str(where or install_core.default_install_dir())
         self._desktop = False
         self._exe: Path | None = None
         if demo and page == "update":
@@ -63,6 +67,7 @@ class SetupBridge(QObject):
         return lambda self: getattr(self, name)
 
     version = Property(str, lambda self: VERSION, constant=True)
+    updating = Property(bool, lambda self: self._update, constant=True)
     existing = Property(str, _get("_existing"), notify=changed)
     target = Property(str, _get("_target"), notify=changed)
     desktop = Property(bool, _get("_desktop"), notify=changed)
@@ -81,8 +86,10 @@ class SetupBridge(QObject):
         folder = QFileDialog.getExistingDirectory(None, "Install Cladx Switcher in", self._target)
         if folder:
             path = Path(folder)
-            if path.name != install_core.APP_NAME and any(path.iterdir()):
-                path = path / install_core.APP_NAME             # never spill into a busy folder
+            if path.name != install_core.APP_NAME:
+                # always a folder of its own: uninstall removes the whole install folder, so a folder
+                # chosen empty (D:\Apps) would lose whatever is put there later
+                path = path / install_core.APP_NAME
             self._target = str(path)
             self.changed.emit()
 
@@ -101,8 +108,13 @@ class SetupBridge(QObject):
                     report(i / 100, "Copying files" if i < 90 else "Creating shortcuts")
                 self.finished.emit(True, "")
                 return
-            plan = install_core.Plan(install_core.payload_path(), Path(self._target), VERSION,
-                                     desktop=self._desktop)
+            target = Path(self._target)
+            # Update of a copy that is not the registered install (a portable zip): its files only, so
+            # the Apps entry and the Start-menu shortcut keep pointing at the real install
+            registered = install_core.installed_location()
+            owns = not self._update or registered is None or _same_folder(registered, target)
+            plan = install_core.Plan(install_core.payload_path(), target, VERSION, desktop=self._desktop,
+                                     start_menu=owns, register=owns)
             self._exe = install_core.install(plan, report)
             self.finished.emit(True, "")
         except Exception as exc:                                # shown on the error page
@@ -115,6 +127,10 @@ class SetupBridge(QObject):
     def _on_finished(self, ok: bool, message: str) -> None:
         self._page, self._error = ("done", "") if ok else ("error", message)
         self.changed.emit()
+        if ok and self._update:                                 # the Update button: straight back to the app
+            from PySide6.QtCore import QTimer
+
+            QTimer.singleShot(1400, lambda: self.finish(True))
 
     @Slot(bool)
     def finish(self, launch: bool) -> None:
@@ -126,6 +142,13 @@ class SetupBridge(QObject):
     def retry(self) -> None:
         self._page, self._error = "welcome", ""
         self.changed.emit()
+
+
+def _same_folder(a: Path, b: Path) -> bool:
+    try:
+        return os.path.normcase(str(a.resolve())) == os.path.normcase(str(b.resolve()))
+    except OSError:
+        return False
 
 
 def _brand_font(app: QApplication) -> None:
@@ -171,6 +194,8 @@ def main(argv: list[str]) -> int:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"             # nothing appears on screen
     demo = "--demo" in argv or selftest
     page = argv[argv.index("--page") + 1] if "--page" in argv else "welcome"
+    update = "--update" in argv and not demo
+    target = argv[argv.index("--dir") + 1] if "--dir" in argv and argv.index("--dir") + 1 < len(argv) else ""
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
         __import__("PySide6.QtCore", fromlist=["Qt"]).Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(argv)
@@ -179,7 +204,7 @@ def main(argv: list[str]) -> int:
     icon = ROOT / "assets" / "studio_emblem.png"
     if icon.is_file():
         app.setWindowIcon(QIcon(str(icon)))
-    bridge = SetupBridge(demo, page)
+    bridge = SetupBridge(demo, page, target if update else "", update)
     global ENGINE
     engine = ENGINE = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("setup", bridge)
@@ -193,6 +218,10 @@ def main(argv: list[str]) -> int:
         return 1
     if selftest:
         return 0
+    if update:
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(250, bridge.install)                  # no welcome page: the click was the choice
     return app.exec()
 
 

@@ -44,6 +44,9 @@ window would not open on a user's PC.
 | `app/limit_watch.py` | notices a Claude Code session that stopped on a usage limit |
 | `app/window_badges.py` | on each account's Claude Desktop window: its name tag and the one-click "move" button |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
+| `app/self_update.py` | the Update button: download the newest Setup, check its SHA-256, run it with `--update` |
+| `app/session_done.py` | notices a Code session that finished answering (the studio's own notice, per account) |
+| `app/shell_link.py` | writes .lnk shortcuts in-process (Setup and the app; no PowerShell) |
 | `app/token_usage.py` | tokens per account, read from Claude Code transcripts on this PC |
 | `app/warmup.py` | scheduled warm-up (Windows Task Scheduler) |
 | `app/shared_sessions.py` | optional shared session library |
@@ -69,10 +72,15 @@ window would not open on a user's PC.
   English goes in `i18n.EN`, and other languages in `locales/<code>.json`, keyed by the English text.
   Keep placeholders such as `{0}` and `{1:,}` exactly as they are, then run `tools\i18n_export.py --check`.
 - **No telemetry.** The only network calls are each account's own claude.ai requests and one
-  anonymous daily GitHub release check (`app/updates.py`). Don't add others. One exception, and only
-  on a click: when Claude Desktop is missing, **Install Claude** runs `winget install Anthropic.Claude`
-  in a visible console (`app/claude_finder.py`); it sends nothing about the user, and winget asks the
-  user to accept the terms.
+  anonymous daily GitHub release check (`app/updates.py`). Don't add others. Two exceptions, and only
+  on a click:
+  - when Claude Desktop is missing, **Install Claude** runs `winget install Anthropic.Claude` in a
+    visible console (`app/claude_finder.py`); it sends nothing about the user, and winget asks the
+    user to accept the terms.
+  - when the daily check found a newer release, **Update** (`app/self_update.py`) downloads that
+    release's `SHA256SUMS.txt` and `CladxSwitcher-Setup-<version>.exe` from this repository's own
+    GitHub release, runs the Setup only if its SHA-256 matches, and sends nothing about the user.
+    Nothing is downloaded before the click.
 - **Honest, sparing requests.** Every request names the app (`usage._user_agent()`:
   `CladxSwitcher/<version>`). Never pose as a browser or as Claude, and never forward browser cookies such
   as `cf_clearance`. Don't shorten the usage intervals (`studio_dialogs.USAGE_INTERVALS_MIN`, the tray

@@ -73,7 +73,7 @@ Rectangle {
             NumberAnimation { target: headerRise; property: "y"; to: 0; duration: Theme.intro; easing.type: Easing.OutCubic }
         }
         // narrow windows: secondary actions collapse to icon tiles so the title never gets covered
-        readonly property bool compact: width < 1420
+        readonly property bool compact: width < (studio.updateText !== "" ? 1640 : 1420)   // the Update button needs ~220 px
         Frame { anchors.fill: parent; fit: "unit"; name: "header" }
         Image {
             id: emblem
@@ -100,6 +100,16 @@ Rectangle {
             anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
             spacing: 10; layoutDirection: Qt.LeftToRight
             GlassButton { square: true; width: 50; height: 44; text: studio.langShort; tip: root.t("اللغة"); onClicked: studio.toggleLanguage() }
+            GlassButton {   // a newer version: stays until it is installed; one click downloads, checks and installs it
+                // its label needs ~210 px more than the compact row: below that it is an icon tile like the rest
+                readonly property bool wide: !header.compact || header.width >= 1220
+                visible: studio.updateText !== ""
+                kind: "primary"; height: 44; icon: studio.updateBusy ? "refresh" : "download"; spinning: studio.updateBusy
+                square: !wide; width: wide ? implicitWidth : 50
+                text: wide ? studio.updateText : ""; enabledState: !studio.updateBusy
+                tip: wide ? root.t("ينزّل الإصدار الجديد من GitHub ويتحقق منه ويثبّته، ثم يفتح البرنامج من جديد. حساباتك وإعداداتك تبقى كما هي.")
+                          : studio.updateText
+                onClicked: studio.startUpdate() }
             GlassButton { kind: "primary"; icon: "plus"; text: root.t("إضافة حساب"); height: 44; onClicked: studio.addAccount() }
             GlassButton { icon: "search"; square: true; width: 50; height: 44; tip: root.t("أوامر سريعة  (Ctrl+K)")
                           onClicked: studio.palette() }

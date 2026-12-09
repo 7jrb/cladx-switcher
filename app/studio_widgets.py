@@ -311,16 +311,17 @@ class QuotaArcWidget(QWidget):
         self._target_pct = max(0.0, min(100.0, float(pct)))
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         title = tr('5 ساعات') if label == "5h" else (tr('أسبوعي') if label == "7d" else label)
-        self.setToolTip(
-            tr('{0}: مستخدم {1:.0f}% • يتجدد {2}', tr('حد الـ 5 ساعات') if label == '5h' else tr('الحد الأسبوعي'), self._target_pct, humanize_reset_ar(reset_iso))
-        )
+        ahead = (usage._reset_seconds(reset_iso) or 0) > 0 if reset_iso else False     # renewed: no time
+        name = tr('حد الـ 5 ساعات') if label == '5h' else tr('الحد الأسبوعي')
+        self.setToolTip(tr('{0}: مستخدم {1:.0f}% • يتجدد {2}', name, self._target_pct, humanize_reset_ar(reset_iso))
+                        if ahead else tr('{0}: مستخدم {1:.0f}%', name, self._target_pct))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 0, 4, 0)
         layout.setSpacing(4)
         self._dial = _ArcDial(QColor(quota_semantic_color(self._target_pct)), title, parent=self)
         layout.addWidget(self._dial, 0, Qt.AlignmentFlag.AlignHCenter)
-        reset_lbl = QLabel(tr('يتجدد {0}', humanize_reset_ar(reset_iso)) if reset_iso else " ")
+        reset_lbl = QLabel(tr('يتجدد {0}', humanize_reset_ar(reset_iso)) if ahead else " ")
         reset_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         reset_lbl.setStyleSheet(f"font-size:11px; color:{TOKENS['text_muted']};")
         layout.addWidget(reset_lbl)
@@ -424,7 +425,8 @@ def quota_windows_tooltip(windows) -> str:
             lines.append(tr('{0}: لم يُقرأ بعد', name))
             continue
         line = tr('{0}: متبقي {1:.0f}%', name, max(0.0, 100.0 - used))
-        lines.append(line + (" • " + tr('يتجدد {0}', humanize_reset_ar(reset)) if reset else ""))
+        ahead = (usage._reset_seconds(reset) or 0) > 0 if reset else False      # renewed: no time
+        lines.append(line + (" • " + tr('يتجدد {0}', humanize_reset_ar(reset)) if ahead else ""))
     return "\n".join(lines)
 
 

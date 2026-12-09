@@ -161,7 +161,8 @@ def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) ->
         "isMain": bool(snap.is_main),
         "best": snap.key == best_key,
         "rings": [
-            {"label": lbl, "pct": float(pct), "reset": tr("يتجدد {0}", studio_widgets.humanize_reset_ar(rst)) if rst else ""}
+            {"label": lbl, "pct": float(pct), "reset": tr("يتجدد {0}", studio_widgets.humanize_reset_ar(rst))
+             if (usage._reset_seconds(rst) or 0) > 0 else ""}          # a window that already renewed: no time
             for lbl, pct, rst in snap.rows[:3]
         ],
         "worst": float(worst),
@@ -270,6 +271,8 @@ class StudioBridge(QObject):
         self._summary = ""
         self._claude_missing = False
         self._claude_installing = False
+        self._update_text = ""                  # "" hides the Update button
+        self._update_busy = False
         self._auto_min = bool(studio_core.get_studio_pref("auto_minimize_others", True))
         self._lang = i18n.current()
         import motion
@@ -303,6 +306,8 @@ class StudioBridge(QObject):
     summary = Property(str, lambda self: self._summary, notify=changed)
     claudeMissing = Property(bool, lambda self: self._claude_missing, notify=changed)
     claudeInstalling = Property(bool, lambda self: self._claude_installing, notify=changed)
+    updateText = Property(str, lambda self: self._update_text, notify=changed)
+    updateBusy = Property(bool, lambda self: self._update_busy, notify=changed)
     cardNote = Signal(str, str)      # (account key, text): a short note shown over that card
 
     @Slot(str, result=str)
@@ -361,6 +366,11 @@ class StudioBridge(QObject):
     @Slot()
     def palette(self) -> None:
         self._win._open_palette()
+
+    # --- a newer version (self_update) --- #
+    @Slot()
+    def startUpdate(self) -> None:  # noqa: N802
+        self._win.start_update()
 
     # --- no Claude Desktop on this PC (claude_finder) --- #
     @Slot()
@@ -422,6 +432,12 @@ class StudioBridge(QObject):
 
 class StudioQuickWindow(studio_ui.StudioWindow):
     """StudioWindow with the Obsidian Ember QML view as its whole content."""
+
+    def _update_state_changed(self, progress_only: bool = False) -> None:
+        super()._update_state_changed(progress_only)
+        bridge = getattr(self, "bridge", None)
+        if bridge is not None:
+            bridge.set(update_text=self.update_label(), update_busy=self._update_busy is not None)
 
     _sessions_ready = Signal(object)
 
@@ -523,6 +539,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
             studio_ui.apply_brand_font(app)
         self.floating.setLayoutDirection(i18n.qt_direction())
         self.bridge.set(lang=i18n.current(), status=tr("جاهز."))
+        self._update_state_changed()                 # the Update button's label in the new language
         self._last_sig = None
         if self._snapshots:
             self._update_recommendation_bar()

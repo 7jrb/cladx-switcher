@@ -131,6 +131,7 @@ def statusline_text(snaps: list) -> str:
 def cmd_statusline(_args) -> None:
     import time
 
+    import usage
     import usage_history
 
     try:
@@ -141,7 +142,7 @@ def cmd_statusline(_args) -> None:
     data, now = usage_history.load(), time.time()
     for snap in snaps:
         if not snap.rows:                       # the app's last reading (kept up to 6 hours)
-            snap.rows = usage_history.last_reading(data, snap.key, now)
+            snap.rows = usage.renewed_rows(usage_history.last_reading(data, snap.key, now), now)
     print(statusline_text(snaps))
 
 

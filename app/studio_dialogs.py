@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 from datetime import date
 from pathlib import Path
@@ -57,6 +58,18 @@ def usage_interval_min() -> int:
 
 def notifications_enabled() -> bool:
     return bool(studio_core.get_studio_pref("notifications", True))
+
+
+def session_done_enabled() -> bool:
+    return bool(studio_core.get_studio_pref("session_done_notice", True))
+
+
+def _open_windows_notifications() -> None:
+    """Windows' own notification list, where Claude's duplicate "finished" notice can be turned off."""
+    try:
+        os.startfile("ms-settings:notifications")
+    except OSError:
+        pass
 
 
 def hotkeys_enabled() -> bool:
@@ -196,6 +209,15 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
                                     USAGE_HIDDEN_MIN, int(studio_core.CLOSED_ACCOUNT_REUSE_SECONDS // 60)))
         self.notifications = self._pref_check(tr('إشعارات الحد: قرب الحد، وتوقف جلسة، وعودة الرصيد'), "notifications", True)
         grid.addWidget(self.notifications, row, 0, 1, 2); row += 1
+        done_tip = tr('باسم الحساب وأيقونته. ليختفي إشعار Claude المكرر: إعدادات Windows، ثم الإشعارات، ثم Claude.')
+        self.session_done = self._pref_check(tr('أشعرني حين تنتهي جلسة Code من ردّها أو تنتظرني'), "session_done_notice", True,
+                                             tip=done_tip)
+        grid.addWidget(self.session_done, row, 0, 1, 2); row += 1
+        windows_notices = QPushButton(tr('إعدادات الإشعارات في Windows'))
+        windows_notices.setCursor(Qt.CursorShape.PointingHandCursor)
+        windows_notices.setToolTip(done_tip)
+        windows_notices.clicked.connect(_open_windows_notifications)
+        grid.addWidget(windows_notices, row, 0, 1, 1); row += 1
         grid.addWidget(QLabel(tr('نبّهني عند')), row, 0)
         self.alert = QComboBox()
         for pct in feats.ALERT_LEVELS:
@@ -882,7 +904,8 @@ class ForecastPanel(QFrame):
             grid.addLayout(cell, row, 0)
             for c, label in ((1, "5h"), (2, "7d")):
                 hit = next(((p, r) for lbl, p, r in snap.rows if lbl == label), None)
-                txt = "—" if hit is None else f"{hit[0]:.0f}%  ·  {when_text(usage_history.parse_reset(hit[1]), now)}"
+                at = usage_history.parse_reset(hit[1]) if hit is not None else 0
+                txt = "—" if hit is None else (f"{hit[0]:.0f}%  ·  {when_text(at, now)}" if at > now else f"{hit[0]:.0f}%")
                 cell_lbl = QLabel(txt)
                 cell_lbl.setStyleSheet(f"color:{MUTED}; font-size:12px;")
                 grid.addWidget(cell_lbl, row, c)

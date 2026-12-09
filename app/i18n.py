@@ -964,3 +964,37 @@ EN.update({    # session relay: what each account has left of its 5h and 7d limi
     '{0}: متبقي {1:.0f}%': '{0}: {1:.0f}% left',
     '{0}: لم يُقرأ بعد': '{0}: not read yet',
 })
+
+EN.update({    # a Code session finished its answer: the studio's own notice, with the account
+    'انتهت «{0}»': '“{0}” finished',
+    'انتهت جلسة': 'A session finished',
+    '«{0}» تنتظرك': '“{0}” is waiting for you',
+    'جلسة تنتظرك': 'A session is waiting for you',
+    'في {0}. اضغط هنا لفتحها.': 'In {0}. Click here to open it.',
+    'أشعرني حين تنتهي جلسة Code من ردّها أو تنتظرني': 'Notify me when a Code session finishes its answer or waits for me',
+    'باسم الحساب وأيقونته. ليختفي إشعار Claude المكرر: إعدادات Windows، ثم الإشعارات، ثم Claude.':
+        "With the account's name and icon. To hide Claude's own duplicate notice: Windows Settings, then Notifications, then Claude.",
+    'إعدادات الإشعارات في Windows': 'Windows notification settings',
+})
+
+EN.update({    # one-click update (self_update): the Update button, its notice and its errors
+    'حدّث إلى {0}': 'Update to {0}',
+    'اضغط هنا للتحديث الآن.': 'Click here to update now.',
+    'جارٍ التنزيل {0}%': 'Downloading {0}%',
+    'جارٍ التحديث…': 'Updating…',
+    'تعذّر التحديث': 'Could not update',
+    'لم يتغيّر شيء. حاول مرة ثانية، أو نزّل الإصدار من صفحته.': 'Nothing was changed. Try again, or download the release from its page.',
+    'افتح صفحة الإصدار': 'Open the release page',
+    'ينزّل الإصدار الجديد من GitHub ويتحقق منه ويثبّته، ثم يفتح البرنامج من جديد. حساباتك وإعداداتك تبقى كما هي.':
+        'Downloads the new version from GitHub, checks it, installs it and opens the app again. Your accounts and settings stay as they are.',
+    'لا يوجد ملف Setup في هذا الإصدار.': 'This release has no Setup to download.',
+    'تعذّر تنزيل {0}: {1}': 'Could not download {0}: {1}',
+    'لا توجد بصمة لـ {1} في {0}.': '{0} has no checksum for {1}.',
+    'الملف المنزَّل أكبر بكثير من ملف Setup، فأُوقف.': 'The download is far larger than a Setup, so it was stopped.',
+    'توقف التنزيل: {0}': 'The download stopped: {0}',
+    'ملف Setup المنزَّل لا يطابق بصمته المنشورة (SHA-256)، فلم يُشغَّل.': 'The downloaded Setup does not match its published SHA-256, so it was not run.',
+})
+
+EN.update({    # a quota ring whose window already renewed: no reset time
+    '{0}: مستخدم {1:.0f}%': '{0}: {1:.0f}% used',
+})

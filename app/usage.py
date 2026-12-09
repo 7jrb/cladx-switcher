@@ -47,7 +47,7 @@ from collections.abc import Callable, Iterator
 from ctypes import POINTER, byref, c_char_p, c_ubyte, c_void_p, cast, create_string_buffer, sizeof
 from ctypes import wintypes
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from math import isfinite
 from pathlib import Path
@@ -647,8 +647,7 @@ def _fetch_claude(name: str, profile_dir: Path) -> ProfileUsage:
                 continue
             pct = _percent(node.get("utilization"))
             if pct is not None:
-                reset = node.get("resets_at")
-                res.rows.append((label, pct, reset if isinstance(reset, str) else ""))
+                res.rows.append((label, pct, reset_minute(node.get("resets_at"))))
         for lim in data.get("limits") or []:  # per-model weekly (Fable, Opus…)
             if not isinstance(lim, dict) or lim.get("kind") != "weekly_scoped":
                 continue
@@ -657,8 +656,7 @@ def _fetch_claude(name: str, profile_dir: Path) -> ProfileUsage:
             label = model.get("display_name") if isinstance(model, dict) else None
             pct = _percent(lim.get("percent"))
             if isinstance(label, str) and label and pct is not None:
-                reset = lim.get("resets_at")
-                res.rows.append((label, pct, reset if isinstance(reset, str) else ""))
+                res.rows.append((label, pct, reset_minute(lim.get("resets_at"))))
         res.ok = True
     except (HTTPException, OSError, ValueError, KeyError) as exc:
         _set_usage_error(res, exc)
@@ -734,7 +732,7 @@ def _fetch_codex(name: str, profile_dir: Path) -> ProfileUsage:
             pct = _percent(win.get("used_percent"))
             if pct is not None:
                 label = _window_label(win.get("limit_window_seconds"))
-                res.rows.append((label, pct, _epoch_to_iso(win.get("reset_at"))))
+                res.rows.append((label, pct, reset_minute(_epoch_to_iso(win.get("reset_at")))))
         res.ok = True
     except (HTTPException, OSError, ValueError, KeyError) as exc:
         _set_usage_error(res, exc)
@@ -834,6 +832,37 @@ def fetch_all(targets: list[tuple[str, Path]], app: str = "claude", *,
 # --- Formatting helpers (consumed by the UI layer) ------------------------- #
 def format_pct(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.0f}%"
+
+
+def reset_minute(value) -> str:
+    """A window's reset time to the minute, in UTC.
+
+    claude.ai sends a slightly different time on every read for the same reset (18:49:59.81,
+    then 18:50:00.07). Unrounded, one reset looked like a new one on each read, so the same
+    near-limit notice came back again and again."""
+    if not isinstance(value, str) or not value:
+        return ""
+    try:
+        when = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    when = when.astimezone(timezone.utc) + timedelta(seconds=30)
+    return when.replace(second=0, microsecond=0).isoformat()
+
+
+def renewed_rows(rows: list[tuple[str, float, str]], now: float | None = None) -> list[tuple[str, float, str]]:
+    """A window whose reset time has passed has renewed: none of it is used until the next message.
+    Without this a closed account kept showing its old 100% for up to half an hour after it renewed.
+
+    The past reset time stays in the row: auto warm-up (warmup.window_end) reads it as the end of
+    the window that just ended, and everything that shows a reset skips one that is not ahead."""
+    out = []
+    for label, pct, reset in rows:
+        seconds = _reset_seconds(reset, now=now)
+        out.append((label, 0.0, reset) if seconds is not None and seconds <= 0 else (label, pct, reset))
+    return out
 
 
 def _reset_seconds(iso: str, *, now: float | None = None) -> float | None:

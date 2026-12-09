@@ -46,6 +46,7 @@ import studio_widgets
 import svg_icons
 import taskbar_tagger
 import limit_watch
+import usage
 import usage_history
 import winproc
 import i18n
@@ -335,6 +336,7 @@ def _account_icon(snap, size: int = 18) -> QIcon:
     return QIcon(pix)
 
 
+NOTICE_ON_SCREEN_SECONDS = 8            # a notification stays on screen this long (showMessage below)
 LIMIT_SNOOZE_SECONDS = 30 * 60          # after Cancel, the same session does not ask again for this long
 IDLE_POLL_MS = 3000                      # how often a move that waits for a busy session looks again
 IDLE_WAIT_SECONDS = 3 * 3600             # ...and how long it waits before giving up
@@ -1828,6 +1830,7 @@ class StudioWindow(QMainWindow):
         self._full_keys: set[str] = set()        # accounts last seen at their limit
         self._quota_primed = False               # first usage reading only sets the baseline, silently
         self._tray_click: tuple | None = None    # what clicking the last notification does
+        self._tray_shown: list[float] = []       # when recent notifications were shown (monotonic)
         self._reminded: set[tuple] = set()       # (key, day) sign-in reminders already shown
         self._autopilot_busy = False             # one automatic move at a time
         self._toast = None                       # the autopilot card on screen, if any
@@ -1886,8 +1889,22 @@ class StudioWindow(QMainWindow):
         self._shared_timer.timeout.connect(self.sync_shared_sessions)
         self._shared_timer.start(45_000)
         QTimer.singleShot(3000, self.sync_shared_sessions)
+        # sessions that finish answering: told by the studio itself, with the account's name and icon
+        import session_done
+
+        self._done_watch = session_done.Watcher()
+        self._done_timer = QTimer(self)
+        self._done_timer.timeout.connect(self._check_finished_sessions)
+        self._done_timer.start(session_done.POLL_MS)
         self._hotkeys = None
         QTimer.singleShot(0, self.apply_global_hotkeys)
+        self._update_release = None
+        self._update_busy: float | None = None       # download progress while updating, else None
+        self._update_found.connect(self._on_update_found)
+        self._update_gone.connect(self._on_update_gone)
+        self._update_progress.connect(self._on_update_progress)
+        self._update_ready.connect(self._on_update_ready)
+        QTimer.singleShot(0, self._restore_update)
         QTimer.singleShot(20_000, self._check_for_update)
         QTimer.singleShot(900, self._maybe_welcome)
         import studio_features
@@ -2086,6 +2103,12 @@ class StudioWindow(QMainWindow):
         if not self._tray:
             return
         self._tray_menu.clear()
+        if getattr(self, "_update_release", None) is not None:
+            upd = QAction(svg_icons.svg_icon("sparkle", "#E97851", 14), self.update_label(), self._tray_menu)
+            upd.setEnabled(getattr(self, "_update_busy", None) is None)
+            upd.triggered.connect(self.start_update)
+            self._tray_menu.addAction(upd)
+            self._tray_menu.addSeparator()
         best = studio_core.pick_best_account(self._snapshots)
         if best:
             bchip, _, _ = _format_quota_chip(best)
@@ -2275,18 +2298,51 @@ class StudioWindow(QMainWindow):
                      text + "\n" + tr('تظهر عند فتح الحساب أو إعادة تشغيله.'), None)
 
     # --- notifications --- #
-    def _notify(self, title: str, text: str, click: tuple | None) -> None:
+    def _notify(self, title: str, text: str, click: tuple | None, icon: str = "", *, always: bool = False) -> None:
+        """A Windows notification from the tray. `always`: not one of the limit notices that the
+        "limit notifications" switch turns off (a new version, a finished session with its own switch)."""
         import studio_dialogs
 
-        if not studio_dialogs.notifications_enabled() or not self._tray or not self._tray.isVisible():
+        if not (always or studio_dialogs.notifications_enabled()) or not self._tray or not self._tray.isVisible():
             return
+        now = time.monotonic()
         self._tray_click = click
-        self._tray.showMessage(title, text, QSystemTrayIcon.MessageIcon.Information, 8000)
+        self._tray_shown = self._tray_shown[-50:] + [now]          # notices not clicked yet
+        shown = QIcon(icon) if icon and os.path.isfile(icon) else self._app_notice_icon()
+        if shown is not None and not shown.isNull():
+            self._tray.showMessage(title, text, shown, 8000)
+        else:
+            self._tray.showMessage(title, text, QSystemTrayIcon.MessageIcon.Information, 8000)
 
-    _update_found = Signal(str, str)
+    def _app_notice_icon(self) -> QIcon | None:
+        try:
+            return QIcon(str(studio_core.ensure_studio_app_ico()))
+        except Exception:  # noqa: BLE001 - Windows' own icon then
+            return None
+
+    def _click_is_clear(self, *, on_screen_only: bool = False) -> bool:
+        """Qt says only that "a notification" was clicked, not which. The last one's action is safe when
+        it is the only notice not clicked yet (Windows keeps the others in its list for hours), or while
+        it is on screen with no other notice shown just before it (two toasts side by side).
+        `on_screen_only`: the action closes the app (Update): its own toast, on screen, and no other
+        notice left that the click could have been on."""
+        shown = self._tray_shown
+        if not shown:
+            return False
+        on_screen = time.monotonic() - shown[-1] <= NOTICE_ON_SCREEN_SECONDS
+        if on_screen_only:
+            return on_screen and len(shown) == 1
+        alone_on_screen = on_screen and (len(shown) == 1 or shown[-1] - shown[-2] > NOTICE_ON_SCREEN_SECONDS)
+        return len(shown) == 1 or alone_on_screen
+
+    _update_found = Signal(object)
+    _update_gone = Signal()                   # the saved newer release is not the latest any more
+    _update_progress = Signal(float)
+    _update_ready = Signal(object, str)       # (checked Setup path or None, error text)
 
     def _check_for_update(self) -> None:
-        """Once a day, in the background: is there a newer release on GitHub? Only tells; never installs."""
+        """Once a day, in the background: is there a newer release on GitHub? It only tells (a notice,
+        and the Update button that stays until it is installed); downloading waits for a click."""
         import updates
 
         if not studio_core.get_studio_pref("check_updates", True):
@@ -2294,20 +2350,134 @@ class StudioWindow(QMainWindow):
         if not updates.check_due(studio_core.get_studio_pref("update_last_check", 0)):
             return
         studio_core.set_studio_pref("update_last_check", time.time())
-        if not getattr(self, "_update_hooked", False):
-            self._update_found.connect(lambda tag, url: self._notify(
-                tr('إصدار جديد: {0}', tag), tr('اضغط هنا لفتح صفحة التحميل.'), ("url", url)))
-            self._update_hooked = True
 
         def work() -> None:
-            found = updates.latest_release()
-            if found and updates.is_newer(found[0]):
-                self._update_found.emit(*found)
+            import self_update
+
+            found = self_update.fetch_latest()
+            if found and updates.is_newer(found.tag):
+                self._update_found.emit(found)
+            elif found:                              # e.g. a release that was pulled: forget its button
+                self._update_gone.emit()
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _restore_update(self) -> None:
+        """At start: a release found on an earlier day still waits (the button shows at once), or it
+        is installed now (forget it and remove the downloaded Setup)."""
+        import self_update
+        import updates
+
+        saved = self_update.Release.from_pref(studio_core.get_studio_pref("update_release", None))
+        if saved is not None and updates.is_newer(saved.tag):
+            self._set_update(saved)
+            return
+        if saved is not None:
+            studio_core.set_studio_pref("update_release", None)
+        threading.Thread(target=self_update.cleanup, daemon=True).start()
+
+    def _on_update_found(self, release) -> None:
+        import self_update
+
+        studio_core.set_studio_pref("update_release", release.to_pref())
+        self._set_update(release)
+        how = tr('اضغط هنا للتحديث الآن.') if self_update.can_self_update() else tr('اضغط هنا لفتح صفحة التحميل.')
+        self._notify(tr('إصدار جديد: {0}', release.tag), how, ("update",), always=True)
+
+    def _on_update_gone(self) -> None:
+        if getattr(self, "_update_release", None) is None or getattr(self, "_update_busy", None) is not None:
+            return
+        studio_core.set_studio_pref("update_release", None)
+        self._set_update(None)
+
+    def _set_update(self, release) -> None:
+        self._update_release = release
+        self._update_state_changed()
+
+    def _update_state_changed(self, progress_only: bool = False) -> None:
+        """The Update button's look follows this (StudioQuickWindow passes it to the QML header). The
+        tray menu is rebuilt when the state changes, not on every percent of a download."""
+        if not progress_only:
+            self._rebuild_tray_menu()
+
+    def update_label(self) -> str:
+        release = getattr(self, "_update_release", None)
+        if release is None:
+            return ""
+        progress = getattr(self, "_update_busy", None)
+        if progress is not None:
+            return tr('جارٍ التنزيل {0}%', int(progress * 100)) if progress < 1 else tr('جارٍ التحديث…')
+        return tr('حدّث إلى {0}', release.version)
+
+    def start_update(self) -> None:
+        """The Update button: download the Setup, check its SHA-256, run it, and close so it can work.
+        Run from source (no Setup can replace it), the release page opens instead."""
+        import self_update
+
+        release = getattr(self, "_update_release", None)
+        if release is None or getattr(self, "_update_busy", None) is not None:
+            return
+        if not self_update.can_self_update() or not release.setup_url:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+
+            QDesktopServices.openUrl(QUrl(release.page))
+            return
+        self._update_busy = 0.0
+        self._update_state_changed()
+
+        def work() -> None:
+            try:
+                path = self_update.download(release, progress=self._update_progress.emit)
+            except self_update.UpdateError as exc:
+                self._update_ready.emit(None, str(exc))
+                return
+            except Exception as exc:  # noqa: BLE001 - shown to the person, nothing was changed
+                self._update_ready.emit(None, str(exc) or exc.__class__.__name__)
+                return
+            self._update_ready.emit(path, "")
+
+        threading.Thread(target=work, name="update-download", daemon=True).start()
+
+    def _on_update_progress(self, fraction: float) -> None:
+        before = getattr(self, "_update_busy", None)
+        if before is None or int(fraction * 100) == int(before * 100):
+            return                                   # one repaint per percent
+        self._update_busy = fraction
+        self._update_state_changed(progress_only=True)
+
+    def _on_update_ready(self, path, error: str) -> None:
+        import self_update
+
+        if path is not None:
+            try:
+                self_update.launch_setup(path)
+            except OSError as exc:
+                error = str(exc)
+            else:
+                self._update_busy = 1.0
+                self._update_state_changed()
+                QTimer.singleShot(600, self._quit_app)       # the Setup closes us anyway; leave first
+                return
+        self._update_busy = None
+        self._update_state_changed()
+        release = getattr(self, "_update_release", None)
+        choice = warn(self, tr('تعذّر التحديث'),
+                      error + "\n\n" + tr('لم يتغيّر شيء. حاول مرة ثانية، أو نزّل الإصدار من صفحته.'),
+                      buttons=QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                      default=QMessageBox.StandardButton.No, action=tr('افتح صفحة الإصدار'))
+        if choice == QMessageBox.StandardButton.Yes and release is not None:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+
+            QDesktopServices.openUrl(QUrl(release.page))
+
     def _on_tray_message_clicked(self) -> None:
         click, self._tray_click = self._tray_click, None
+        if click and not self._click_is_clear(on_screen_only=click[0] == "update"):
+            click = None                             # not sure which notification it was: open the studio
+        if self._tray_shown:
+            self._tray_shown.pop()                   # a click answers one notice (Windows removes it)
         if not click:
             self._bring_studio_front()
         elif click[0] == "relay":
@@ -2321,6 +2491,9 @@ class StudioWindow(QMainWindow):
                 self._on_focus_or_launch(click[1])
         elif click[0] == "history":
             self._on_open_history()
+        elif click[0] == "update":
+            self._bring_studio_front()
+            self.start_update()
         elif click[0] == "url":
             from PySide6.QtCore import QUrl
             from PySide6.QtGui import QDesktopServices
@@ -2384,16 +2557,6 @@ class StudioWindow(QMainWindow):
             worst, label, reset = studio_core.account_bottleneck(s)
             if worst >= 95:
                 self._full_keys.add(s.key)
-            elif s.key in self._full_keys and worst < 60:
-                self._full_keys.discard(s.key)
-                waiting = self._waiting.pop(s.key, None)
-                if waiting is not None:              # the session that stopped here can go on here now
-                    self._notify(tr('{0} متاح من جديد', s.display_name),
-                                 tr('اضغط هنا لتكمل «{0}» فيه.', waiting[1]), ("session", s.key, waiting[0]))
-                    continue
-                self._notify(tr('{0} متاح من جديد', s.display_name),
-                             tr('تجدد الحد، والمستخدم الآن {0:.0f}%.', worst), ("open", s.key))
-                continue
             if worst >= alert_at and (s.key, label, reset) not in self._alerted:
                 self._alerted.add((s.key, label, reset))
                 if self._offer_before_limit(s, snapshots):
@@ -2404,6 +2567,94 @@ class StudioWindow(QMainWindow):
                     body += " " + tr('الأنسب الآن: {0}.', best.display_name)
                 self._notify(tr('{0} قريب من الحد', s.display_name), body,
                              ("open", best.key) if best is not None else None)
+
+    def _announce_renewals(self, snapshots: list[studio_core.AccountSnapshot]) -> None:
+        """An account that was at its limit can be used again: say so when it happens.
+
+        This runs on every refresh, the local one every 8-30 s included, and a window counts as
+        renewed as soon as its reset time passes (usage.renewed_rows). It used to wait for the next
+        reading from claude.ai: every 20 minutes in the tray, 30 for a closed account."""
+        if not self._quota_primed:
+            return
+        for s in snapshots:
+            if s.key not in self._full_keys or not s.signed_in or not s.rows:
+                continue
+            worst, _label, _reset = studio_core.account_bottleneck(s)
+            if worst >= 95:
+                continue                             # still full, or its other window is
+            self._full_keys.discard(s.key)
+            icon = self._account_notice_icon(s.key)
+            waiting = self._waiting.pop(s.key, None)
+            if waiting is not None:                  # the session that stopped here can go on here now
+                self._notify(tr('{0} متاح من جديد', s.display_name),
+                             tr('اضغط هنا لتكمل «{0}» فيه.', waiting[1]), ("session", s.key, waiting[0]), icon)
+                continue
+            self._notify(tr('{0} متاح من جديد', s.display_name),
+                         tr('تجدد الحد، والمستخدم الآن {0:.0f}%.', worst), ("open", s.key), icon)
+
+    def _account_notice_icon(self, key: str) -> str:
+        if key == studio_core.MAIN_KEY:
+            return ""
+        try:
+            return str(studio_core.ensure_profile_icon(key))
+        except Exception:  # noqa: BLE001 - the studio's own icon then
+            return ""
+
+    def _check_finished_sessions(self) -> None:
+        """A Claude Code session in one of the accounts finished answering, or stopped to wait for you
+        (a permission, a question): tell it here, with the account's name and icon. Claude Desktop's
+        own notice says only "Claude"; with it turned off, this one keeps the "waiting" alert too."""
+        import session_done
+        import studio_dialogs
+
+        if getattr(self, "_quitting", False):
+            return
+        try:
+            states = studio_core.live_session_states()
+        except Exception:  # noqa: BLE001 - try again on the next tick
+            return
+        notices = self._done_watch.step(states, time.monotonic())
+        if not notices or not studio_dialogs.session_done_enabled():
+            return
+        focused = self._focused_account()
+        for n in notices:
+            if not n.key or n.key == focused:
+                continue                             # a terminal session, or you are looking at it
+            if n.kind == session_done.DONE and limit_watch.stopped_on_limit(n.cli_session_id):
+                continue                             # it stopped on the limit: that has its own notice
+            snap = next((s for s in self._snapshots if s.key == n.key), None)
+            account = snap.display_name if snap else studio_core.effective_display_name(
+                n.key, studio_core.get_profile_alias(n.key))
+            title = n.name or self._session_title(n.cli_session_id)
+            if n.kind == session_done.WAITING:
+                head = tr('«{0}» تنتظرك', title) if title else tr('جلسة تنتظرك')
+            else:
+                head = tr('انتهت «{0}»', title) if title else tr('انتهت جلسة')
+            self._notify(head, tr('في {0}. اضغط هنا لفتحها.', account),
+                         ("session", n.key, n.cli_session_id), self._account_notice_icon(n.key), always=True)
+
+    def _session_title(self, cli: str) -> str:
+        try:
+            sess = next((x for x in studio_core.list_code_sessions(include_metrics=False)
+                         if x.cli_session_id == cli), None)
+        except Exception:  # noqa: BLE001 - the notice says "the session" then
+            return ""
+        return sess.title if sess is not None else ""
+
+    def _focused_account(self) -> str:
+        """The account whose Claude window is in front right now, or ""."""
+        import ctypes
+        from ctypes import wintypes
+
+        try:
+            user32 = ctypes.WinDLL("user32")
+            user32.GetForegroundWindow.restype = wintypes.HWND
+            user32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
+            user32.GetAncestor.restype = wintypes.HWND
+            front = user32.GetAncestor(user32.GetForegroundWindow(), 2)        # GA_ROOT
+        except Exception:  # noqa: BLE001
+            return ""
+        return next((s.key for s in self._snapshots if front and front in (s.window_handles or [])), "")
 
     def _offer_before_limit(self, snap, snapshots) -> bool:
         """An account just crossed the alert level while one of its sessions is open: offer to move
@@ -3054,7 +3305,7 @@ class StudioWindow(QMainWindow):
         if self._tray:
             self._tray.hide()
         for t in (self._startup_timer, self._poll_timer, self._usage_timer, self._spin_timer, self._warmup_timer,
-                  self._shared_timer):
+                  self._shared_timer, self._done_timer):
             t.stop()
         if self._refresh_thread is not None:
             self._refresh_thread.quit()
@@ -3071,6 +3322,8 @@ class StudioWindow(QMainWindow):
             self.hide()
             if not self._tray_notified_once:
                 self._tray_notified_once = True
+                self._tray_click = None              # a click on this one must not run an older notice's action
+                self._tray_shown.append(time.monotonic())
                 self._tray.showMessage(
                     studio_core.APP_NAME,
                     tr('ما زال البرنامج يعمل في الخلفية بجانب الساعة للتبديل السريع.'),
@@ -3086,6 +3339,7 @@ class StudioWindow(QMainWindow):
         self._spin_timer.stop()
         self._warmup_timer.stop()
         self._shared_timer.stop()
+        self._done_timer.stop()
         if self._refresh_thread is not None:
             self._refresh_thread.quit()
             self._refresh_thread.wait(3000)
@@ -3151,14 +3405,18 @@ class StudioWindow(QMainWindow):
                     if err and not s.usage_error:
                         s.usage_error = err
                     s.usage_fetched = s.usage_fetched or uf
+        now = time.time()
+        for s in snapshots:                          # a window whose reset time passed has renewed
+            if s.rows:
+                s.rows = usage.renewed_rows(s.rows, now)
         self._snapshots = snapshots
         self._stamp_new_profile_windows(snapshots)
+        self._announce_renewals(snapshots)           # on the local poll too: within seconds of the reset
         if fetched:
             self._announce_quota_changes(snapshots)
             self._remind_sign_ins(snapshots)
             self._remind_subscriptions(snapshots)
             self._maybe_weekly_report(snapshots)
-            self.update_tray_ring()
         # The 8 s poll used to tear down and rebuild every card, the floating bar and the
         # tray menu even when nothing changed (and even while hidden in the tray). Only
         # rebuild what actually changed, and defer the window's cards until it is shown.
@@ -3166,6 +3424,7 @@ class StudioWindow(QMainWindow):
         if sig == self._last_sig and not fetched:
             return
         self._last_sig = sig
+        self.update_tray_ring()                      # a renewal on the local poll shows on the tray too
         self._update_recommendation_bar()
         if self.isVisible() and not self.isMinimized():
             self._render_cards(animate_gauges=fetched)

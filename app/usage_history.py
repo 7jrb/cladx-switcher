@@ -167,12 +167,15 @@ def forecast(data: dict, key: str, rows, now: float) -> dict | None:
         return None
     pct, reset_text = p7
     reset = parse_reset(reset_text)
+    if reset <= now:
+        reset = 0.0                          # that week already renewed: its reset says nothing now
     pace = pace_per_day(data, key, now)
     if pace is None:
         return {"pct": pct, "pace": 0.0, "reset": reset, "runs_out": 0.0, "lasts": True}
     runs_out = now + max(0.0, 100.0 - pct) / pace * 86400
+    horizon = reset if reset else now + 7 * 86400   # unknown or just renewed: a week runs 7 days at most
     return {"pct": pct, "pace": round(pace, 1), "reset": reset, "runs_out": runs_out,
-            "lasts": bool(reset) and runs_out >= reset}
+            "lasts": runs_out >= horizon}
 
 
 def week_used(data: dict, key: str, today: date | None = None) -> float:

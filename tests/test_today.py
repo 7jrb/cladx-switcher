@@ -146,10 +146,9 @@ class RenewalReminderTest(unittest.TestCase):
     def test_a_stopped_session_is_offered_back_when_its_account_renews(self):
         win = SimpleNamespace(_quota_primed=True, _full_keys={"a"}, _alerted=set(),
                               _waiting={"a": ("cli-1", "Checkout page")}, _notify=mock.Mock(),
-                              _offer_before_limit=lambda *_: False)
-        with mock.patch.object(studio_features, "alert_level", return_value=80):
-            studio_ui.StudioWindow._announce_quota_changes(win, [snap("a", 5, 30)])
-        title, body, click = win._notify.call_args[0]
+                              _account_notice_icon=lambda key: "")
+        studio_ui.StudioWindow._announce_renewals(win, [snap("a", 5, 30)])
+        title, body, click, _icon = win._notify.call_args[0]
         self.assertIn("Checkout page", body)
         self.assertEqual(click, ("session", "a", "cli-1"))
         self.assertEqual(win._waiting, {})

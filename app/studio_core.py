@@ -995,8 +995,7 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
             continue
         pct = usage._percent(node.get("utilization"))
         if pct is not None:
-            reset = node.get("resets_at")
-            rows.append((label, pct, reset if isinstance(reset, str) else ""))
+            rows.append((label, pct, usage.reset_minute(node.get("resets_at"))))
     with _OAUTH_LOCK:
         _LAST_OAUTH_FETCH[cache_key] = (now, True, email, list(rows), "")
         _OAUTH_BACKOFF.pop(cache_key, None)
@@ -1026,7 +1025,19 @@ def list_account_snapshots(
     fetch_usage: bool = False,
     use_disk_cache: bool = True,
 ) -> list[AccountSnapshot]:
-    """List Main + all isolated Claude profiles with running state & optional live usage."""
+    """List Main + all isolated Claude profiles with running state & optional live usage.
+
+    A window whose reset time has passed comes back renewed (usage.renewed_rows) for every caller:
+    the window, cladx and warm-up never act on a closed account's old 100% after it renewed."""
+    snapshots = _list_account_snapshots(fetch_usage=fetch_usage, use_disk_cache=use_disk_cache)
+    now = time.time()
+    for snap in snapshots:
+        if snap.rows:
+            snap.rows = usage.renewed_rows(snap.rows, now)
+    return snapshots
+
+
+def _list_account_snapshots(*, fetch_usage: bool, use_disk_cache: bool) -> list[AccountSnapshot]:
     engine.set_app(engine.CLAUDE, persist=False)
     profile_pids, main_pids, pid_to_key = map_running_profiles()
     windows = find_profile_windows(pid_to_key)
@@ -2886,6 +2897,18 @@ def running_sessions() -> dict[str, list[SessionRun]]:
     for cli, run in _live_runs(_registry()):
         out.setdefault(cli, []).append(run)
     return out
+
+
+def live_session_states() -> list[tuple[str, str, str, str]]:
+    """(conversation id, account key, status, session name) for each open Claude Code session: the
+    same registry as running_sessions(), read the same way (a few milliseconds). Status is Claude
+    Code's own: "busy" (working), "waiting" (needs you: a permission, a question) or "idle"."""
+    entries = _registry()
+    if not entries:
+        return []
+    live = {pid: exe for pid, _, exe, _ in (winproc.list_processes("claude.exe") or [])}
+    return [(str(d.get("sessionId") or ""), _run_owner(live[d["pid"]]), str(d.get("status") or "idle"),
+             str(d.get("name") or "")) for d in entries if d["pid"] in live]
 
 
 def busy_where(runs: list[SessionRun]) -> str:

@@ -344,12 +344,14 @@ Window {
                     id: launchNow
                     anchors { horizontalCenter: parent.horizontalCenter; top: doneText.bottom; topMargin: 22 }
                     label: "Open Cladx Switcher now"; checked: true
+                    visible: !setup.updating                // the Update button: the app opens again by itself
                     onToggled: (on) => checked = on
                 }
                 Primary {
                     id: finishBtn
                     anchors { right: parent.right; bottom: parent.bottom }
                     label: "Finish"
+                    visible: !setup.updating
                     onClicked: setup.finish(launchNow.checked)
                 }
             }

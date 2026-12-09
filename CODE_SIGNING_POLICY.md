@@ -37,6 +37,9 @@ telemetry and no server of its own.
 - **GitHub (update check)**: once a day the app asks `api.github.com` for the newest release of this
   repository. Nothing about you or your accounts is sent. Turn it off in **Settings → Check for a new
   version once a day**.
+- **GitHub (update)**: only when you click **Update**, the app downloads that release's Setup and its
+  `SHA256SUMS.txt` from this repository's releases, and runs the Setup only if its SHA-256 matches.
+  Nothing about you or your accounts is sent.
 - **Install Claude**: only when you click it, while Claude Desktop is missing, the app runs
   `winget install Anthropic.Claude` in a window you can see; winget asks you to accept the terms.
 

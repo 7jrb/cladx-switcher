@@ -3,7 +3,8 @@
 """Start with Windows, and a once-a-day look at the project's latest GitHub release.
 
 The update check sends one anonymous request to api.github.com (no account data, no token) and
-only tells the user; it never downloads or installs anything by itself.
+only tells the user; it never downloads or installs anything by itself. Updating is a click on
+Update (self_update.py).
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import sys
 import time
 import urllib.request
 
-STUDIO_VERSION = "1.0.6"
+STUDIO_VERSION = "1.0.7"
 # Public "owner/repo" whose releases carry the Setup (the source repository is private); empty turns the check off.
 UPDATE_REPO = "7jrb/cladx-switcher"
 _CHECK_EVERY = 24 * 3600
@@ -67,8 +68,8 @@ def is_newer(latest: str, current: str = STUDIO_VERSION) -> bool:
     return _parse(latest) > _parse(current)
 
 
-def latest_release(repo: str | None = None, timeout: float = 8.0) -> tuple[str, str] | None:
-    """(tag, page url) of the newest release, or None."""
+def latest_release_data(repo: str | None = None, timeout: float = 8.0) -> dict | None:
+    """GitHub's answer for the newest release (tag, page, files), or None."""
     repo = UPDATE_REPO if repo is None else repo
     if not repo:
         return None
@@ -80,6 +81,15 @@ def latest_release(repo: str | None = None, timeout: float = 8.0) -> tuple[str, 
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def latest_release(repo: str | None = None, timeout: float = 8.0) -> tuple[str, str] | None:
+    """(tag, page url) of the newest release, or None."""
+    repo = UPDATE_REPO if repo is None else repo
+    data = latest_release_data(repo, timeout)
+    if not data:
         return None
     tag = str(data.get("tag_name") or "")
     url = str(data.get("html_url") or f"https://github.com/{repo}/releases/latest")
