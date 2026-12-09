@@ -788,6 +788,8 @@ class StudioCoreTests(unittest.TestCase):
             studio_core, "map_running_profiles", return_value=({}, [], {})
         ), mock.patch.object(studio_core, "find_profile_windows", return_value={}):
             win = studio_quick.StudioQuickWindow(enable_tray=False)
+            self.assertIsNone(win._view)                       # built on the first show, not before
+            win._ensure_view()
             self.assertEqual([e.toString() for e in win._view.errors()], [])
             win._startup_timer.stop()
             win._quitting = True
@@ -813,6 +815,23 @@ class StudioCoreTests(unittest.TestCase):
             win._set_refreshing(True)
             self.assertTrue(win.bridge.refreshing)
             win._set_refreshing(False)
+            # in the tray for a while: the QML view goes; showing the window builds it again, same data
+            win._quitting = False                               # (set above to stop the refresh thread)
+            win.hide()
+            app.processEvents()
+            win._unload_view()
+            app.processEvents()
+            self.assertIsNone(win._view)
+            self.assertIsNone(win.centralWidget())
+            self.assertTrue(win._today_timer.isActive())        # the tray's recent-sessions list stays fresh
+            win.show()
+            app.processEvents()
+            self.assertIsNotNone(win._view)
+            self.assertEqual([e.toString() for e in win._view.errors()], [])
+            self.assertEqual([a["key"] for a in win.bridge.accounts], ["Work", win._snapshots[0].key])
+            win.show()
+            win._unload_view()                                  # never while it is on screen
+            self.assertIsNotNone(win._view)
             win.close()
             app.processEvents()
 

@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 
-from PySide6.QtCore import Property, QObject, Qt, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QCursor, QKeySequence, QShortcut
 from PySide6.QtQuick import QQuickView, QQuickWindow, QSGRendererInterface
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
@@ -272,6 +272,7 @@ class StudioBridge(QObject):
         self._claude_missing = False
         self._claude_installing = False
         self._update_text = ""                  # "" hides the Update button
+        self._intro_played = False              # the window's opening reveal, once per run
         self._update_busy = False
         self._auto_min = bool(studio_core.get_studio_pref("auto_minimize_others", True))
         self._lang = i18n.current()
@@ -308,6 +309,11 @@ class StudioBridge(QObject):
     claudeInstalling = Property(bool, lambda self: self._claude_installing, notify=changed)
     updateText = Property(str, lambda self: self._update_text, notify=changed)
     updateBusy = Property(bool, lambda self: self._update_busy, notify=changed)
+    introPlayed = Property(bool, lambda self: self._intro_played, notify=changed)
+
+    @Slot()
+    def setIntroPlayed(self) -> None:  # noqa: N802 - QML naming
+        self.set(intro_played=True)
     cardNote = Signal(str, str)      # (account key, text): a short note shown over that card
 
     @Slot(str, result=str)
@@ -430,6 +436,9 @@ class StudioBridge(QObject):
         return QUrl.fromLocalFile(str(ASSETS_DIR / name)).toString()
 
 
+VIEW_UNLOAD_MS = 20_000       # in the tray this long: the window's QML view is let go (see _ensure_view)
+
+
 class StudioQuickWindow(studio_ui.StudioWindow):
     """StudioWindow with the Obsidian Ember QML view as its whole content."""
 
@@ -454,19 +463,10 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         # software renderer draws the same frames (they are images) for ~50 MB. No shader effects
         # are used anywhere in qml/, so nothing is lost.
         QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
-        self._view = QQuickView()
-        self._view.setColor(QColor("#0B090B"))
-        self._view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
-        self._view.engine().addImportPath(str(QML_DIR))
-        qml_icons.install(self._view.engine())
-        self._view.rootContext().setContextProperty("studio", self.bridge)
-        self._view.setSource(QUrl.fromLocalFile(str(QML_DIR / "App" / "Main.qml")))
-        for err in self._view.errors():
-            print("QML:", err.toString())
-        # a native child window (no off-screen copy of every frame, unlike QQuickWidget)
-        container = QWidget.createWindowContainer(self._view, self)
-        container.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setCentralWidget(container)
+        # The window's QML view (engine, scene, images: ~35 MB) exists only while it is needed: built
+        # on the first show (an app started with Windows stays in the tray without it) and let go a
+        # while after the window goes to the tray. Rebuilding takes ~0.1 s; all state is in `bridge`.
+        self._view = None
         self._cards: list = []          # the base class's widget cards are not used here
         self._sessions_at = -1e9
         self._sessions_ready.connect(lambda items: self.bridge.set(sessions=items))
@@ -475,7 +475,56 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         self._today_timer = QTimer(self)            # the timeline moves on even when nothing refreshes
         self._today_timer.setInterval(60_000)
         self._today_timer.timeout.connect(self._push_today)
-        self._today_timer.start()
+        self._today_timer.start()                   # also in the tray: its "continue where you left off" list
+        self._view_unload = QTimer(self)
+        self._view_unload.setSingleShot(True)
+        self._view_unload.setInterval(VIEW_UNLOAD_MS)
+        self._view_unload.timeout.connect(self._unload_view)
+
+    def _ensure_view(self) -> None:
+        if self._view is not None:
+            return
+        view = QQuickView()
+        view.setColor(QColor("#0B090B"))
+        view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+        view.engine().addImportPath(str(QML_DIR))
+        qml_icons.install(view.engine())
+        view.rootContext().setContextProperty("studio", self.bridge)
+        view.setSource(QUrl.fromLocalFile(str(QML_DIR / "App" / "Main.qml")))
+        for err in view.errors():
+            print("QML:", err.toString())
+        self._view = view
+        # a native child window (no off-screen copy of every frame, unlike QQuickWidget)
+        container = QWidget.createWindowContainer(view, self)
+        container.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCentralWidget(container)
+
+    def _unload_view(self) -> None:
+        """In the tray for a while: let the QML view go. Nothing is lost; the next show rebuilds it."""
+        if self._view is None or self.isVisible() or getattr(self, "_quitting", False):
+            return
+        import gc
+
+        from PySide6.QtGui import QPixmapCache
+
+        view, self._view = self._view, None
+        container = self.takeCentralWidget()
+        if container is not None:
+            container.deleteLater()
+        view.deleteLater()
+        QPixmapCache.clear()
+        gc.collect()
+        QTimer.singleShot(1500, self._trim_if_hidden)
+
+    def showEvent(self, event) -> None:
+        self._view_unload.stop()
+        self._ensure_view()
+        super().showEvent(event)
+
+    def hideEvent(self, event) -> None:
+        super().hideEvent(event)
+        if not self.isMinimized():
+            self._view_unload.start()
 
     # --- the "today" row: recent sessions to drag, renewals in the next 24 hours --- #
     def _push_today(self) -> None:

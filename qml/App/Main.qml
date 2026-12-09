@@ -19,7 +19,8 @@ Rectangle {
     // ---- motion ----
     Binding { target: Theme; property: "motion"; value: studio.motion }
     // cards are rebuilt on every update, so they "arrive" only during the first second of the window
-    property bool introDone: !studio.motion
+    // the opening reveal plays once per run; a view rebuilt after the tray (studio_quick) opens at once
+    property bool introDone: !studio.motion || studio.introPlayed
     readonly property var ringMemory: ({})
     // cards live in a ListModel updated in place: an update changes the card that changed (rings glide
     // to the new value) instead of rebuilding every card on each refresh
@@ -58,17 +59,17 @@ Rectangle {
                       duration: Theme.medium + 60; easing.type: Easing.OutCubic }
     Component.onCompleted: { syncCards(); shownLang = studio.lang }
     Timer { running: !root.introDone && root.accounts.length > 0; interval: 900 + root.cards.length * Theme.stagger
-            onTriggered: root.introDone = true }
+            onTriggered: { root.introDone = true; studio.setIntroPlayed() } }
 
     // ---- header ----
     Item {
         id: header
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: 18; topMargin: 16 }
         height: 76
-        opacity: 0
-        transform: Translate { id: headerRise; y: -14 }
+        opacity: studio.introPlayed ? 1 : 0
+        transform: Translate { id: headerRise; y: studio.introPlayed ? 0 : -14 }
         ParallelAnimation {
-            running: true
+            running: !studio.introPlayed
             NumberAnimation { target: header; property: "opacity"; to: 1; duration: Theme.intro; easing.type: Easing.OutCubic }
             NumberAnimation { target: headerRise; property: "y"; to: 0; duration: Theme.intro; easing.type: Easing.OutCubic }
         }
@@ -129,10 +130,10 @@ Rectangle {
         id: banner
         anchors { top: header.bottom; topMargin: 12; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18 }
         height: 58
-        opacity: 0
-        transform: Translate { id: bannerRise; y: -10 }
+        opacity: studio.introPlayed ? 1 : 0
+        transform: Translate { id: bannerRise; y: studio.introPlayed ? 0 : -10 }
         SequentialAnimation {
-            running: true
+            running: !studio.introPlayed
             PauseAnimation { duration: Theme.stagger * 1.5 }
             ParallelAnimation {
                 NumberAnimation { target: banner; property: "opacity"; to: 1; duration: Theme.intro; easing.type: Easing.OutCubic }

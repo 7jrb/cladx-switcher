@@ -96,7 +96,7 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.7:** an Update button: when a new version is out, one click downloads it, checks it and installs it, keeping your accounts · the app's own notice when a Code session finishes or waits for you, with the account's name and icon · "available again" right when a limit renews, not up to an hour later · notice clicks never open the wrong account.
+**New in 1.0.7:** an Update button: when a new version is out, one click downloads it, checks it and installs it, keeping your accounts · the app's own notice when a Code session finishes or waits for you, with the account's name and icon · "available again" right when a limit renews, not up to an hour later · notice clicks never open the wrong account · about 35 MB less memory while it waits in the tray · auto warm-up now reaches a newly added account minutes after its sign-in.
 
 **In 1.0.6:** a Move button on each account's Claude window moves its session to another account in one click · Recent activity in the main window: the latest sessions with their account, one click to reopen one · two rings per account, 5h and 7d, when you move a session · warm-up can start a new 5-hour window by itself a minute after the last one ends · a deleted account's tokens stay in the token table · the Setup no longer stops at "Creating shortcuts" on some PCs.
 

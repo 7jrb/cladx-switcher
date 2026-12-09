@@ -545,5 +545,22 @@ class DialogTests(_Case):
         dlg.deleteLater()
 
 
+class NewAccountWarmupTests(unittest.TestCase):
+    def test_signed_in_after_a_failed_first_try_is_warmed_within_minutes(self):
+        from datetime import datetime, timedelta
+        from types import SimpleNamespace
+
+        now = datetime(2026, 12, 9, 21, 0)
+        state = {"tried": (now - timedelta(minutes=6)).isoformat(timespec="seconds"), "code": warmup.SIGNED_OUT,
+                 "next_try": (now + timedelta(minutes=54)).isoformat(timespec="seconds")}
+        snap = SimpleNamespace(rows=[], signed_in=True, userdata_dir=None)
+        with mock.patch.object(warmup, "_token_state", return_value=("tok", "")):
+            self.assertLessEqual(warmup.auto_next(snap, state, now), now)
+            denied = dict(state, code=warmup.DENIED)
+            self.assertGreater(warmup.auto_next(snap, denied, now), now)      # other failures keep their wait
+        with mock.patch.object(warmup, "_token_state", return_value=(None, warmup.SIGNED_OUT)):
+            self.assertGreater(warmup.auto_next(snap, state, now), now)       # still no token: the hour stays
+
+
 if __name__ == "__main__":
     unittest.main()
