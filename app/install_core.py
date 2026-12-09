@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import Callable
 
 import paths
+import shell_link
+import winproc
 
 APP_NAME = "Cladx Switcher"
 APP_EXE = "CladxSwitcher.exe"
@@ -115,69 +117,23 @@ def desktop_dir() -> Path:
 
 
 # --- shortcuts --------------------------------------------------------------------------- #
-_SHORTCUT_PS = r"""
-param($Lnk, $Target, $Dir, $AppId)
-Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices;
-[ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IShellLinkW {
-  void GetPath(IntPtr a, int b, IntPtr c, int d); void GetIDList(out IntPtr a); void SetIDList(IntPtr a);
-  void GetDescription(IntPtr a, int b); void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string a);
-  void GetWorkingDirectory(IntPtr a, int b); void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string a);
-  void GetArguments(IntPtr a, int b); void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string a);
-  void GetHotkey(out short a); void SetHotkey(short a); void GetShowCmd(out int a); void SetShowCmd(int a);
-  void GetIconLocation(IntPtr a, int b, out int c); void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string a, int b);
-  void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string a, int b); void Resolve(IntPtr a, int b);
-  void SetPath([MarshalAs(UnmanagedType.LPWStr)] string a); }
-[StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PKey { public Guid f; public uint p; }
-[StructLayout(LayoutKind.Explicit)] public struct PVar { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(16)] public IntPtr q; }
-[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IPropStore { int GetCount(out uint c); int GetAt(uint i, out PKey k); int GetValue(ref PKey k, out PVar v);
-  int SetValue(ref PKey k, ref PVar v); int Commit(); }
-[ComImport, Guid("0000010B-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IPFile { void GetClassID(out Guid g); [PreserveSig] int IsDirty();
-  void Load([MarshalAs(UnmanagedType.LPWStr)] string f, int m); void Save([MarshalAs(UnmanagedType.LPWStr)] string f, bool r);
-  void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string f); void GetCurFile(out IntPtr f); }
-public static class CladxLnk {
-  public static void Write(string lnk, string target, string dir, string appId) {
-    var link = (IShellLinkW)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046")));
-    link.SetPath(target); link.SetWorkingDirectory(dir); link.SetIconLocation(target, 0);
-    var key = new PKey { f = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), p = 5 };
-    var v = new PVar { vt = 31, p = Marshal.StringToCoTaskMemUni(appId) };
-    var store = (IPropStore)link; store.SetValue(ref key, ref v); store.Commit(); Marshal.FreeCoTaskMem(v.p);
-    ((IPFile)link).Save(lnk, true); } }
-'@
-[CladxLnk]::Write($Lnk, $Target, $Dir, $AppId)
-"""
-
-
 def write_shortcut(lnk: Path, target: Path, workdir: Path) -> Path:
-    lnk.parent.mkdir(parents=True, exist_ok=True)
-    script = Path(os.environ.get("TEMP", str(workdir))) / "cladx_setup_shortcut.ps1"
-    script.write_text(_SHORTCUT_PS, encoding="utf-8-sig")
-    try:
-        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
-                        str(lnk), str(target), str(workdir), APP_ID],
-                       capture_output=True, text=True, creationflags=NO_WINDOW, check=True, timeout=90)
-    finally:
-        script.unlink(missing_ok=True)
-    return lnk
+    """In-process (shell_link), never a hidden PowerShell: that hung on some PCs until its timeout."""
+    return shell_link.write_shortcut(lnk, target, workdir=workdir, app_id=APP_ID)
 
 
 # --- running copies ---------------------------------------------------------------------- #
 def running_pids(folder: Path) -> list[int]:
-    """PIDs of CladxSwitcher.exe / cladx.exe started from `folder`."""
+    """PIDs of CladxSwitcher.exe / cladx.exe started from `folder` (read natively, no PowerShell)."""
     folder = folder.resolve()
-    out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         "Get-CimInstance Win32_Process -Filter \"Name='CladxSwitcher.exe' OR Name='cladx.exe'\" | "
-         "ForEach-Object { \"$($_.ProcessId)|$($_.ExecutablePath)\" }"],
-        capture_output=True, text=True, creationflags=NO_WINDOW, timeout=60).stdout
     pids = []
-    for line in out.splitlines():
-        pid, _, path = line.partition("|")
-        if path and Path(path).resolve().parent == folder:
-            pids.append(int(pid))
+    for name in (APP_EXE, CLI_EXE):
+        for pid, _parent, path, _cmd in winproc.list_processes(name) or []:
+            try:
+                if path and Path(path).resolve().parent == folder:
+                    pids.append(pid)
+            except OSError:
+                continue
     return pids
 
 
@@ -259,14 +215,17 @@ def install(plan: Plan, progress: Progress = lambda f, s: None) -> Path:
     with zipfile.ZipFile(plan.payload) as zf:
         members = _members(zf)
         total = sum(i.file_size for i, _ in members) or 1
-        done = 0
+        done, shown = 0, 0.0
         for info, rel in members:
             dest = target / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             with zf.open(info) as src, open(dest, "wb") as dst:
                 shutil.copyfileobj(src, dst, 1 << 20)
             done += info.file_size
-            progress(0.08 + 0.80 * done / total, "Copying files")
+            fraction = 0.08 + 0.80 * done / total
+            if fraction - shown >= 0.005 or done >= total:    # not once per file: thousands of repaints
+                shown = fraction
+                progress(fraction, "Copying files")
 
     exe = target / APP_EXE
     if not exe.is_file():

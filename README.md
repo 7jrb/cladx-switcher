@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.5-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.6-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -96,16 +96,16 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.5:** no Claude Desktop on the PC? The app says so and offers to install it, to locate claude.exe, or to search again · it also finds older Claude Desktop installs · the Setup no longer fails on a PC without a Programs folder.
+**New in 1.0.6:** a Move button on each account's Claude window moves its session to another account in one click · Recent activity in the main window: the latest sessions with their account, one click to reopen one · two rings per account, 5h and 7d, when you move a session · warm-up can start a new 5-hour window by itself a minute after the last one ends · a deleted account's tokens stay in the token table · the Setup no longer stops at "Creating shortcuts" on some PCs.
 
-**In 1.0.4:** drag a recent session onto an account card to move it · a 24-hour line of every limit that renews today · an offer to move a working session before its account hits the limit, and a reminder to continue a stopped one when its account renews · <kbd>Ctrl</kbd>+<kbd>K</kbd> quick commands · `cladx parallel` runs several Claude Code tasks at once, one account each.
+**In 1.0.5:** no Claude Desktop on the PC? The app says so and offers to install it, to locate claude.exe, or to search again · it also finds older Claude Desktop installs · the Setup no longer fails on a PC without a Programs folder.
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.5.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.6.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

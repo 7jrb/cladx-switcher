@@ -40,6 +40,7 @@ from typing import Callable
 
 import engine
 import paths
+import shell_link
 import taskbar_tagger
 import usage
 import winproc
@@ -1531,57 +1532,10 @@ STUDIO_APP_ID = "Nitax.ClaudeAccountStudio"   # same ID the window stamps (studi
                                               # rename so existing taskbar pins keep working
 _LEGACY_NAMES = ("Claude Account Studio",)    # Start Menu entries written before the rename
 
-# Writes a .lnk that carries the studio's AppUserModelID. Windows maps an AUMID to its icon
-# through such a shortcut; without one the taskbar keeps showing pythonw.exe's icon.
-_SHORTCUT_PS = r"""
-param($Lnk, $Target, $LaunchArgs, $Dir, $Icon, $AppId)
-Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices;
-[ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IShellLinkW {
-  void GetPath(IntPtr a, int b, IntPtr c, int d); void GetIDList(out IntPtr a); void SetIDList(IntPtr a);
-  void GetDescription(IntPtr a, int b); void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string a);
-  void GetWorkingDirectory(IntPtr a, int b); void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string a);
-  void GetArguments(IntPtr a, int b); void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string a);
-  void GetHotkey(out short a); void SetHotkey(short a); void GetShowCmd(out int a); void SetShowCmd(int a);
-  void GetIconLocation(IntPtr a, int b, out int c); void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string a, int b);
-  void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string a, int b); void Resolve(IntPtr a, int b);
-  void SetPath([MarshalAs(UnmanagedType.LPWStr)] string a); }
-[StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PKey { public Guid f; public uint p; }
-[StructLayout(LayoutKind.Explicit)] public struct PVar { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(16)] public IntPtr q; }
-[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IPropStore { int GetCount(out uint c); int GetAt(uint i, out PKey k); int GetValue(ref PKey k, out PVar v);
-  int SetValue(ref PKey k, ref PVar v); int Commit(); }
-[ComImport, Guid("0000010B-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IPFile { void GetClassID(out Guid g); [PreserveSig] int IsDirty();
-  void Load([MarshalAs(UnmanagedType.LPWStr)] string f, int m); void Save([MarshalAs(UnmanagedType.LPWStr)] string f, bool r);
-  void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string f); void GetCurFile(out IntPtr f); }
-public static class StudioLnk {
-  public static void Write(string lnk, string target, string args, string dir, string icon, string appId) {
-    var link = (IShellLinkW)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046")));
-    link.SetPath(target); link.SetArguments(args); link.SetWorkingDirectory(dir);
-    if (icon != "") link.SetIconLocation(icon, 0);
-    var key = new PKey { f = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), p = 5 };
-    var v = new PVar { vt = 31, p = Marshal.StringToCoTaskMemUni(appId) };
-    var store = (IPropStore)link; store.SetValue(ref key, ref v); store.Commit(); Marshal.FreeCoTaskMem(v.p);
-    ((IPFile)link).Save(lnk, true); } }
-'@
-[StudioLnk]::Write($Lnk, $Target, $LaunchArgs, $Dir, $Icon, $AppId)
-"""
-
-
 def _write_shortcut(lnk_path: Path, target: str, args: str, workdir: str, icon: str, app_id: str) -> Path:
-    """Write a .lnk that carries `app_id` (one PowerShell run, ~1 s)."""
-    lnk_path.parent.mkdir(parents=True, exist_ok=True)
-    script = engine.RUNTIME_DIR / "studio_shortcut.ps1"
-    engine.RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
-    script.write_text(_SHORTCUT_PS, encoding="utf-8-sig")
-    subprocess.run(
-        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
-         str(lnk_path), target, args, workdir, icon, app_id],
-        capture_output=True, text=True, creationflags=engine.NO_WINDOW, check=True, timeout=60,
-    )
-    return lnk_path
+    """Write a .lnk that carries `app_id`. Windows maps an AUMID to its icon through such a shortcut;
+    without one the taskbar keeps showing pythonw.exe's icon. In-process, no PowerShell (shell_link)."""
+    return shell_link.write_shortcut(lnk_path, target, args=args, workdir=workdir, icon=icon, app_id=app_id)
 
 
 def studio_launch() -> tuple[str, str, str]:
@@ -1668,7 +1622,7 @@ def _remove_legacy_shortcuts() -> None:
 def ensure_start_menu_shortcut() -> Path | None:
     """Keep a Start Menu shortcut with the studio's AUMID, so the taskbar shows the studio icon.
 
-    Rewritten only when missing or older than the icon / this file (one PowerShell run).
+    Rewritten only when missing or older than the icon / this file.
     """
     if os.name != "nt":
         return None
@@ -1686,15 +1640,9 @@ def ensure_start_menu_shortcut() -> Path | None:
 
 def create_desktop_shortcut() -> Path:
     """Create a clean Windows Desktop shortcut launching the studio silently."""
-    desktop_cmd = "[Environment]::GetFolderPath('Desktop')"
-    out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command", desktop_cmd],
-        capture_output=True,
-        encoding="utf-8",
-        creationflags=engine.NO_WINDOW,
-        check=True,
-    ).stdout.strip()
-    return _write_studio_shortcut(Path(out) / f"{APP_NAME}.lnk")
+    import install_core
+
+    return _write_studio_shortcut(install_core.desktop_dir() / f"{APP_NAME}.lnk")
 
 
 def create_safe_profile(name: str, color_hex: str | None = None) -> Path:

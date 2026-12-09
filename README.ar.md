@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.5-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.6-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="https://7jrb.github.io/cladx-switcher/ar/">الموقع</a></p>
@@ -37,8 +37,8 @@
 - **قفل برمز PIN ونسخ احتياطي للإعدادات.** الرمز لا يخرج من جهازك.
 - **شريط عائم وأيقونة في شريط المهام واختصارات** <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.
 - **استهلاك التوكنز** لكل حساب وللمجموع: اليوم، 7 أيام، 30 يوماً، أو الكل، مع تكلفتها المكافئة بأسعار API. يُحسب على جهازك فقط.
-- **جديد في 1.0.5:** إن لم يكن Claude Desktop على الجهاز يخبرك البرنامج ويعرض تثبيته أو تحديد مكان claude.exe أو البحث مرة ثانية · يجد أيضاً نسخ Claude Desktop القديمة · ملف التثبيت لم يعد يتعطل على جهاز ليس فيه مجلد Programs.
-- **في 1.0.4:** اسحب جلسة حديثة إلى بطاقة حساب لتنقلها · خط لكل الحدود التي تتجدد خلال 24 ساعة · عرض لنقل جلسة تعمل قبل أن يبلغ حسابها الحد، وتذكير لتكمل جلسة توقفت حين يتجدد حسابها · أوامر سريعة بـ <kbd>Ctrl</kbd>+<kbd>K</kbd> · `cladx parallel` يشغّل عدة مهام Claude Code معاً، كل مهمة على حساب.
+- **جديد في 1.0.6:** زر «نقل» على نافذة كل حساب في Claude ينقل جلسته إلى حساب آخر بضغطة · «النشاط الأخير» في النافذة الرئيسية: آخر الجلسات مع حساب كل واحدة، وتفتحها بضغطة · دائرتان لكل حساب، 5h و7d، حين تنقل جلسة · التسخين يبدأ نافذة 5 ساعات جديدة وحده بعد دقيقة من انتهاء السابقة · توكنز الحساب المحذوف تبقى في جدول التوكنز · ملف التثبيت لم يعد يتوقف عند إنشاء الاختصار على بعض الأجهزة.
+- **في 1.0.5:** إن لم يكن Claude Desktop على الجهاز يخبرك البرنامج ويعرض تثبيته أو تحديد مكان claude.exe أو البحث مرة ثانية · يجد أيضاً نسخ Claude Desktop القديمة · ملف التثبيت لم يعد يتعطل على جهاز ليس فيه مجلد Programs.
 - **التسخين المسبق:** في وقت تختاره، يرسل كل حساب رسالة صغيرة، فتكون نافذة الـ 5 ساعات بدأت قبل أن تبدأ أنت. مطفأ افتراضياً.
 
 <p align="center"><img src="docs/images/hero.jpg" width="760" alt="لوحة Cladx Switcher مع ستة حسابات Claude"></p>
@@ -48,7 +48,7 @@
 
 ## التثبيت
 
-حمّل **`CladxSwitcher-Setup-1.0.5.exe`** من [آخر إصدار](https://github.com/7jrb/cladx-switcher/releases/latest) وشغّله.
+حمّل **`CladxSwitcher-Setup-1.0.6.exe`** من [آخر إصدار](https://github.com/7jrb/cladx-switcher/releases/latest) وشغّله.
 يثبّت لحسابك فقط (بدون صلاحيات مدير)، ويضيف اختصاراً في قائمة ابدأ، ويتحدّث في مكانه بدون أن يلمس حساباتك.
 قد يظهر ويندوز رسالة «Windows protected your PC» لأن البرنامج جديد وغير موقّع: اختر **More info ← Run anyway**.
 
