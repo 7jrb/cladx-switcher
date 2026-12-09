@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Whether the interface animates: the app's own switch (Settings) and Windows' "Animation effects".
 
 Windows users who turn animations off (Settings > Accessibility > Visual effects) get instant

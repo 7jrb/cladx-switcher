@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """The "move" button on each account's Claude window: it finds the session that window is on,
 lists the other accounts with their 5-hour and weekly usage, and one click moves the session in
 full (waiting for its answer if it is running)."""

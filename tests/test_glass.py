@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """The shared glass surfaces: switches, menus, glass dialogs and the danger confirmation."""
 from __future__ import annotations
 

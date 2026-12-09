@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Start with Windows, and a once-a-day look at the project's latest GitHub release.
 
 The update check sends one anonymous request to api.github.com (no account data, no token) and

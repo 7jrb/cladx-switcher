@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """System-wide shortcuts (work from any app, even while the studio sits in the tray).
 
     Ctrl+Alt+1 … 9   open / bring up account 1 … 9 (the order shown in the studio)

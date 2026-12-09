@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Native Windows process listing (pid, parent, exe path, command line) via ctypes.
 
 Replaces a PowerShell `Get-CimInstance Win32_Process` call that the studio ran every

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """The first-run welcome guide: four steps, pictures that follow the reading direction, skip."""
 from __future__ import annotations
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Write locales/_template.json: every English UI string with an empty translation.
 
     python tools/i18n_export.py            # refresh the template

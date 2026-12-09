@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """How many tokens each account has used in Claude Code, read from the transcripts on this machine.
 
 Every Claude Code session (the Code tab in Claude Desktop) writes a transcript under

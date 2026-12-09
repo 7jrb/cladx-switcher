@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """The frosted-glass material of the limit toast, shared by every secondary surface.
 
     paint_glass(p, card, radius, backdrop=None)   the card: shadow, smoked fill, sheen, ember glow, rim

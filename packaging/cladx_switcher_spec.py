@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 # PyInstaller spec: one folder with CladxSwitcher.exe (the app, no console) and cladx.exe (the CLI).
 #
 #   python tools/build_exe.py            # copies this file to <work>/cladx_switcher.spec, builds, zips

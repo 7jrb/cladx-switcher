@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """`image://icons/<name>/<color>` for QML: tints the white SVGs in qml/Studio/icons on the CPU.
 
 Works with every Qt Quick backend (including the low-memory software renderer, which has no

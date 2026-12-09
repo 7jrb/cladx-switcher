@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 # The Windows version resource of each .exe (Properties > Details): product, publisher, version.
 # Used by cladx_switcher_spec.py and cladx_setup_spec.py. An .exe without it shows empty details,
 # which looks careless and is one more thing antivirus heuristics weigh against unknown files.
@@ -5,7 +7,7 @@ from __future__ import annotations
 
 PRODUCT = "Cladx Switcher"
 PUBLISHER = "7jrb"
-COPYRIGHT = "Copyright (c) 2026 7jrb. GPL-3.0-only."
+COPYRIGHT = "Copyright (c) 2026 Tevad (github.com/7jrb). GPL-3.0-only."
 WEBSITE = "https://github.com/7jrb/cladx-switcher"
 
 

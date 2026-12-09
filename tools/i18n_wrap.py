@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """One-off migration: wrap every Arabic UI string literal in i18n.tr().
 
     python tools/i18n_wrap.py FILE [--skip-lines a-b,c-d,...]

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Tests for the scheduled warm-up (warmup.py, `cladx warmup`, warmup_dialog.py).
 
 Mocks only: no account is ever messaged, no scheduled task is created, and every test writes to

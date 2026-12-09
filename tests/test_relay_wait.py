@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Moving the same session in full: autopilot follows the relay method the user picked, a session
 that is answering waits instead of being summarised, and the corner card picks its account,
 leaves by itself and stops its clock under the pointer."""

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Motion for the QWidget windows (dialogs, message boxes, toast, menus, pages), matching the QML window.
 
 Every helper does nothing when motion is off (the app's switch or Windows' "Animation effects"), so

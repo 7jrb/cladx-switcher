@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """The website in docs/ (GitHub Pages) and the files AI agents read: they must parse, link to files
 that exist, and name the current version, so search engines and assistants never quote stale facts."""
 from __future__ import annotations

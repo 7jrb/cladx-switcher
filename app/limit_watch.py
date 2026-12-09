@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Notice when a Code session stops on a usage limit, so it can be moved to another account at once.
 
 Claude Code writes its own notice ("You've hit your limit", rate_limit errors) into the session's

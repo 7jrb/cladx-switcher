@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """No Claude Desktop on this PC: the wider search (a chosen claude.exe, the pre-MSIX folder), and the
 main window's install / locate / search again."""
 from __future__ import annotations

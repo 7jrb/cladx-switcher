@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Obsidian Ember window: the Codex identity rendered by Qt Quick (qml/App/Main.qml).
 
 All behaviour (refresh thread, change detection, tray, dialogs, account actions, trimming memory

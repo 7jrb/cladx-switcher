@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """A name tag on every account's Claude Desktop window, so two windows are never mixed up.
 
 Each account window gets a small pill with the account's colour and name, in the middle of its

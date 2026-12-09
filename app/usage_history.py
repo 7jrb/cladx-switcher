@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Daily usage history per account, kept on this machine only (data/usage_history.json).
 
 Claude reports usage as "% of the 7-day quota used so far". Each live refresh compares that number

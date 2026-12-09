@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Tests for the 2026-12 hardening: cladx's inherited environment and e-mail-free output, the taskbar
 stamping prototypes shared by threads, the honest User-Agent and the slower usage polling."""
 from __future__ import annotations

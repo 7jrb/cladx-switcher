@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Studio features beyond switching: autopilot, project binding, work modes, Desktop setup sync,
 search inside conversations, settings backup and the PIN lock. Logic only (no widgets), so every
 piece is testable without a window; the UI lives in studio_extras.py.

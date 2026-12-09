@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Tokens used per account in Claude Code, and the total for all accounts (logic in token_usage.py)."""
 from __future__ import annotations
 

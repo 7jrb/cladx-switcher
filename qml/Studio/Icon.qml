@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+// SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Lucide-style SVG icon tinted with `color` (qml_icons.IconProvider: CPU tinting, any renderer).

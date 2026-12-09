@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Per-account usage tracking for Claude and Codex — zero third-party deps.
 
 For each Claude profile we read the session cookie straight from that profile's

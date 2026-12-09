@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """Cladx Switcher Setup: the branded installer window (QML) around install_core.
 
     CladxSwitcher-Setup.exe            install or update for the current user (no admin rights)

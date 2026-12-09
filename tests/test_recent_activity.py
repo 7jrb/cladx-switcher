@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
+# SPDX-License-Identifier: GPL-3.0-only
 """The "recent activity" button: the Code sessions worked on last, newest first, with where they
 are and how long ago; a click opens the conversation inside its own account."""
 from __future__ import annotations

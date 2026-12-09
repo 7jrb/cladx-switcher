@@ -2,12 +2,18 @@
 
 ## Copyright and license
 
-Copyright (c) 2026 7jrb.
+Copyright (c) 2026 Tevad ([7jrb](https://github.com/7jrb)). Original repository:
+https://github.com/7jrb/cladx-switcher
 
 Cladx Switcher is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License as published by the Free Software Foundation, version 3 of the License
 (see [LICENSE](LICENSE)). It is distributed WITHOUT ANY WARRANTY. Versions up to and including 1.0.4
 were released under the MIT License, and those copies keep it.
+
+Every source file starts with this copyright line and `SPDX-License-Identifier: GPL-3.0-only`.
+The GPL-3.0 requires a copy or modified version to keep these notices, to say what was changed,
+and to publish its full source under the same license. A copy that removes them, or ships closed,
+loses the right to use this code (GPL-3.0, section 8).
 
 ## Name and logo
 
