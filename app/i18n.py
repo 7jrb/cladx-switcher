@@ -440,7 +440,8 @@ EN.update({
 # Glass redesign of dialogs and menus (2026-12-06).
 EN.update({
     'حذف الحساب «{0}»؟': 'Delete the account “{0}”?',
-    'يُحذف مجلد هذا الحساب المعزول من الجهاز: تسجيل الدخول والإعدادات والمحادثات المحفوظة فيه. لا يمكن التراجع. حسابك الرئيسي لا يتأثر.': "This isolated account's folder is deleted from this computer, with its sign-in, settings and saved conversations. This can't be undone. Your main account isn't affected.",
+    'يُحذف مجلد هذا الحساب المعزول من الجهاز: تسجيل الدخول والإعدادات والمحادثات المحفوظة فيه. لا يمكن التراجع. تبقى توكنز Claude Code الخاصة به في جدول التوكنز باسمه، وحسابك الرئيسي لا يتأثر.': "This isolated account's folder is deleted from this computer, with its sign-in, settings and saved conversations. This can't be undone. Its Claude Code tokens stay in the token table under its name, and your main account isn't affected.",
+    '(محذوف)': '(deleted)',
     'حذف النسخة': 'Delete copy',
     'في {0} جلسة تعمل الآن. احذف النسخة بعد أن تنتهي، فنافذته تعيدها إن حُذفت الآن.': 'A session is answering in {0} right now. Delete the copy once it finishes: its window would put it back if it were deleted now.',
     'تُعاد نافذة {0} الآن لتختفي منها.': "{0}'s window restarts now so the copy leaves it.",
@@ -510,7 +511,7 @@ EN.update({
     'داخل البرنامج\n• F5: تحديث الاستهلاك\n• Ctrl+N: إضافة حساب\n• Ctrl+Shift+R: نقل الجلسات\n• Ctrl+F: الشريط العائم\n• Ctrl+H: سجل الاستهلاك\n• Ctrl+,: الإعدادات\n\nمن أي مكان\n• Ctrl+Alt+1…9: الحساب بترتيبه\n• Ctrl+Alt+0: الحساب الأنسب الآن\n• Ctrl+Alt+F: الشريط العائم':
         'In the app\n• F5: refresh usage\n• Ctrl+N: add account\n• Ctrl+Shift+R: move sessions\n• Ctrl+F: floating bar\n• Ctrl+H: usage history\n• Ctrl+,: settings\n\nFrom anywhere\n• Ctrl+Alt+1…9: account by its order\n• Ctrl+Alt+0: best account now\n• Ctrl+Alt+F: floating bar',
     'لا توجد جلسات Code على هذا الجهاز بعد.': 'No Code sessions on this computer yet.',
-    '  ·  افتح تبويب Code فيه أولاً': '  ·  open its Code tab first',
+    'افتح تبويب Code فيه أولاً': 'Open its Code tab first',
     'نحو {0:,} توكن بدل {1:,}': 'About {0:,} tokens instead of {1:,}',
     'نحو {0:,} توكن': 'About {0:,} tokens',
     'اختر حساباً غير الحساب الذي فيه الجلسة.': 'Pick an account other than the one the session is in.',
@@ -757,7 +758,17 @@ EN.update({
     'كل الحسابات المعزولة (ومنها ما يُضاف لاحقاً)': 'All isolated accounts (including ones added later)',
     'الرئيسي: لا يُضمّن إلا إذا اخترته': 'Main: included only if you tick it',
     'الرسالة:': 'Message:',
-    'سيُرسَل: «{0}» مع طلب الرد بـ «{0}» فقط، بأرخص نموذج ({1}) ودون أدوات.': 'Sends «{0}» and asks for «{0}» only as the reply, with the cheapest model ({1}) and no tools.',
+    'بعد دقيقة من انتهاء نافذة الخمس ساعات في أي حساب مختار، إن لم تكتب فيه بنفسك، يرسل الحساب الرسالة فتبدأ نافذة جديدة فوراً. يعمل ما دام البرنامج مفتوحاً (ولو مصغّراً بجانب الساعة)، ويلحق بما فاته حين يعود الكمبيوتر من السكون.': "One minute after a chosen account's 5-hour window ends, unless you wrote in it yourself, the account sends the message, so a new window starts right away. Works while the app is open (also minimized to the tray) and catches up when the PC wakes from sleep.",
+    'سيُرسَل: «{0}» مع طلب الرد بـ «{1}» فقط، بأرخص نموذج ({2}) ودون أدوات.': 'Sends «{0}» and asks for «{1}» only as the reply, with the cheapest model ({2}) and no tools.',
+    'مواعيد ثابتة': 'Fixed times',
+    'تلقائي بعد كل خمس ساعات': 'Auto, after every 5 hours',
+    'تشغيل التسخين التلقائي': 'Turn on auto warm-up',
+    'التسخين التلقائي متوقف': 'Auto warm-up is off',
+    'التالي: {0}': 'Next: {0}',
+    'حُفظ: يعمل التسخين التلقائي ما دام البرنامج مفتوحاً': 'Saved: auto warm-up runs while the app is open',
+    'حُفظ: التسخين متوقف': 'Saved: warm-up is off',
+    'بلغ حد الاستخدام': 'Usage limit reached',
+    'مؤسسة الحساب أوقفت Claude Code لاشتراكه': "The account's organization turned Claude Code off for its plan",
     'التسخين المجدول متوقف': 'Scheduled warm-up is off',
     'التشغيل القادم: {0}': 'Next run: {0}',
     'آخر تشغيل:': 'Last run:',
@@ -881,4 +892,73 @@ EN.update({
     'فُتحت صفحة تحميل Claude. ثبّته ثم ارجع هنا، وسنجده تلقائياً.': 'The Claude download page is open. Install it, then come back here: we find it by ourselves.',
     'اختر ملف claude.exe': 'Choose claude.exe',
     'هذا ليس تطبيق Claude Desktop. اختر claude.exe من مجلد تثبيت Claude Desktop، وليس Claude Code.': 'That is not the Claude Desktop app. Choose claude.exe from the Claude Desktop install folder, not Claude Code.',
+})
+
+EN.update({    # relay that waits, the corner card's account picker, window name tags, recent sessions
+    'تابع من حيث توقفت': 'Continue where you left off',
+    'انقلها عند انتهائها': 'Move when it finishes',
+    'بانتظار انتهاء الجلسة': 'Waiting for the session to finish',
+    '«{0}» تعمل الآن في {1}. ستنتقل إلى {2} كاملة وحدها حين تنتهي من ردّها.': '“{0}” is running in {1}. It moves to {2} in full by itself as soon as it finishes its answer.',
+    'أُلغي النقل المنتظر': 'Waiting move cancelled',
+    '«{0}» ما زالت تعمل بعد ساعات. انقلها بنفسك حين تنتهي.': '“{0}” is still running after hours. Move it yourself when it finishes.',
+    '«{0}» تعمل الآن في {1}. «انقلها عند انتهائها» ينقلها كاملة وحدها حين تنتهي من ردّها، أو اختر ملخصاً مضغوطاً لتنقلها الآن.': '“{0}” is running in {1} right now. “Move when it finishes” moves it in full by itself once it finishes its answer, or pick a compact summary to move it now.',
+    'اسم الحساب على نافذة Claude الخاصة به': "The account's name on its Claude window",
+    'يسري على نافذة النقل والطيار الآلي وبطاقة الإشعار والسحب إلى بطاقة. الجلسة نفسها كاملة تنتظر حتى تنتهي الجلسة من ردّها إن كانت تعمل.': 'Used by the relay window, autopilot, the notification card and drag-and-drop. “Same session, in full” waits for a running session to finish its answer.',
+    'شارة صغيرة بلون الحساب واسمه أعلى كل نافذة، فلا تخلط بين النوافذ المفتوحة.': "A small tag in the account's colour with its name at the top of each window, so open windows are never mixed up.",
+    'اختر الحساب الذي تنتقل إليه': 'Pick the account it moves to',
+})
+
+EN.update({    # the account's letters on its taskbar icon
+    'اختصار اسم الحساب على أيقونته في شريط المهام': "The account's initials on its taskbar icon",
+    'حرفان من اسم كل حساب على أيقونته (مثل NM لـ Nitax more)، فتعرف كل نافذة من شريط المهام. يتغيّران مع اسم الحساب.': "Two letters of each account's name on its icon (like NM for Nitax more), so you can tell every window apart on the taskbar. They follow the account's name.",
+})
+
+EN.update({    # card order: the account to use first on top
+    'رتّب البطاقات: الأولى بالاستخدام أولاً': 'Order the cards: the one to use first on top',
+    'في الأعلى الحساب الذي فيه رصيد يتجدد قريباً (يضيع إن لم تستخدمه)، والممتلئة في الأسفل. يتغيّر الترتيب مع تحديث الاستهلاك فقط، واختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.': 'On top, the account with quota that renews soon (lost if you do not use it); full ones at the bottom. The order changes only when usage refreshes, and Ctrl+Alt+1…9 keep the fixed order.',
+})
+
+EN.update({    # the "move" button on each Claude window
+    'نقل': 'Move',
+    'انقل هذه الجلسة إلى حساب آخر': 'Move this session to another account',
+    'لا جلسات Code': 'No Code sessions',
+    'نقل الجلسات…': 'Move sessions…',
+    'تعمل الآن': 'Running now',
+    'ستنتقل عند انتهاء ردّها، كاملة كما هي': 'It moves as soon as it finishes its answer, in full, as it is',
+    'انقلها كاملة كما هي وأكمل عليها في:': 'Move it in full, as it is, and continue in:',
+    'ممتلئ، يتجدد {0}': 'full, renews {0}',
+    'الأنسب الآن: فيه أكبر رصيد متاح': 'Best right now: it has the most quota left',
+    'لا يوجد حساب آخر جاهز للنقل': 'No other account is ready to take it',
+    'جلسة أخرى من هذا الحساب': 'Another session from this account',
+    'خيارات النقل…': 'Move options…',
+    'زر «نقل» على نافذة Claude لكل حساب': "A “Move” button on each account's Claude window",
+    'ضغطة عليه تعرض الحسابات الأخرى باستهلاك الـ 5 ساعات والأسبوعي، وتختار واحداً فتنتقل الجلسة كاملة كما هي وتكمل عليها هناك.': 'One click lists the other accounts with their 5-hour and weekly usage; pick one and the session moves there in full, as it is, and you continue it there.',
+})
+
+EN.update({    # recent activity: what you worked on last, and where
+    'الجلسات التي اشتغلت عليها مؤخراً، واضغط واحدة لتفتحها في حسابها': 'The sessions you worked on lately; click one to open it in its account',
+    'اضغط لتفتحها في حسابها': 'Click to open it in its account',
+    'قبل {0} د': '{0} min ago',
+    'قبل {0} س': '{0} h ago',
+    'أمس': 'yesterday',
+    'قبل {0} يوم': '{0} days ago',
+})
+
+EN.update({    # recent activity, to the minute
+    'قبل {0} س {1} د': '{0} h {1} min ago',
+    'أمس {0}': 'yesterday {0}',
+})
+
+EN.update({    # recent activity: older sessions behind "show more"
+    'عرض المزيد ({0})': 'Show more ({0})',
+})
+
+EN.update({    # conversation search: open the session itself
+    'فتح الجلسة': 'Open session',
+    'تفتح المحادثة نفسها داخل حسابها، ويُشغَّل الحساب أولاً إن كان مغلقاً.': 'Opens the conversation itself in its account, starting the account first if it is closed.',
+})
+
+EN.update({    # session relay: what each account has left of its 5h and 7d limits
+    '{0}: متبقي {1:.0f}%': '{0}: {1:.0f}% left',
+    '{0}: لم يُقرأ بعد': '{0}: not read yet',
 })

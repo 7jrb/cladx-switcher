@@ -13,7 +13,7 @@ It prints plain English, never tokens, e-mail addresses or file paths of other a
 | `cladx statusline` | one short line for a status bar, no network |
 | `cladx tokens [--period today\|7d\|30d\|all] [--json]` | tokens used per account in Claude Code |
 | `cladx parallel "task" "task" … [--file F] [--dry-run] [--json]` | run several `claude -p` tasks at once, each on its own account with room |
-| `cladx warmup now\|schedule\|unschedule\|status` | start accounts' 5-hour window early |
+| `cladx warmup now\|schedule\|auto\|unschedule\|status` | start accounts' 5-hour window early, at fixed times or after every window |
 | `cladx share [on\|off\|sync\|status] [--json]` | shared session library |
 
 `--to auto` follows the same rule as the app's autopilot: the account bound to the session's

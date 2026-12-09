@@ -11,6 +11,7 @@
     cladx statusline                   one short line for Claude Code's status line (no network)
     cladx warmup now [--accounts n|name,...|all]                 one tiny message to start the 5h window
     cladx warmup schedule HH:MM [--days ...] [--accounts ...] [--at name=HH:MM ...] [--wake] | unschedule | status
+    cladx warmup auto [--accounts ...]                           1 min after each 5h window ends, while the app runs
 
 `relay last --to auto` is the autopilot from a script: the session touched most recently goes to
 the account bound to its project, else the best other account.
@@ -21,6 +22,7 @@ the main account is never modified, moves are add-only, and usage reads respect 
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from pathlib import Path
@@ -282,7 +284,8 @@ def cmd_warmup_schedule(args) -> None:
 
     h, m = warmup.parse_time(args.time)
     settings = warmup.load_settings()
-    settings.update(enabled=True, time=f"{h:02d}:{m:02d}", days=warmup.parse_days(args.days), wake=args.wake)
+    settings.update(enabled=True, mode="schedule", time=f"{h:02d}:{m:02d}", days=warmup.parse_days(args.days),
+                    wake=args.wake)
     if args.accounts:
         refs = warmup.parse_account_refs(args.accounts)
         if any(r.casefold() == "all" for r in refs):
@@ -310,13 +313,48 @@ def cmd_warmup_schedule(args) -> None:
           f"{' (wakes the PC)' if clean['wake'] else ''}.{when}")
 
 
+def _warmup_select(settings: dict, accounts: str | None) -> None:
+    import warmup
+
+    if not accounts:
+        return
+    refs = warmup.parse_account_refs(accounts)
+    if any(r.casefold() == "all" for r in refs):
+        settings["accounts"] = [warmup.ALL]
+    else:
+        settings["accounts"] = [s.key for s in warmup.select_accounts(_accounts(), refs)]
+
+
+def _print_auto_plan(settings: dict, snaps: list) -> None:
+    import warmup
+
+    now = datetime.datetime.now()
+    for snap, at in warmup.auto_schedule(snaps, now, settings):
+        when = "now" if at <= now else f"{at:%a %H:%M}"
+        print(f"  {_shown(snap.display_name):<18} next send {when}")
+
+
+def cmd_warmup_auto(args) -> None:
+    import warmup
+
+    settings = warmup.load_settings()
+    settings.update(enabled=True, mode="auto")
+    _warmup_select(settings, args.accounts)
+    if args.message:
+        settings["message"] = args.message
+    clean = warmup.apply_schedule(settings)          # auto mode needs no scheduled task: removes one
+    print(f"Auto warm-up on: one minute after an account's 5-hour window ends, it sends '{clean['message']}' "
+          "so a new window starts at once. It runs while Cladx Switcher is open (also from the tray).")
+    _print_auto_plan(clean, _accounts(fetch=True))     # the plan needs each account's 5-hour reset
+
+
 def cmd_warmup_unschedule(_args) -> None:
     import warmup
 
     settings = warmup.load_settings()
     settings["enabled"] = False
     warmup.save_settings(settings)
-    print("Scheduled task removed." if warmup.remove_task() else "No scheduled task was set.")
+    print("Warm-up off. " + ("Scheduled task removed." if warmup.remove_task() else "No scheduled task was set."))
 
 
 def _warm_account_names(refs: list[str], snaps: list) -> list[str]:
@@ -332,15 +370,21 @@ def cmd_warmup_status(args) -> None:
     import warmup
 
     settings = warmup.load_settings()
-    snaps = _accounts()
+    snaps = _accounts(fetch=settings["enabled"] and settings["mode"] == "auto")   # auto: when windows end
     task = warmup.task_status()
     nxt = warmup.next_due(settings=settings)
     last = warmup.last_run()
     names = {s.key: s.display_name for s in snaps}
     results = last.get("results") if isinstance(last.get("results"), dict) else {}
     if args.json:
+        now = datetime.datetime.now()
         _print_json({
-            "enabled": settings["enabled"], "time": settings["time"], "days": settings["days"],
+            "enabled": settings["enabled"], "mode": settings["mode"],
+            "auto_next": [{"name": _shown(s.display_name), "next": at.isoformat(timespec="minutes"),
+                           "due": at <= now}
+                          for s, at in warmup.auto_schedule(snaps, now, settings)]
+            if settings["mode"] == "auto" else [],
+            "time": settings["time"], "days": settings["days"],
             "accounts": _warm_account_names(settings["accounts"], snaps), "wake": settings["wake"],
             "per_account": settings["per_account"],
             "times": {names.get(k, k): v for k, v in settings["times"].items()} if settings["per_account"] else {},
@@ -353,14 +397,21 @@ def cmd_warmup_status(args) -> None:
         })
         return
     state = "on" if settings["enabled"] else "off"
-    print(f"Warm-up: {state}  {settings['time']} on {','.join(settings['days']) or '(no day)'}"
-          f"  wake: {'yes' if settings['wake'] else 'no'}  message: {settings['message']}  model: {settings['model']}")
-    print("Accounts: " + ", ".join(_warm_account_names(settings["accounts"], snaps)))
-    if settings["per_account"]:
-        for snap in warmup.select_accounts(snaps, settings["accounts"], strict=False):
-            at = warmup.time_for(settings, snap.key)
-            print(f"  {_shown(snap.display_name):<18} {at}  (renews {warmup.renews_at(at)})")
-    print(f"Next run: {nxt:%a %Y-%m-%d %H:%M}" if nxt else "Next run: —")
+    if settings["mode"] == "auto":
+        print(f"Warm-up: {state}  auto (1 min after each 5-hour window ends, while the app runs)"
+              f"  message: {settings['message']}  model: {settings['model']}")
+        print("Accounts: " + ", ".join(_warm_account_names(settings["accounts"], snaps)))
+        if settings["enabled"]:
+            _print_auto_plan(settings, snaps)
+    else:
+        print(f"Warm-up: {state}  {settings['time']} on {','.join(settings['days']) or '(no day)'}"
+              f"  wake: {'yes' if settings['wake'] else 'no'}  message: {settings['message']}  model: {settings['model']}")
+        print("Accounts: " + ", ".join(_warm_account_names(settings["accounts"], snaps)))
+        if settings["per_account"]:
+            for snap in warmup.select_accounts(snaps, settings["accounts"], strict=False):
+                at = warmup.time_for(settings, snap.key)
+                print(f"  {_shown(snap.display_name):<18} {at}  (renews {warmup.renews_at(at)})")
+        print(f"Next run: {nxt:%a %Y-%m-%d %H:%M}" if nxt else "Next run: —")
     if task.get("exists"):
         print(f"Task {warmup.TASK_NAME}: {task.get('state', '?')}, next {task.get('next') or '—'}, "
               f"last {task.get('last') or 'never'} (result {task.get('result', '?')})")
@@ -421,13 +472,17 @@ def _add_warmup_parser(sub) -> None:
     w.add_argument("time", help="24-hour time, e.g. 05:00")
     w.add_argument("--days", default="daily", help="daily | weekdays | weekend | mon,tue,... (default daily)")
     w.add_argument("--accounts", help="n|name,...|all (default: keep the saved selection)")
-    w.add_argument("--message", help="text to send (default 'هلا')")
+    w.add_argument("--message", help="text to send (default: the saved message)")
     w.add_argument("--wake", action="store_true", help="wake the computer from sleep to run")
     w.add_argument("--at", action="append", metavar="NAME=HH:MM",
                    help="a time for one account (repeat it); the others use the main time")
     w.add_argument("--shared", action="store_true", help="one time for every account again")
     w.set_defaults(fn=cmd_warmup_schedule)
-    wsub.add_parser("unschedule", help="remove the scheduled task").set_defaults(fn=cmd_warmup_unschedule)
+    w = wsub.add_parser("auto", help="warm up one minute after each 5-hour window ends (while the app runs)")
+    w.add_argument("--accounts", help="n|name,...|all (default: keep the saved selection)")
+    w.add_argument("--message", help="text to send (default: the saved message)")
+    w.set_defaults(fn=cmd_warmup_auto)
+    wsub.add_parser("unschedule", help="turn warm-up off (fixed times or auto) and remove the scheduled task")         .set_defaults(fn=cmd_warmup_unschedule)
     w = wsub.add_parser("status", help="schedule, next run, task state and the last results")
     w.add_argument("--json", action="store_true", help="machine-readable output")
     w.set_defaults(fn=cmd_warmup_status)
@@ -450,7 +505,8 @@ def cmd_tokens(args) -> None:
     c, m = token_usage.compact, token_usage.money
     print(f"Claude Code tokens, {args.period}" + (f" (since {s['since']})" if s["since"] else ""))
     print(f"{'Account':<24}{'API cost':>11}{'Total':>9}{'Input':>9}{'Output':>9}{'Cache w':>9}{'Cache r':>9}{'Answers':>9}")
-    rows = s["accounts"] + [dict(s["all"], name="All accounts")]
+    rows = [dict(r, name=f"{r['name']} (removed)") if r.get("removed") else r for r in s["accounts"]]
+    rows += [dict(s["all"], name="All accounts")]
     if s["other"]["total"]:
         rows.append(dict(s["other"], name="(terminal, no account)"))
     for r in rows:

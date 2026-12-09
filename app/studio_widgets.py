@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from PySide6.QtCore import QEasingCurve, QRectF, Qt, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, QRect, QRectF, QSize, Qt, QVariantAnimation
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetrics,
     QIcon,
     QLinearGradient,
     QPainter,
@@ -14,8 +15,20 @@ from PySide6.QtGui import (
     QPen,
     QPixmap,
     QRadialGradient,
+    QTextOption,
 )
-from PySide6.QtWidgets import QComboBox, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QLabel,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionComboBox,
+    QStyleOptionViewItem,
+    QStylePainter,
+    QVBoxLayout,
+    QWidget,
+)
 
 import paths
 import usage
@@ -377,3 +390,190 @@ class _ArcDial(QWidget):
         painter.setFont(font)
         painter.setPen(QColor(TOKENS["text_primary"]))
         painter.drawText(inner.adjusted(0, 8, 0, 0), Qt.AlignmentFlag.AlignCenter, f"{self._pct:.0f}%")
+
+
+# --- account picker: what each account has left, as two small rings ----------- #
+QUOTA_WINDOWS = ("5h", "7d")
+_RING = 18                        # ring diameter, px
+_RING_STROKE = 3.0
+_RING_GAP = 5                     # label | ring | number
+_GROUP_GAP = 16                   # between the 5h and the 7d group
+_ITEM_TEXT = "#E8DDCB"            # the combo rows' own colours (studio_ui stylesheet)
+_ITEM_TEXT_SELECTED = "#FFF4E8"
+
+
+def quota_windows(rows) -> list[tuple[str, float | None, str]]:
+    """(window, used %, reset) for 5h then 7d, from AccountSnapshot.rows; used is None when the
+    window was never read."""
+    seen: dict[str, tuple[float, str]] = {}
+    for row in rows or ():
+        try:
+            seen[str(row[0])] = (float(row[1]), str(row[2] or "") if len(row) > 2 else "")
+        except (TypeError, ValueError, IndexError):
+            continue
+    return [(w, *seen[w]) if w in seen else (w, None, "") for w in QUOTA_WINDOWS]
+
+
+def quota_windows_tooltip(windows) -> str:
+    lines = []
+    for label, used, reset in windows:
+        name = tr('حد الـ 5 ساعات') if label == "5h" else tr('الحد الأسبوعي')
+        if used is None:
+            lines.append(tr('{0}: لم يُقرأ بعد', name))
+            continue
+        line = tr('{0}: متبقي {1:.0f}%', name, max(0.0, 100.0 - used))
+        lines.append(line + (" • " + tr('يتجدد {0}', humanize_reset_ar(reset)) if reset else ""))
+    return "\n".join(lines)
+
+
+def _quota_fonts(font: QFont) -> tuple[QFont, QFont, int, int, int]:
+    """(label font, number font, label width, number width, one group's width)."""
+    small = QFont(font)
+    small.setPixelSize(11)
+    num = QFont(font)
+    num.setPixelSize(12)
+    num.setWeight(QFont.Weight.DemiBold)
+    label_w = max(QFontMetrics(small).horizontalAdvance(w) for w in QUOTA_WINDOWS) + 3     # a little slack:
+    num_w = QFontMetrics(num).horizontalAdvance("100%") + 3                                 # unhinted text runs wider
+    return small, num, label_w, num_w, label_w + _RING_GAP + _RING + _RING_GAP + num_w
+
+
+def quota_rings_width(font: QFont) -> int:
+    group_w = _quota_fonts(font)[4]
+    return group_w * len(QUOTA_WINDOWS) + _GROUP_GAP * (len(QUOTA_WINDOWS) - 1)
+
+
+def paint_account_quota_row(painter: QPainter, rect: QRect, font: QFont, icon: QIcon, name: str, note: str,
+                            windows, *, rtl: bool, selected: bool, icon_size: int = 18) -> None:
+    """Icon, name and an optional muted note at the start; at the end, one group per window: its
+    label, a ring that fills with the room left, and that number. Fixed columns, so the rings of
+    every row line up."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    small, num, label_w, num_w, group_w = _quota_fonts(font)
+    r = QRectF(rect)
+    total = r.width()
+    rings_w = quota_rings_width(font)
+    if total < rings_w + 120:                       # too narrow for both: the name matters more
+        rings_w = 0
+
+    def box(x: float, w: float) -> QRectF:          # x from the start edge: left, or right in RTL
+        return QRectF(r.right() - x - w, r.top(), w, r.height()) if rtl else QRectF(r.left() + x, r.top(), w, r.height())
+
+    def text(area: QRectF, line: str, f: QFont, color: str, at_start: bool, elide: bool = True) -> None:
+        side = Qt.AlignmentFlag.AlignLeft if at_start != rtl else Qt.AlignmentFlag.AlignRight
+        opt = QTextOption(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute | side)
+        opt.setTextDirection(Qt.LayoutDirection.LayoutDirectionAuto)
+        opt.setWrapMode(QTextOption.WrapMode.NoWrap)
+        painter.setFont(f)
+        painter.setPen(QColor(color))
+        if elide:
+            line = QFontMetrics(f).elidedText(line, Qt.TextElideMode.ElideRight, int(area.width()))
+        painter.drawText(area, line, opt)
+
+    x = 0.0
+    if not icon.isNull():
+        spot = box(0, icon_size)
+        icon.paint(painter, QRect(int(spot.x()), int(r.center().y() - icon_size / 2), icon_size, icon_size))
+        x = icon_size + 9
+    name_room = total - x - (rings_w + 14 if rings_w else 0)
+    name_w = min(float(QFontMetrics(font).horizontalAdvance(name)) + 1, max(0.0, name_room))
+    text(box(x, name_w), name, font, _ITEM_TEXT_SELECTED if selected else _ITEM_TEXT, True)
+    if note and name_room - name_w - 10 > 40:
+        text(box(x + name_w + 10, name_room - name_w - 10), note, small, TOKENS["text_muted"], True)
+
+    for i, (label, used, _reset) in enumerate(windows if rings_w else ()):
+        gx = total - rings_w + i * (group_w + _GROUP_GAP)
+        text(box(gx, label_w), label, small, TOKENS["text_muted"], False, elide=False)
+        spot = box(gx + label_w + _RING_GAP, _RING)
+        inset = _RING_STROKE / 2
+        ring = QRectF(spot.x() + inset, r.center().y() - _RING / 2 + inset, _RING - _RING_STROKE, _RING - _RING_STROKE)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(244, 230, 210, 34), _RING_STROKE))
+        painter.drawEllipse(ring)
+        where = box(gx + label_w + _RING_GAP + _RING + _RING_GAP, num_w)
+        if used is None:
+            text(where, "—", num, TOKENS["text_muted"], True, elide=False)
+            continue
+        left = max(0.0, min(100.0, 100.0 - used))
+        color = quota_semantic_color(used)
+        if left >= 0.5:
+            pen = QPen(QColor(color), _RING_STROKE)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawArc(ring, 90 * 16, -int(round(left / 100.0 * 360 * 16)))
+        text(where, f"{left:.0f}%", num, color, True, elide=False)
+    painter.restore()
+
+
+class _AccountQuotaDelegate(QStyledItemDelegate):
+    ROW_HEIGHT = 38
+
+    def __init__(self, combo: "AccountQuotaCombo"):
+        super().__init__(combo)
+        self._combo = combo
+
+    def paint(self, painter, option, index) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        icon, name = QIcon(opt.icon), opt.text
+        opt.text, opt.icon = "", QIcon()
+        style = opt.widget.style() if opt.widget else QApplication.style()
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)   # the stylesheet's row
+        windows, note = self._combo.quota_of(index.data(Qt.ItemDataRole.UserRole))
+        paint_account_quota_row(painter, opt.rect.adjusted(12, 0, -12, 0), opt.font, icon, name, note, windows,
+                                rtl=opt.direction == Qt.LayoutDirection.RightToLeft,
+                                selected=bool(opt.state & QStyle.StateFlag.State_Selected))
+
+    def sizeHint(self, option, index) -> QSize:
+        hint = super().sizeHint(option, index)
+        return QSize(hint.width() + quota_rings_width(option.font) + 24, max(hint.height(), self.ROW_HEIGHT))
+
+
+class AccountQuotaCombo(QComboBox):
+    """An account picker that shows, on every row and in the closed box, what each account has
+    left of its 5-hour and weekly limits: two small rings that fill with the room left."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._quota: dict[str, tuple[list, str]] = {}
+        self.setItemDelegate(_AccountQuotaDelegate(self))
+        self.currentIndexChanged.connect(self._sync_tooltip)
+
+    def add_account(self, icon: QIcon, name: str, key: str, rows, note: str = "") -> None:
+        windows = quota_windows(rows)
+        self._quota[str(key)] = (windows, note)
+        self.addItem(icon, name, key)
+        tip = quota_windows_tooltip(windows) + (f"\n{note}" if note else "")
+        self.setItemData(self.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
+        self._sync_tooltip()
+
+    def quota_of(self, key) -> tuple[list, str]:
+        return self._quota.get(str(key), (quota_windows(()), ""))
+
+    def _sync_tooltip(self, *_args) -> None:
+        self.setToolTip(str(self.currentData(Qt.ItemDataRole.ToolTipRole) or ""))
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        hint = super().sizeHint()
+        return QSize(hint.width() + quota_rings_width(self.font()) + 24, hint.height())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        hint = super().minimumSizeHint()
+        return QSize(hint.width() + quota_rings_width(self.font()) + 24, hint.height())
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        painter = QStylePainter(self)
+        opt = QStyleOptionComboBox()
+        self.initStyleOption(opt)
+        name, icon = opt.currentText, QIcon(opt.currentIcon)
+        opt.currentText, opt.currentIcon = "", QIcon()
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, opt)
+        if self.currentIndex() < 0:
+            return
+        field = self.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, opt,
+                                            QStyle.SubControl.SC_ComboBoxEditField, self)
+        windows, note = self.quota_of(self.currentData())
+        paint_account_quota_row(painter, field.adjusted(2, 0, -4, 0), self.font(), icon, name, note, windows,
+                                rtl=self.layoutDirection() == Qt.LayoutDirection.RightToLeft, selected=False,
+                                icon_size=self.iconSize().height())

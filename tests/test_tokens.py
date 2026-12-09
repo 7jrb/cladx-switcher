@@ -126,6 +126,28 @@ class CollectTests(unittest.TestCase):
             self.assertEqual(s["all"]["answers"], 2)                    # terminal stays out of the total
             self.assertEqual(tu.summary(again, "all")["all"], s["all"])
 
+    def test_a_deleted_account_keeps_its_tokens_under_its_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "projects"
+            proj = root / "C--Shop"
+            proj.mkdir(parents=True)
+            (proj / "old.jsonl").write_text(_answer("m1", "2026-12-01"), encoding="utf-8")   # the deleted account's
+            (proj / "abc.jsonl").write_text(_answer("m2", "2026-12-04"), encoding="utf-8")
+            sessions = [SimpleNamespace(cli_session_id="abc", source_key="PRO", source_name="PRO")]
+            snaps = [SimpleNamespace(key="PRO", display_name="PRO")]
+            meta = {"removed_accounts": {"Work": {"name": "Work", "sessions": ["old"]}}}
+            with mock.patch.object(tu, "CACHE_FILE", Path(tmp) / "cache.json"),                     mock.patch.object(tu.studio_core, "load_studio_meta", return_value=meta):
+                report = tu.collect(root=root, sessions=sessions, snapshots=snaps)
+        s = tu.summary(report, "all")
+        by = {r["key"]: r for r in s["accounts"]}
+        gone = by[tu.REMOVED + "Work"]
+        self.assertEqual((gone["name"], gone["removed"], gone["answers"]), ("Work", True, 1))
+        self.assertFalse(by["PRO"]["removed"])
+        self.assertEqual(s["other"]["answers"], 0)                  # not "terminal, no account"
+        self.assertEqual(s["all"]["answers"], 2)                    # and still in the total
+        today = tu.summary(report, "today", today=date(2026, 12, 4))
+        self.assertNotIn(tu.REMOVED + "Work", [r["key"] for r in today["accounts"]])   # nothing that day
+
     def test_periods(self):
         days = {"2026-12-04": [1, 1, 1, 1, 1], "2026-11-30": [1, 1, 1, 1, 1], "2026-10-01": [1, 1, 1, 1, 1]}
         today = date(2026, 12, 4)

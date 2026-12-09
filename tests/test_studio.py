@@ -12,6 +12,7 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
@@ -359,6 +360,21 @@ class StudioCoreTests(unittest.TestCase):
         self.assertNotIn("NewName", meta2.get("colors", {}))
         self.assertNotIn("NewName", meta2.get("aliases", {}))
 
+    def test_deleting_an_account_keeps_the_sessions_it_started_for_its_tokens(self) -> None:
+        studio_core.create_safe_profile("Work")
+
+        def entry(cli: str, key: str, name: str):
+            return SimpleNamespace(cli_session_id=cli, source_key=key, source_name=name,
+                                   filename=f"local_{cli}.json", file_path=Path(f"C:/p/{key}/local_{cli}.json"))
+
+        sessions = [entry("c2", "Work", "الشغل"), entry("c1", "Work", "الشغل"), entry("c3", "PRO", "PRO")]
+        with mock.patch.object(engine, "running_profiles", return_value={}),                 mock.patch.object(studio_core, "list_code_sessions", return_value=sessions):
+            studio_core.safe_delete_profile("Work")
+        kept = studio_core.removed_accounts()
+        self.assertEqual(list(kept), ["Work"])
+        self.assertEqual((kept["Work"]["name"], kept["Work"]["sessions"]), ("الشغل", ["c1", "c2"]))
+        self.assertFalse(engine._profile_path("Work").exists())
+
     def test_an_account_can_use_its_own_picture(self) -> None:
         from PySide6.QtGui import QColor, QGuiApplication, QImage
 
@@ -391,6 +407,49 @@ class StudioCoreTests(unittest.TestCase):
         bad.write_text("not a picture", encoding="utf-8")
         with self.assertRaises(ValueError):
             studio_core.set_profile_picture("Work", bad)
+
+    def test_a_new_colour_is_a_new_icon_file(self) -> None:
+        # Windows caches taskbar and shortcut icons by path: the same path kept the old colour
+        from PySide6.QtGui import QGuiApplication
+
+        QGuiApplication.instance() or QGuiApplication([])
+        studio_core.create_safe_profile("Work", "#2563EB")
+        blue = studio_core.ensure_profile_icon("Work")
+        self.assertTrue(blue.is_file())
+        self.assertEqual(studio_core.ensure_profile_icon("Work"), blue)          # built once per look
+        with mock.patch.object(studio_core, "stamp_open_account_windows"):
+            studio_core.set_profile_color("Work", "#10B981")
+        green = studio_core.ensure_profile_icon("Work")
+        self.assertNotEqual(green, blue)
+        self.assertTrue(green.is_file())
+        self.assertFalse(blue.exists())                                          # the old look is gone
+        self.assertEqual(green.parent, blue.parent)
+        self.assertTrue(green.name.startswith("Work.") and green.suffix == ".ico")
+
+    def test_taskbar_letters_come_from_the_name(self) -> None:
+        cases = {"Nitax more": "NM", "NoxStore": "NS", "Mee6": "M6", "Merteva": "Me",
+                 "dana7@example.com": "D7", "work_laptop": "WL", "x": "X", "": ""}
+        for name, want in cases.items():
+            self.assertEqual(taskbar_tagger.badge_text(name), want, name)
+
+    def test_renaming_an_account_gives_its_icon_new_letters(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        QGuiApplication.instance() or QGuiApplication([])
+        studio_core.create_safe_profile("Work", "#2563EB")
+        self.assertEqual(studio_core.profile_badge_text("Work"), "")            # off until switched on
+        studio_core.set_studio_pref(studio_core.TASKBAR_BADGE_PREF, True)
+        before = studio_core.ensure_profile_icon("Work")
+        self.assertEqual(studio_core.profile_badge_text("Work"), "Wo")
+        with mock.patch.object(studio_core, "stamp_open_account_windows") as restamp:
+            studio_core.set_profile_alias("Work", "Night Shift")
+        restamp.assert_called_once_with("Work")
+        self.assertEqual(studio_core.profile_badge_text("Work"), "NS")
+        after = studio_core.ensure_profile_icon("Work")
+        self.assertNotEqual(after, before)                      # a new file: Windows reads it fresh
+        studio_core.set_studio_pref(studio_core.TASKBAR_BADGE_PREF, False)
+        self.assertEqual(studio_core.profile_badge_text("Work"), "")
+        self.assertNotEqual(studio_core.ensure_profile_icon("Work"), after)
 
     def test_the_picture_follows_a_rename_and_goes_with_the_account(self) -> None:
         studio_core.create_safe_profile("Old", "#10B981")
@@ -683,6 +742,35 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual(chip, "34% 5h")                                  # every chip names its window
         app.processEvents()
 
+    def test_relay_picker_shows_what_both_limits_have_left(self) -> None:
+        """Session Relay's account picker shows the room left in the 5h and the 7d window, not only the fuller one."""
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QIcon
+        from PySide6.QtWidgets import QApplication
+        import studio_widgets
+
+        app = QApplication.instance() or QApplication([])
+        self.assertEqual(studio_widgets.quota_windows([("5h", 49.0, "x"), ("30d", 5.0, "")]),
+                         [("5h", 49.0, "x"), ("7d", None, "")])           # a window never read is None, not 0
+        combo = studio_widgets.AccountQuotaCombo()
+        combo.add_account(QIcon(), "Work", "Work", [("5h", 49.0, ""), ("7d", 100.0, "")])
+        combo.add_account(QIcon(), "New", "New", [], "note")
+        windows, note = combo.quota_of("Work")
+        self.assertEqual([used for _, used, _ in windows], [49.0, 100.0])
+        self.assertEqual(note, "")
+        self.assertEqual(combo.itemText(0), "Work")                     # the name alone: type-ahead still finds it
+        self.assertIn("51%", combo.toolTip())
+        self.assertIn("note", str(combo.itemData(1, Qt.ItemDataRole.ToolTipRole)))
+        combo.resize(560, 36)
+        self.assertFalse(combo.grab().isNull())                         # the closed box draws both rings
+        combo.showPopup()
+        app.processEvents()
+        self.assertFalse(combo.view().grab().isNull())                  # ...and so does every row of the list
+        combo.hidePopup()
+        combo.close()
+        app.processEvents()
+
     def test_quick_window_pushes_accounts_to_qml(self) -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         os.environ.setdefault("QT_QUICK_BACKEND", "software")
@@ -713,7 +801,9 @@ class StudioCoreTests(unittest.TestCase):
             win.show()
             app.processEvents()
             accounts = win.bridge.accounts
-            self.assertEqual([a["key"] for a in accounts], [s.key for s in win._snapshots])
+            # the account with room first; Main (not read yet) after it, while _snapshots keeps its order
+            self.assertEqual([a["key"] for a in accounts], ["Work", win._snapshots[0].key])
+            self.assertEqual(win._snapshots[1].key, "Work")
             work = next(a for a in accounts if a["key"] == "Work")
             self.assertTrue(work["best"])
             self.assertEqual([r["label"] for r in work["rings"]], ["5h", "7d"])

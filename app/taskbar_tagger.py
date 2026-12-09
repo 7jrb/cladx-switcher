@@ -11,8 +11,8 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPainterPath, QPen
 
 import engine
 import paths
@@ -263,6 +263,55 @@ def _downscale(img: QImage, size: int) -> QImage:
     return img.scaled(size, size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
 
+def badge_text(name: str) -> str:
+    """Two letters that stand for an account on its taskbar icon: "Nitax more" -> "NM",
+    "NoxStore" -> "NS", "Mee6" -> "M6", "Merteva" -> "Me", "dana7@example.com" -> "D7"."""
+    name = str(name or "").strip().split("@")[0]
+    words = [w for w in re.split(r"[\s_.\-]+", name) if w]
+    if not words:
+        return ""
+    if len(words) >= 2:
+        return (words[0][0] + words[1][0]).upper()
+    word = words[0]
+    if len(word) == 1:
+        return word.upper()
+    upper = next((c for c in word[1:] if c.isupper()), "")
+    if upper:
+        return word[0].upper() + upper
+    digit = next((c for c in word[1:] if c.isdigit()), "")
+    if digit:
+        return word[0].upper() + digit
+    return word[0].upper() + word[1].lower()
+
+
+def _paint_badge(img: QImage, text: str) -> None:
+    """The account's letters in a small dark pill on the top corner of the logo, with a thin
+    light ring so it reads on every theme colour. Up to 24 px (title bar, small taskbar) one
+    letter in a round badge, as two would be too small to read."""
+    size = img.width()
+    if not text or size < 16:
+        return
+    one = size <= 24
+    text = text[:1] if one else text
+    painter = QPainter(img)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+    font = QFont()
+    font.setWeight(QFont.Weight.DemiBold)
+    font.setPixelSize(max(7, round(size * (0.36 if one else 0.26))))
+    painter.setFont(font)
+    h = max(9.0, size * (0.46 if one else 0.36))
+    w = h if one else min(size * 0.8, max(h, QFontMetrics(font).horizontalAdvance(text) + size * 0.16))
+    rect = QRectF(size - w, 0, w, h)
+    ring = max(1.0, size / 40)
+    painter.setPen(QPen(QColor(255, 255, 255, 205), ring))
+    painter.setBrush(QColor(18, 14, 16, 235))
+    painter.drawRoundedRect(rect.adjusted(ring / 2, ring / 2, -ring / 2, -ring / 2), h / 2, h / 2)
+    painter.setPen(QColor("#FFFFFF"))
+    painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
+    painter.end()
+
+
 PICTURE_SIZE = 256
 
 
@@ -299,11 +348,12 @@ def make_picture_tile(source: Path, out_path: Path, size: int = PICTURE_SIZE) ->
 
 
 def generate_profile_icon(name: str, color_hex: str | None, out_path: Path, theme: str | None = None,
-                          art: Path | None = None) -> Path:
+                          art: Path | None = None, badge: str = "") -> Path:
     """Create a profile's .ico without modifying Claude's files.
 
     With `art` (the account's own picture) or `theme` (and its art present) the icon is that
-    tile; otherwise a coloured tile with the Claude mark (or the name's first letter).
+    tile; otherwise a coloured tile with the Claude mark (or the name's first letter). `badge`
+    (badge_text) is drawn on every frame, so the taskbar tells the accounts apart by name.
     """
     art = art or (theme_png(theme) if theme else None)
     source = QImage(str(art)) if art else QImage()
@@ -313,9 +363,11 @@ def generate_profile_icon(name: str, color_hex: str | None, out_path: Path, them
         source = source.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
         frames: list[tuple[int, bytes]] = []
         for size in (16, 20, 24, 32, 40, 48, 64, 128, 256):
+            frame = _downscale(source, size).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+            _paint_badge(frame, badge)
             buf = QBuffer()
             buf.open(QIODevice.OpenModeFlag.WriteOnly)
-            _downscale(source, size).save(buf, "PNG")
+            frame.save(buf, "PNG")
             frames.append((size, bytes(buf.data())))
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_bytes(_encode_png_ico(frames))
@@ -369,6 +421,7 @@ def generate_profile_icon(name: str, color_hex: str | None, out_path: Path, them
             margin, margin, size - 2 * margin, size - 2 * margin, size * 0.24, size * 0.24
         )
         painter.end()
+        _paint_badge(canvas, badge)
 
         buf = QBuffer()
         buf.open(QIODevice.OpenModeFlag.WriteOnly)
@@ -393,8 +446,22 @@ def aumid_for_profile(name: str) -> str:
     return f"ClaudeAccountStudio.{_safe_name(name, '._-')}"
 
 
-def profile_icon_path(name: str) -> Path:
-    return engine.RUNTIME_DIR / "icons" / f"{_safe_name(name)}.ico"
+def profile_icon_path(name: str, look: str = "") -> Path:
+    """The account's .ico. `look` names one version of its art: Windows caches a taskbar or
+    shortcut icon by its file path, so a new colour written to the same path kept showing the
+    old one (even after the window closed). A new look is a new file name, which it must read.
+    A safe name never holds a ".", so "<name>.*.ico" are this account's files only."""
+    return engine.RUNTIME_DIR / "icons" / (f"{_safe_name(name)}.{look}.ico" if look else f"{_safe_name(name)}.ico")
+
+
+def refresh_shell_icons() -> None:
+    """Tell Explorer that icons changed, so the taskbar and Start drop the copies it cached."""
+    if os.name != "nt":
+        return
+    try:
+        ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x0000, None, None)   # SHCNE_ASSOCCHANGED, SHCNF_IDLIST
+    except (AttributeError, OSError):
+        pass
 
 
 # --- Win32 prototypes -------------------------------------------------------- #
@@ -503,16 +570,18 @@ def stamp_window_identity(
     profile_name: str,
     color_hex: str | None = None,
     relaunch_cmd: str = "",
+    icon_path: Path | None = None,
 ) -> bool:
     """Give a profile window its own taskbar group, colored icon and relaunch command.
 
     Everything is done from this process. The icons are loaded here too and stay valid while
     this process runs (the studio lives in the tray); icons handed over by a short-lived
-    helper die with it, which is what left blank taskbar buttons before.
+    helper die with it, which is what left blank taskbar buttons before. `icon_path` is the
+    account's current icon (studio_core.ensure_profile_icon).
     """
     if os.name != "nt" or not hwnd:
         return False
-    icon_path = profile_icon_path(profile_name)
+    icon_path = icon_path or profile_icon_path(profile_name)
     with _STAMP_LOCK:
         if not icon_path.is_file():
             try:

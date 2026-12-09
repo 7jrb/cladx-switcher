@@ -28,7 +28,17 @@ time, and a run sends only from the accounts whose time it is. A tray app can ca
 on a timer as a fallback; both claim each time slot under the meta file lock, so a slot is never
 warmed twice.
 
-Settings live in studio prefs: "warmup" (schedule) and "warmup_last" (last run results).
+Auto mode ("mode": "auto"): no fixed time. One minute after an account's 5-hour window ends, if
+the owner has not opened a new one by writing, the account sends the message, so a new window starts
+right away and the next one ends 5 hours later. When a window ends is read from the usage meter's
+reset time and from the last auto send (+5 h); the server rounds a window's start down, so the meter
+is the truth when it is newer. It runs from the app's one-minute timer (run_auto_if_due), not from
+the Task Scheduler, and catches up when the PC wakes. A failed send waits AUTO_RETRY (sign-in
+problems AUTO_RETRY_SIGNIN, a usage limit AUTO_RETRY_LIMITED, Claude Code turned off by the
+organization AUTO_RETRY_DENIED) before the next try; a used-up weekly limit waits for its reset.
+
+Settings live in studio prefs: "warmup" (schedule), "warmup_last" (last run results) and
+"warmup_auto" (auto mode: per account, the last send and when to try next).
 """
 from __future__ import annotations
 
@@ -53,8 +63,11 @@ import studio_core
 
 PREF_KEY = "warmup"
 LAST_KEY = "warmup_last"
+AUTO_KEY = "warmup_auto"
 TASK_NAME = "CladxSwitcher-Warmup"
-DEFAULT_MESSAGE = "هلا"
+DEFAULT_MESSAGE = 'هلا رد علي ب "هلا"'
+DEFAULT_REPLY = "هلا"
+MODES = ("schedule", "auto")        # fixed times (Task Scheduler) | after every 5-hour window (the app)
 DEFAULT_TIME = "05:00"
 DEFAULT_MODEL = "haiku"             # the cheapest model; any message starts the 5-hour window
 DEFAULT_TIMEOUT = 120.0
@@ -67,10 +80,18 @@ WINDOW = timedelta(hours=5)         # the usage window a warm-up opens
 LATE_LOOKBACK = timedelta(days=8)   # a caught-up task run takes the newest slot missed within this
 CLOCKS = ("auto", "12", "24")       # how the dialog shows times; auto follows Windows
 _KEEP_SLOTS = 40
+AUTO_WAIT = timedelta(minutes=1)    # after a window ends, the owner's own first message gets this long
+AUTO_RETRY = timedelta(minutes=15)  # a send that failed (network, server) is tried again after this
+AUTO_RETRY_SIGNIN = timedelta(hours=1)    # signed out / expired / no CLI: nothing changes until the owner acts
+AUTO_RETRY_LIMITED = timedelta(hours=1)   # a usage limit the meter did not show (a per-model weekly one)
+AUTO_RETRY_DENIED = timedelta(hours=24)   # the organization turned Claude Code off for its subscription
+AUTO_HOLD = timedelta(minutes=10)   # a send in progress: other runners leave the account alone this long
 
 # result codes: the dialog turns them into translated text, the CLI prints `detail`
-OK, SIGNED_OUT, EXPIRED, NO_CLI, TIMEOUT, FAILED, SKIPPED = (
-    "ok", "signed_out", "expired", "no_cli", "timeout", "failed", "skipped")
+OK, SIGNED_OUT, EXPIRED, NO_CLI, TIMEOUT, FAILED, SKIPPED, LIMITED, DENIED = (
+    "ok", "signed_out", "expired", "no_cli", "timeout", "failed", "skipped", "limited", "denied")
+_DENIED_RE = re.compile(r"disabled Claude subscription access|subscription access .*disabled", re.I)
+_LIMITED_RE = re.compile(r"hit your (?:\w+ )?limit|usage limit|limit reached|rate.?limit", re.I)
 
 # Names that would make the CLI use something other than this account's subscription, or leak
 # the calling session's identity into the child.
@@ -78,13 +99,14 @@ _DROP_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", 
              "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK",
              "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
 _SECRET_RE = re.compile(r"sk-ant-[A-Za-z0-9_\-]+|[A-Za-z0-9_\-+/=]{40,}")
+_QUOTED_RE = re.compile(r'["“«]([^"”»]+)["”»]')
 
 
 # --- settings ------------------------------------------------------------------ #
 def default_settings() -> dict:
     return {"enabled": False, "time": DEFAULT_TIME, "days": list(DAYS), "accounts": [ALL],
             "wake": False, "message": DEFAULT_MESSAGE, "model": DEFAULT_MODEL,
-            "per_account": False, "times": {}, "clock": "auto"}
+            "per_account": False, "times": {}, "clock": "auto", "mode": "schedule"}
 
 
 def parse_time(text: str) -> tuple[int, int]:
@@ -149,6 +171,8 @@ def _clean_settings(raw: object) -> dict:
                 out["times"][key] = f"{h:02d}:{m:02d}"
     if raw.get("clock") in CLOCKS:
         out["clock"] = raw["clock"]
+    if raw.get("mode") in MODES:
+        out["mode"] = raw["mode"]
     return out
 
 
@@ -301,8 +325,15 @@ def config_dir_for(key: str) -> Path:
     return engine.RUNTIME_DIR / "warmup" / "cfg" / digest
 
 
+def reply_text(message: str) -> str:
+    """The word the model is asked to answer with: the quoted part of `message`
+    ('هلا رد علي ب "هلا"' -> 'هلا'), else the whole message."""
+    m = _QUOTED_RE.search(message or "")
+    return (m.group(1).strip() if m else "") or (message or "").strip() or DEFAULT_REPLY
+
+
 def build_command(cli: str, message: str, model: str = DEFAULT_MODEL) -> list[str]:
-    system = f'Reply with exactly "{message}" and nothing else.'
+    system = f'Reply with exactly "{reply_text(message)}" and nothing else.'
     return [cli, "-p", message, "--model", model, "--system-prompt", system, "--tools", "",
             "--strict-mcp-config", "--no-session-persistence", "--max-turns", "1",
             "--output-format", "json"]
@@ -405,7 +436,11 @@ def warm_one(snap, *, message: str = DEFAULT_MESSAGE, model: str = DEFAULT_MODEL
         ok, reply, detail = _parse_cli_output(proc)
         res.ok, res.reply, res.detail = ok, reply, detail
         res.code = OK if ok else FAILED
-        if not ok and re.search(r"401|unauthori|invalid.*token|log ?in", detail, re.I):
+        if not ok and _DENIED_RE.search(detail):
+            res.code = DENIED
+        elif not ok and _LIMITED_RE.search(detail):
+            res.code = LIMITED
+        elif not ok and re.search(r"401|unauthori|invalid.*token|log ?in", detail, re.I):
             res.code = EXPIRED
     res.seconds = round(time.monotonic() - started, 1)
     return res
@@ -441,7 +476,11 @@ def warm_up(keys: list[str], message: str = DEFAULT_MESSAGE, timeout: float = DE
     return results
 
 
-def record_results(results: list[WarmResult], slot: str = "") -> None:
+def record_results(results: list[WarmResult], slot: str = "", *, auto: bool = False,
+                   shift: timedelta = timedelta(0)) -> None:
+    """Keep the results (no secrets) for the dialog and `cladx warmup status`. Every good send also
+    notes, for auto mode, when the account's window opened; with auto=True a failure sets when to
+    try again. `shift` moves those times (zero in real runs; a test's own clock otherwise)."""
     def _apply(meta: dict) -> None:
         prefs = meta.setdefault("prefs", {})
         if not isinstance(prefs, dict):
@@ -455,6 +494,23 @@ def record_results(results: list[WarmResult], slot: str = "") -> None:
         if slot:
             last["slot"] = slot
         prefs[LAST_KEY] = last
+        state = prefs.get(AUTO_KEY) if isinstance(prefs.get(AUTO_KEY), dict) else {}
+        for r in results:
+            if not (r.ok or auto):
+                continue
+            mine = dict(state.get(r.key)) if isinstance(state.get(r.key), dict) else {}
+            done = (_local(r.at) or datetime.now()) + shift + timedelta(seconds=r.seconds)
+            mine.update(tried=done.isoformat(timespec="seconds"), code=r.code)
+            if r.ok:                                      # the account's window opened about now
+                mine["sent"] = mine["tried"]
+                mine.pop("next_try", None)
+            else:
+                wait = {SIGNED_OUT: AUTO_RETRY_SIGNIN, EXPIRED: AUTO_RETRY_SIGNIN, NO_CLI: AUTO_RETRY_SIGNIN,
+                        LIMITED: AUTO_RETRY_LIMITED, DENIED: AUTO_RETRY_DENIED}.get(r.code, AUTO_RETRY)
+                mine["next_try"] = (done + wait).isoformat(timespec="seconds")
+            state[r.key] = mine
+        if state:
+            prefs[AUTO_KEY] = state
 
     studio_core._mutate_studio_meta(_apply)
 
@@ -473,6 +529,11 @@ def _occurrences(settings: dict, start: datetime, end: datetime) -> list[datetim
     return sorted(out)
 
 
+def _schedule_on(settings: dict) -> bool:
+    """Fixed times are in use: warm-up on, in schedule mode, with at least one day."""
+    return bool(settings["enabled"] and settings.get("mode", "schedule") == "schedule" and settings["days"])
+
+
 def _slot(at: datetime) -> str:
     return at.strftime("%Y-%m-%d %H:%M")
 
@@ -481,7 +542,7 @@ def next_due(now: datetime | None = None, settings: dict | None = None) -> datet
     """The next scheduled warm-up strictly after `now`, or None when off / no day picked."""
     settings = load_settings() if settings is None else _clean_settings(settings)
     now = now or datetime.now()
-    if not settings["enabled"] or not settings["days"]:
+    if not _schedule_on(settings):
         return None
     hits = _occurrences(settings, now + timedelta(seconds=1), now + timedelta(days=8))
     return hits[0] if hits else None
@@ -499,7 +560,7 @@ def due_slots(now: datetime | None = None, settings: dict | None = None,
     """'YYYY-MM-DD HH:MM' of every scheduled time that passed within `grace`, oldest first."""
     settings = load_settings() if settings is None else _clean_settings(settings)
     now = now or datetime.now()
-    if not settings["enabled"] or not settings["days"]:
+    if not _schedule_on(settings):
         return []
     return [_slot(at) for at in _occurrences(settings, now - grace, now)]
 
@@ -559,7 +620,7 @@ def run_scheduled(now: datetime | None = None, *, require_slot: bool = False, **
     run_if_due().
     """
     settings = load_settings()
-    if not settings["enabled"]:
+    if not _schedule_on(settings):
         return None
     now = now or datetime.now()
     taken = _claimed(last_run())
@@ -592,6 +653,128 @@ def run_scheduled(now: datetime | None = None, *, require_slot: bool = False, **
 def run_if_due(now: datetime | None = None, **kw) -> list[WarmResult] | None:
     """For a tray app's timer (every minute or so; call it off the UI thread)."""
     return run_scheduled(now, require_slot=True, **kw)
+
+
+# --- auto mode: after every 5-hour window ------------------------------------- #
+def _local(text: object) -> datetime | None:
+    """A naive local datetime from an ISO string (the meter's are UTC with an offset); None for junk."""
+    if not text:
+        return None
+    try:
+        at = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at.astimezone().replace(tzinfo=None) if at.tzinfo is not None else at
+
+
+def auto_state() -> dict:
+    """Per account key: {"sent": last good send, "tried": last try, "code": its result, "next_try"}."""
+    data = studio_core.get_studio_pref(AUTO_KEY, None)
+    return data if isinstance(data, dict) else {}
+
+
+def _row_reset(snap, label: str) -> tuple[float, datetime | None]:
+    for row_label, pct, iso in getattr(snap, "rows", None) or []:
+        if row_label == label:
+            return float(pct or 0), _local(iso)
+    return 0.0, None
+
+
+def window_end(snap, state: dict | None = None) -> datetime | None:
+    """When the account's current (or last) 5-hour window ends, as far as this PC knows.
+
+    The meter's reset time is the truth unless it is older than our last send (then it is a stale
+    reading of the window before it); without a reading, the last send + 5 h. None: no window known.
+    """
+    state = state or {}
+    sent = _local(state.get("sent"))
+    _pct, reset = _row_reset(snap, "5h")
+    if reset is not None and (sent is None or reset > sent):
+        return reset
+    return sent + WINDOW if sent else None
+
+
+def auto_next(snap, state: dict | None = None, now: datetime | None = None) -> datetime:
+    """When auto mode sends from this account next; at or before `now` means it is due."""
+    now = now or datetime.now()
+    state = state or {}
+    end = window_end(snap, state)
+    at = end + AUTO_WAIT if end else now
+    hold = _local(state.get("next_try"))
+    if hold is not None and hold > at:
+        at = hold
+    pct, weekly = _row_reset(snap, "7d")             # a used-up week: a send would only fail
+    if pct >= 100 and weekly is not None and weekly > now and weekly + AUTO_WAIT > at:
+        at = weekly + AUTO_WAIT
+    return at
+
+
+def auto_targets(snaps: list, now: datetime | None = None, settings: dict | None = None) -> list:
+    """The chosen accounts whose auto warm-up is due now ([] when auto mode is off)."""
+    settings = load_settings() if settings is None else _clean_settings(settings)
+    if not settings["enabled"] or settings["mode"] != "auto":
+        return []
+    now = now or datetime.now()
+    state = auto_state()
+    return [s for s in select_accounts(snaps, settings["accounts"], strict=False)
+            if auto_next(s, state.get(s.key), now) <= now]
+
+
+def auto_schedule(snaps: list, now: datetime | None = None, settings: dict | None = None) -> list[tuple]:
+    """(snapshot, next send) of every chosen account, soonest first: for the dialog and `cladx`."""
+    settings = load_settings() if settings is None else _clean_settings(settings)
+    now = now or datetime.now()
+    state = auto_state()
+    out = [(s, auto_next(s, state.get(s.key), now))
+           for s in select_accounts(snaps, settings["accounts"], strict=False)]
+    return sorted(out, key=lambda pair: pair[1])
+
+
+def _claim_auto(snaps: list, now: datetime) -> list:
+    """Under the meta lock, take every due account (so two runners never send twice) and hold it."""
+    won: list = []
+
+    def _apply(meta: dict) -> None:
+        prefs = meta.setdefault("prefs", {})
+        if not isinstance(prefs, dict):
+            prefs = meta["prefs"] = {}
+        state = prefs.get(AUTO_KEY) if isinstance(prefs.get(AUTO_KEY), dict) else {}
+        for s in snaps:
+            mine = state.get(s.key) if isinstance(state.get(s.key), dict) else {}
+            if auto_next(s, mine, now) > now:
+                continue
+            state[s.key] = dict(mine, next_try=(now + AUTO_HOLD).isoformat(timespec="seconds"))
+            won.append(s)
+        prefs[AUTO_KEY] = state
+
+    studio_core._mutate_studio_meta(_apply)
+    return won
+
+
+def run_auto_if_due(now: datetime | None = None, *, snaps: list | None = None,
+                    **kw) -> list[WarmResult] | None:
+    """Auto mode, for the app's one-minute timer (off the UI thread). None when nothing was due.
+
+    `snaps` should carry the usage readings (rows) the app already has: nothing is fetched here.
+    """
+    settings = load_settings()
+    if not settings["enabled"] or settings["mode"] != "auto":
+        return None
+    started = datetime.now()
+    now = now or started
+    if snaps is None:
+        snaps = studio_core.list_account_snapshots(fetch_usage=False)
+    targets = auto_targets(snaps, now, settings)
+    if not targets:
+        return None
+    won = _claim_auto(targets, now)
+    if not won:
+        return None
+    kw.setdefault("retry_delay", RETRY_DELAY)
+    results = warm_up([s.key for s in won], settings["message"], model=settings["model"], snaps=snaps,
+                      record=False, strict=False, **kw)
+    record_results(results, auto=True, shift=now - started)
+    return results
 
 
 # --- Windows Task Scheduler ------------------------------------------------------ #
@@ -731,9 +914,10 @@ def task_status(*, runner=subprocess.run) -> dict:
 
 
 def apply_schedule(settings: dict, *, runner=subprocess.run) -> dict:
-    """Save `settings` and make the scheduled task match: created when enabled, removed when not."""
+    """Save `settings` and make the scheduled task match: created for an enabled schedule, removed
+    otherwise (auto mode runs from the app, not from a task)."""
     clean = save_settings(settings)
-    if clean["enabled"]:
+    if clean["enabled"] and clean["mode"] == "schedule":
         create_task(clean, runner=runner)
     else:
         remove_task(runner=runner)

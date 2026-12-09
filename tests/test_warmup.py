@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -322,6 +322,122 @@ class ScheduleTests(_Case):
         self.assertFalse(warmup.default_settings()["wake"])
 
 
+def _iso(at: datetime) -> str:
+    """How the usage meter gives a reset time: ISO with the zone's offset."""
+    return at.astimezone().isoformat()
+
+
+class AutoModeTests(_Case):
+    def setUp(self) -> None:
+        super().setUp()
+        warmup.save_settings(dict(warmup.default_settings(), enabled=True, mode="auto", accounts=[warmup.ALL]))
+
+    def _rows(self, key: str, *rows) -> studio_core.AccountSnapshot:
+        s = snap(key, userdata=self.ud)
+        s.rows = [(label, pct, _iso(at) if at else "") for label, pct, at in rows]
+        return s
+
+    def test_reply_word_and_command(self):
+        self.assertEqual(warmup.reply_text(warmup.DEFAULT_MESSAGE), "هلا")
+        self.assertEqual(warmup.reply_text("رد بـ «تم»"), "تم")
+        self.assertEqual(warmup.reply_text("هلا"), "هلا")
+        cmd = warmup.build_command("claude.exe", warmup.DEFAULT_MESSAGE)
+        self.assertEqual(cmd[cmd.index("-p") + 1], warmup.DEFAULT_MESSAGE)
+        self.assertEqual(cmd[cmd.index("--system-prompt") + 1], 'Reply with exactly "هلا" and nothing else.')
+
+    def test_when_each_account_sends_next(self):
+        now = datetime(2026, 12, 4, 9, 0)
+        bare = snap("PRO", userdata=self.ud)
+        self.assertIsNone(warmup.window_end(bare))
+        self.assertEqual(warmup.auto_next(bare, {}, now), now)                  # no window known: now
+        running = self._rows("PRO", ("5h", 40.0, datetime(2026, 12, 4, 10, 0)))
+        self.assertEqual(warmup.auto_next(running, {}, now), datetime(2026, 12, 4, 10, 1))
+        # a meter reading older than our last send is stale: that send + 5 h
+        self.assertEqual(warmup.auto_next(running, {"sent": "2026-12-04T10:01:00"}, now),
+                         datetime(2026, 12, 4, 15, 2))
+        # a newer reading is the truth (the server rounds a window's start down)
+        newer = self._rows("PRO", ("5h", 3.0, datetime(2026, 12, 4, 14, 50)))
+        self.assertEqual(warmup.auto_next(newer, {"sent": "2026-12-04T10:01:00"}, now),
+                         datetime(2026, 12, 4, 14, 51))
+        # a failed try waits; a used-up week waits for its reset
+        self.assertEqual(warmup.auto_next(running, {"next_try": "2026-12-04T10:20:00"}, now),
+                         datetime(2026, 12, 4, 10, 20))
+        full = self._rows("PRO", ("5h", 0.0, None), ("7d", 100.0, datetime(2026, 12, 6, 8, 0)))
+        self.assertEqual(warmup.auto_next(full, {}, now), datetime(2026, 12, 6, 8, 1))
+
+    def test_each_account_sends_once_a_minute_after_its_window_ends(self):
+        snaps = [snap("Main", main=True, userdata=self.ud),
+                 self._rows("PRO", ("5h", 60.0, datetime(2026, 12, 4, 10, 0))),
+                 self._rows("MAX", ("5h", 20.0, datetime(2026, 12, 4, 12, 0)))]
+        calls: list = []
+        kw = dict(snaps=snaps, runner=fake_cli(calls=calls), retry_delay=0)
+        self.assertIsNone(warmup.run_auto_if_due(datetime(2026, 12, 4, 10, 0, 30), **kw))   # the owner's minute
+        self.assertEqual([r.key for r in warmup.run_auto_if_due(datetime(2026, 12, 4, 10, 1), **kw)], ["PRO"])
+        self.assertIsNone(warmup.run_auto_if_due(datetime(2026, 12, 4, 10, 2), **kw))
+        self.assertEqual([r.key for r in warmup.run_auto_if_due(datetime(2026, 12, 4, 12, 1), **kw)], ["MAX"])
+        # PRO's new window (opened 10:01) ends 15:01; the meter still shows the old reset
+        self.assertIsNone(warmup.run_auto_if_due(datetime(2026, 12, 4, 15, 1, 30), **kw))
+        self.assertEqual([r.key for r in warmup.run_auto_if_due(datetime(2026, 12, 4, 15, 3), **kw)], ["PRO"])
+        self.assertEqual(len(calls), 3)                                     # Main never: not in "all"
+        self.assertEqual(warmup.last_run()["results"]["PRO"]["code"], warmup.OK)
+        self.assertNotIn("slot", warmup.last_run())                         # the fixed-time slots stay untouched
+
+    def test_fixed_times_and_auto_never_both_run(self):
+        self.assertIsNone(warmup.next_due(datetime(2026, 12, 4, 4, 0)))
+        self.assertIsNone(warmup.run_if_due(datetime(2026, 12, 4, 5, 2), snaps=self.snaps, runner=fake_cli()))
+        self.assertIsNone(warmup.run_scheduled(datetime(2026, 12, 4, 5, 2), snaps=self.snaps, runner=fake_cli()))
+        warmup.save_settings(dict(warmup.load_settings(), mode="schedule"))
+        self.assertEqual(warmup.auto_targets(self.snaps, datetime(2026, 12, 4, 5, 2)), [])
+        self.assertIsNone(warmup.run_auto_if_due(datetime(2026, 12, 4, 5, 2), snaps=self.snaps, runner=fake_cli()))
+        with mock.patch.object(warmup, "create_task") as create, mock.patch.object(warmup, "remove_task") as remove:
+            warmup.apply_schedule(dict(warmup.load_settings(), mode="auto"))
+            create.assert_not_called()
+            remove.assert_called_once()
+
+    def test_a_failure_waits_before_the_next_try(self):
+        snaps = [self._rows("PRO", ("5h", 60.0, datetime(2026, 12, 4, 10, 0)))]
+        broken = fake_cli("overloaded", is_error=True, code=1)
+        res = warmup.run_auto_if_due(datetime(2026, 12, 4, 10, 1), snaps=snaps, runner=broken, retry_delay=0)
+        self.assertEqual(res[0].code, warmup.FAILED)
+        self.assertIsNone(warmup.run_auto_if_due(datetime(2026, 12, 4, 10, 10), snaps=snaps, runner=fake_cli()))
+        self.assertTrue(warmup.run_auto_if_due(datetime(2026, 12, 4, 10, 17), snaps=snaps, runner=fake_cli()))
+        with mock.patch.object(studio_core, "_read_oauth_entry", return_value=None):
+            snaps = [self._rows("MAX", ("5h", 0.0, None))]
+            res = warmup.run_auto_if_due(datetime(2026, 12, 4, 11, 0), snaps=snaps, runner=fake_cli())
+            self.assertEqual(res[0].code, warmup.SIGNED_OUT)
+            self.assertIsNone(warmup.run_auto_if_due(datetime(2026, 12, 4, 11, 50), snaps=snaps, runner=fake_cli()))
+
+    def test_limits_and_a_disabled_organization_wait_longer(self):
+        cases = [("You've hit your weekly limit · resets Dec 10, 1pm", warmup.LIMITED, 60),
+                 ("Your organization has disabled Claude subscription access for Claude Code", warmup.DENIED, 24 * 60),
+                 ("overloaded", warmup.FAILED, 15)]
+        for i, (text, code, minutes) in enumerate(cases):
+            key = ("PRO", "MAX", "LAB")[i]
+            snaps = [self._rows(key, ("5h", 0.0, None))]
+            warmup.save_settings(dict(warmup.load_settings(), accounts=[key]))
+            at = datetime(2026, 12, 4, 10, 0)
+            res = warmup.run_auto_if_due(at, snaps=snaps, runner=fake_cli(text, is_error=True, code=1),
+                                         retry_delay=0)
+            self.assertEqual(res[0].code, code)
+            self.assertAlmostEqual(warmup._local(warmup.auto_state()[key]["next_try"]),
+                                   at + timedelta(minutes=minutes), delta=timedelta(seconds=5))
+
+    def test_two_runners_never_take_the_same_account(self):
+        targets = warmup.auto_targets(self.snaps, datetime(2026, 12, 4, 10, 0))
+        self.assertEqual(sorted(s.key for s in targets), ["MAX", "PRO"])
+        self.assertEqual(len(warmup._claim_auto(targets, datetime(2026, 12, 4, 10, 0))), 2)
+        self.assertEqual(warmup._claim_auto(targets, datetime(2026, 12, 4, 10, 0)), [])
+
+    def test_any_good_send_notes_the_window_and_follows_renames(self):
+        warmup.warm_up(["PRO"], snaps=self.snaps, runner=fake_cli())               # "Test now" or the CLI
+        self.assertIn("sent", warmup.auto_state()["PRO"])
+        self.assertNotIn("next_try", warmup.auto_state()["PRO"])
+        studio_core._rekey_account_links("PRO", "WORK")
+        self.assertEqual(sorted(warmup.auto_state()), ["WORK"])
+        studio_core._cleanup_profile_meta("WORK")
+        self.assertEqual(warmup.auto_state(), {})
+
+
 class CladxWarmupTests(_Case):
     def _cladx(self, *argv) -> str:
         import cladx
@@ -356,6 +472,25 @@ class CladxWarmupTests(_Case):
             remove.assert_called_once()
             self.assertFalse(warmup.load_settings()["enabled"])
 
+    def test_auto_on_and_status(self):
+        with mock.patch.object(warmup, "create_task") as create, \
+                mock.patch.object(warmup, "remove_task", return_value=False), \
+                mock.patch.object(warmup, "task_status", return_value={"exists": False}):
+            out = self._cladx("warmup", "auto", "--accounts", "PRO")
+            create.assert_not_called()
+            self.assertIn("Auto warm-up on", out)
+            self.assertIn("PRO", out)
+            s = warmup.load_settings()
+            self.assertEqual((s["mode"], s["enabled"], s["accounts"]), ("auto", True, ["PRO"]))
+            status = json.loads(self._cladx("warmup", "status", "--json"))
+            self.assertEqual(status["mode"], "auto")
+            self.assertEqual([a["name"] for a in status["auto_next"]], ["PRO"])
+            self.assertTrue(status["auto_next"][0]["due"])                    # no window known yet
+            self.assertIn("auto", self._cladx("warmup", "status"))
+            self._cladx("warmup", "schedule", "05:00")                       # back to fixed times
+            self.assertEqual(warmup.load_settings()["mode"], "schedule")
+            create.assert_called_once()
+
 
 class DialogTests(_Case):
     @classmethod
@@ -388,6 +523,23 @@ class DialogTests(_Case):
         self.assertEqual(warmup.schedule_times(warmup._clean_settings(s)), ["00:30", "23:30"])
         self.assertEqual(s["days"], list(warmup.DAYS))
         self.assertIn("هلا", dlg.preview.text())
+        dlg.deleteLater()
+
+    def test_auto_mode_shows_only_what_it_uses(self):
+        import warmup_dialog
+
+        with mock.patch("studio_ui._account_icon", side_effect=Exception("no icons in tests"), create=True):
+            dlg = warmup_dialog.WarmupDialog(self.snaps)
+        self.assertEqual(dlg.form_settings()["mode"], "schedule")
+        self.assertTrue(dlg.auto_note.isHidden())
+        dlg.kind_buttons["auto"].setChecked(True)
+        self.assertFalse(dlg.kind_buttons["schedule"].isChecked())
+        self.assertEqual(dlg.form_settings()["mode"], "auto")
+        self.assertTrue(dlg.days_box.isHidden())
+        self.assertTrue(dlg.time_box.isHidden())
+        self.assertFalse(dlg.auto_note.isHidden())
+        pro = next(r for r in dlg.rows if r.snap.key == "PRO")
+        self.assertTrue(pro.renew.text())                                   # when it sends next
         dlg.deleteLater()
 
 

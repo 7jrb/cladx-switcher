@@ -218,7 +218,8 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
 
         for r, t in enumerate(rows):
             share = f"{100 * t['cost'] / grand:.0f}%" if grand else "—"
-            put(r, t["name"], t, share=share, icon=icons.get(t["key"]))
+            name = f"{t['name']} {tr('(محذوف)')}" if t.get("removed") else t["name"]
+            put(r, name, t, share=share, icon=icons.get(t["key"]))
         put(len(rows), tr('كل الحسابات'), all_t, share="100%" if grand else "—", bold=True)
         if other["total"]:
             put(len(rows) + 1, tr('جلسات من الطرفية (خارج الحسابات)'), other, share="—", muted=True)

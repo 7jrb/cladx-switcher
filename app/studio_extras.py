@@ -1,6 +1,6 @@
 """Windows for the second wave of features (logic in studio_features.py):
 
-    AutopilotToast          frosted corner card: source -> target, Move / Not now (optional countdown)
+    AutopilotToast          small frosted corner card: source -> target (pick another), Move / Not now, time bar
     tray_ring_icon          tray icon with a ring showing the best account's remaining quota
     SyncSetupDialog         copy MCP servers + Desktop extensions from one account to others
     WorkModesDialog         named groups of accounts opened together
@@ -15,7 +15,7 @@ import threading
 
 from PySide6.QtCore import (QEasingCurve, QElapsedTimer, QObject, QParallelAnimationGroup, QPoint,
                             QPropertyAnimation, QRectF, Qt, QTimer, Signal)
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QRegularExpressionValidator, QTransform
+from PySide6.QtGui import QColor, QFontMetrics, QIcon, QPainter, QPen, QPixmap, QRegularExpressionValidator, QTransform
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtWidgets import (
     QApplication,
@@ -84,19 +84,25 @@ def _blurred(pix: QPixmap) -> QPixmap:
 
 
 class AutopilotToast(QWidget):
-    """A frosted-glass card in the screen corner: who stopped, where it goes, one session line, two
-    buttons. With `seconds` it counts down and then accepts by itself; without, it waits.
-    Emits `accepted` or `dismissed`, once."""
+    """A small frosted-glass card in the screen corner: who stopped, where it goes (a menu on the
+    target picks another account), one session line, two buttons and a time bar.
 
-    accepted = Signal()
+    With `seconds` it counts down and then moves by itself; without, it only asks and leaves
+    after `linger` seconds. Either clock stops while the pointer is on the card or its menu is
+    open. Emits `accepted(target_key)` or `dismissed`, once."""
+
+    accepted = Signal(str)
     dismissed = Signal()
 
-    SHADOW = 14             # room around the card for its shadow
-    RADIUS = 18
-    WIDTH = 400
+    SHADOW = 12             # room around the card for its shadow
+    RADIUS = 14
+    WIDTH = 300
+    LINGER = 5              # seconds a card that only asks stays while the pointer is elsewhere
+    _MIN_LEFT = 1500        # ms the card keeps after the pointer leaves it, however late
 
     def __init__(self, title: str, session: str, source: str, target: str, action: str, *,
-                 seconds: int = 0, dismiss: str = "", art: str = "relay_orb.png"):
+                 seconds: int = 0, dismiss: str = "", art: str = "relay_orb.png",
+                 target_key: str = "", choices: list | None = None, linger: int = LINGER):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -104,29 +110,35 @@ class AutopilotToast(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setLayoutDirection(i18n.qt_direction())
         self._done = False
-        self._total = max(0, int(seconds)) * 1000
+        self._auto = seconds > 0                      # the end of the bar moves; else it only leaves
+        self._total = max(0, int(seconds if self._auto else linger)) * 1000
+        self._spent = 0                               # ms used before the clock last stopped
         self._left = self._total
+        self._target_key = target_key
+        self._choices = [c for c in (choices or []) if c and c[0]]
+        self._menu = None
         self._backdrop: QPixmap | None = None
         self._in_anim = None
         self._out_anim = None
 
         m = self.SHADOW
         col = QVBoxLayout(self)
-        col.setContentsMargins(m + 16, m + 14, m + 16, m + 14)
-        col.setSpacing(10)
+        col.setContentsMargins(m + 12, m + 10, m + 12, m + 10)
+        col.setSpacing(7)
 
         head = QHBoxLayout()
-        head.setSpacing(10)
+        head.setSpacing(8)
         orb = QLabel()
-        pix = studio_widgets.load_asset_pixmap(art, 30)
+        pix = studio_widgets.load_asset_pixmap(art, 20)
         if pix is not None:
             orb.setPixmap(pix)
-        orb.setFixedSize(32, 32)
+        orb.setFixedSize(22, 22)
+        orb.setStyleSheet("background:transparent;")
         head.addWidget(orb)
         self.title = QLabel(title)
-        self.title.setStyleSheet(f"color:{INK}; font-size:15px; font-weight:700; background:transparent;")
+        self.title.setStyleSheet(f"color:{INK}; font-size:13px; font-weight:700; background:transparent;")
         head.addWidget(self.title, 1)
-        self.close_btn = glass.CloseButton(26)
+        self.close_btn = glass.CloseButton(20)
         self.close_btn.setObjectName("ToastClose")
         self.close_btn.setToolTip(dismiss or tr('إلغاء'))
         self.close_btn.clicked.connect(self._dismiss)
@@ -134,37 +146,29 @@ class AutopilotToast(QWidget):
         col.addLayout(head)
 
         route = QHBoxLayout()
-        route.setSpacing(8)
-        route.addWidget(self._chip(source, DANGER, strong=False))
+        route.setSpacing(6)
+        route.addWidget(self._chip(source, DANGER))
         arrow = QLabel()          # an icon, not "→": the app font has no arrow letters (see glass.CloseButton)
-        arrow.setPixmap(svg_icons.svg_pixmap("arrow-left" if i18n.is_rtl() else "arrow-right", CHAMPAGNE, 16))
+        arrow.setPixmap(svg_icons.svg_pixmap("arrow-left" if i18n.is_rtl() else "arrow-right", CHAMPAGNE, 13))
         arrow.setStyleSheet("background:transparent;")
         route.addWidget(arrow)
-        route.addWidget(self._chip(target, OK, strong=True))
+        self.target_btn = self._target_button(target)
+        route.addWidget(self.target_btn)
         route.addStretch(1)
         col.addLayout(route)
 
-        self.body = QLabel(_elide(session, 52))
+        self.body = QLabel(_elide(session, 44))
         self.body.setToolTip(session)
         self.body.setAlignment((Qt.AlignmentFlag.AlignRight if i18n.is_rtl() else Qt.AlignmentFlag.AlignLeft)
                                | Qt.AlignmentFlag.AlignAbsolute | Qt.AlignmentFlag.AlignVCenter)
-        self.body.setStyleSheet(f"color:{MUTED}; font-size:12px; background:transparent;")
+        self.body.setStyleSheet(f"color:{MUTED}; font-size:11px; background:transparent;")
         col.addWidget(self.body)
 
-        self.bar = QProgressBar()
-        self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(3)
-        self.bar.setRange(0, max(1, self._total))
-        self.bar.setValue(self._total)
-        self.bar.setStyleSheet(
-            "QProgressBar { background: rgba(244,230,210,0.10); border: none; border-radius: 1px; }"
-            f"QProgressBar::chunk {{ background: {EMBER}; border-radius: 1px; }}")
-        self.bar.setVisible(self._total > 0)
-        col.addWidget(self.bar)
-
         buttons = QHBoxLayout()
-        buttons.setSpacing(8)
-        self.go = _button(action.replace("&", "&&"), primary=True)     # a lone & would turn into a shortcut
+        buttons.setSpacing(6)
+        self.go = QPushButton(action.replace("&", "&&"))     # a lone & would turn into a shortcut
+        self.go.setObjectName("ToastGo")
+        self.go.setCursor(Qt.CursorShape.PointingHandCursor)
         self.go.clicked.connect(self._accept)
         self.cancel = QPushButton((dismiss or tr('إلغاء')).replace("&", "&&"))
         self.cancel.setObjectName("ToastGhost")
@@ -175,6 +179,31 @@ class AutopilotToast(QWidget):
         buttons.addStretch(1)
         col.addLayout(buttons)
 
+        # the time left, under everything: it runs out into a move (countdown) or away (a question)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedHeight(3)
+        self.bar.setRange(0, max(1, self._total))
+        self.bar.setValue(self._total)
+        chunk = EMBER if self._auto else "rgba(216,185,138,0.75)"
+        self.bar.setStyleSheet(
+            "QProgressBar { background: rgba(244,230,210,0.10); border: none; border-radius: 1px; }"
+            f"QProgressBar::chunk {{ background: {chunk}; border-radius: 1px; }}")
+        self.bar.setVisible(self._total > 0)
+        col.addWidget(self.bar)
+
+        # compact flat buttons: the main window's skinned ones are 44 px tall
+        self.setStyleSheet(
+            "QPushButton#ToastGo, QPushButton#ToastGhost { border-image: none; min-width: 0; min-height: 0;"
+            " padding: 4px 12px; border-radius: 11px; font-size: 12px; font-weight: 700; }"
+            f"QPushButton#ToastGo {{ color: #FFF4E8; background: rgba(233,120,81,0.88);"
+            " border: 1px solid rgba(255,190,160,0.55); }"
+            "QPushButton#ToastGo:hover { background: rgba(240,136,98,0.95); }"
+            f"QPushButton#ToastGhost {{ color: {SOFT}; background: rgba(255,255,255,0.05);"
+            " border: 1px solid rgba(255,255,255,0.14); }"
+            "QPushButton#ToastGhost:hover { background: rgba(255,255,255,0.10); }"
+            "QPushButton:disabled { color: #8A8076; }")
+
         self.setFixedWidth(self.WIDTH + 2 * m)
 
         self._clock = QElapsedTimer()
@@ -183,27 +212,94 @@ class AutopilotToast(QWidget):
         self._timer.timeout.connect(self._tick)
 
     @staticmethod
-    def _chip(name: str, dot: str, *, strong: bool) -> QFrame:
+    def _chip(name: str, dot: str) -> QFrame:
         chip = QFrame()
         chip.setObjectName("RouteChip")
         chip.setToolTip(name)
-        if strong:
-            css = (f"color:{INK}; background: rgba(233,120,81,0.16); border: 1px solid rgba(233,120,81,0.60);")
-        else:
-            css = (f"color:{MUTED}; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);")
-        chip.setStyleSheet(f"QFrame#RouteChip {{ {css} border-radius: 12px; }}")
+        chip.setStyleSheet("QFrame#RouteChip { background: rgba(255,255,255,0.05);"
+                           " border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; }")
         row = QHBoxLayout(chip)
-        row.setContentsMargins(10, 4, 11, 4)
-        row.setSpacing(6)
+        row.setContentsMargins(8, 3, 9, 3)
+        row.setSpacing(5)
         mark = QLabel()           # a painted dot, not "●" (the app font lacks it, see glass.CloseButton)
-        mark.setFixedSize(8, 8)
-        mark.setStyleSheet(f"background:{dot}; border-radius:4px; border:none;")
+        mark.setFixedSize(7, 7)
+        mark.setStyleSheet(f"background:{dot}; border-radius:3px; border:none;")
         row.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
-        text = QLabel(_elide(name, 22))
-        text.setStyleSheet(f"color:{INK if strong else MUTED}; font-size:12px; font-weight:700;"
-                           " background:transparent; border:none;")
+        text = QLabel(_elide(name, 16))
+        text.setStyleSheet(f"color:{MUTED}; font-size:11px; font-weight:700; background:transparent; border:none;")
         row.addWidget(text)
         return chip
+
+    def _target_button(self, name: str) -> QPushButton:
+        """The account it goes to: dot, name and (with others to choose from) a chevron after the
+        name; a click lists the accounts."""
+        pick = len(self._choices) > 1
+        btn = QPushButton()
+        btn.setObjectName("RouteTarget")
+        btn.setToolTip(tr('اختر الحساب الذي تنتقل إليه') if pick else name)
+        row = QHBoxLayout(btn)
+        row.setContentsMargins(8, 3, 8 if pick else 9, 3)
+        row.setSpacing(5)
+        mark = QLabel()           # a painted dot, not "●" (the app font lacks it, see glass.CloseButton)
+        mark.setFixedSize(7, 7)
+        mark.setStyleSheet(f"background:{OK}; border-radius:3px; border:none;")
+        row.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.target_name = QLabel(_elide(name, 18))
+        self.target_name.setStyleSheet(f"color:{INK}; font-size:11px; font-weight:700; background:transparent; border:none;")
+        row.addWidget(self.target_name)
+        if pick:
+            chevron = QLabel()
+            chevron.setPixmap(svg_icons.svg_pixmap("chevron-down", CHAMPAGNE, 11))
+            chevron.setStyleSheet("background:transparent; border:none;")
+            row.addWidget(chevron, 0, Qt.AlignmentFlag.AlignVCenter)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(self._pick_target)
+        for child in btn.findChildren(QLabel):
+            child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._pickable = pick
+        self.target_btn = btn
+        self._fit_target()
+        return btn
+
+    def _fit_target(self) -> None:
+        """A button with a layout inside does not size itself from it: measure the name."""
+        font = self.target_name.font()
+        font.setPixelSize(11)
+        font.setBold(True)
+        text = QFontMetrics(font).horizontalAdvance(self.target_name.text())
+        width = 8 + 7 + 5 + text + (5 + 11 + 8 if self._pickable else 9) + 2
+        # sizes in the style sheet: its min-width (the app's is 48 px) wins over setFixedWidth
+        self.target_btn.setStyleSheet(
+            "QPushButton#RouteTarget { border-image: none; padding: 0;"
+            f" min-width: {width}px; max-width: {width}px; min-height: 20px; max-height: 20px;"
+            " background: rgba(233,120,81,0.16); border: 1px solid rgba(233,120,81,0.60); border-radius: 10px; }"
+            + ("QPushButton#RouteTarget:hover { background: rgba(233,120,81,0.28); }" if self._pickable else ""))
+
+    def _pick_target(self) -> None:
+        menu = glass.GlassMenu(self)
+        for key, label, icon in self._choices:
+            act = menu.addAction(icon or QIcon(), label)
+            act.setCheckable(True)
+            act.setChecked(key == self._target_key)
+            act.triggered.connect(lambda _=False, k=key, n=label: self._set_target(k, n))
+        menu.aboutToHide.connect(self._menu_closed)
+        self._menu = menu
+        self._pause()
+        menu.popup(self.target_btn.mapToGlobal(self.target_btn.rect().bottomLeft()))
+
+    def _menu_closed(self) -> None:
+        self._menu = None
+        if not self.underMouse():
+            self._resume()
+
+    def _set_target(self, key: str, label: str) -> None:
+        self._target_key = key
+        name = label.split("  ·  ")[0]
+        self.target_name.setText(_elide(name, 18))
+        self._fit_target()
+
+    def target_key(self) -> str:
+        return self._target_key
 
     # --- glass ---------------------------------------------------------------- #
     def _grab_backdrop(self) -> None:
@@ -247,23 +343,44 @@ class AutopilotToast(QWidget):
             group.addAnimation(rise)
             self._in_anim = group
             group.start()
-        if self._total:
-            self._clock.start()
-            self._timer.start()
+        if self._total and not self.underMouse():
+            self._resume()
+
+    # --- the clock: stops while the pointer is on the card ----------------------- #
+    def _pause(self) -> None:
+        if self._clock.isValid():
+            self._spent += self._clock.elapsed()
+            self._clock.invalidate()
+        self._timer.stop()
+
+    def _resume(self) -> None:
+        if self._done or not self._total or self._timer.isActive():
+            return
+        if not self._auto:          # a question gets a moment after the pointer leaves it
+            self._spent = min(self._spent, max(0, self._total - self._MIN_LEFT))
+        self._clock.start()
+        self._timer.start()
+
+    def enterEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        self._pause()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        if self._menu is None:
+            self._resume()
+        super().leaveEvent(event)
 
     def _tick(self) -> None:
         # measured time, not tick counts: the bar shrinks smoothly even when the event loop is busy
-        if self._clock.isValid():
-            self._left = self._total - self._clock.elapsed()
-        else:
-            self._left -= self._timer.interval()
+        used = self._spent + (self._clock.elapsed() if self._clock.isValid() else 0)
+        self._left = self._total - used
         self.bar.setValue(max(0, self._left))
         if self._left <= 0:
-            self._accept()
+            self._accept() if self._auto else self._dismiss()
 
     def _leave(self) -> None:
         """Answer the click at once (buttons off), then fade out and close."""
-        for b in (self.go, self.cancel, self.close_btn):
+        for b in (self.go, self.cancel, self.close_btn, self.target_btn):
             b.setEnabled(False)
         if self._in_anim is not None:
             self._in_anim.stop()
@@ -283,7 +400,7 @@ class AutopilotToast(QWidget):
         if not self._done:
             self._done = True
             self._timer.stop()
-            self.accepted.emit()
+            self.accepted.emit(self._target_key)
             self._leave()
 
     def _dismiss(self) -> None:
@@ -610,7 +727,8 @@ class WorkModesDialog(motion_fx.FxDialog, QDialog):
 
 # --- conversation search ------------------------------------------------------- #
 class ConversationSearchDialog(motion_fx.FxDialog, QDialog):
-    """Find a conversation in any account by a word in it, then move it or open its account."""
+    """Find a conversation in any account by a word in it, then open it in its account (a double
+    click does the same) or move it to another."""
     GLASS_ICON = "search"
 
     def __init__(self, win, parent: QWidget | None = None):
@@ -652,7 +770,7 @@ class ConversationSearchDialog(motion_fx.FxDialog, QDialog):
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.doubleClicked.connect(lambda *_: self._on_move())
+        self.table.doubleClicked.connect(lambda *_: self._on_open_session())
         lay.addWidget(self.table, 1)
         self.status = _muted(tr('{0} جلسة في كل الحسابات.', len(self._sessions)))
         lay.addWidget(self.status)
@@ -660,8 +778,9 @@ class ConversationSearchDialog(motion_fx.FxDialog, QDialog):
         bottom.addStretch(1)
         close = _button(tr('إغلاق'))
         close.clicked.connect(self.reject)
-        open_acc = _button(tr('فتح حسابها'))
-        open_acc.clicked.connect(self._on_open_account)
+        open_acc = _button(tr('فتح الجلسة'))
+        open_acc.setToolTip(tr('تفتح المحادثة نفسها داخل حسابها، ويُشغَّل الحساب أولاً إن كان مغلقاً.'))
+        open_acc.clicked.connect(self._on_open_session)
         move = _button(tr('نقلها إلى حساب آخر'), primary=True)
         move.clicked.connect(self._on_move)
         for b in (close, open_acc, move):
@@ -715,10 +834,16 @@ class ConversationSearchDialog(motion_fx.FxDialog, QDialog):
             self.accept()
             self._win._on_open_relay(session_cli=sess.cli_session_id)
 
-    def _on_open_account(self) -> None:
+    def _on_open_session(self) -> None:
+        """The conversation itself, in its account: an open window takes the resume link at once,
+        a closed account starts with it. An entry whose conversation is gone opens the account."""
         sess = self._picked()
-        if sess is not None:
-            self.accept()
+        if sess is None:
+            return
+        self.accept()
+        if sess.cli_session_id:
+            self._win._open_recent(sess.source_key, sess.cli_session_id)
+        else:
             self._win._on_focus_or_launch(sess.source_key)
 
     def reject(self) -> None:

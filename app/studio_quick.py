@@ -194,7 +194,8 @@ def recent_sessions_view(sessions, snaps) -> list[dict]:
         snap = by_key.get(sess.source_key)
         out.append({"cli": sess.cli_session_id, "title": sess.title or "—", "key": sess.source_key,
                     "account": snap.display_name if snap else sess.source_name,
-                    "color": snap.color_hex if snap else "#8F877D"})
+                    "color": snap.color_hex if snap else "#8F877D",
+                    "when": sess.last_activity or "", "project": sess.cwd or ""})
         if len(out) == RECENT_SESSIONS:
             break
     return out
@@ -340,10 +341,20 @@ class StudioBridge(QObject):
     def openRelay(self) -> None:
         self._win._on_open_relay()
 
+    @Slot()
+    def recentActivity(self) -> None:  # noqa: N802 - QML naming
+        """The "recent activity" button: the sessions you worked on last; a click opens one in its account."""
+        self._win._show_recent_activity()
+
     @Slot(str, str)
     def dropSession(self, cli: str, key: str) -> None:  # noqa: N802 - QML naming
         """A session chip was dropped on an account card."""
         self._win._on_drop_session(cli, key)
+
+    @Slot(bool)
+    def setDragging(self, on: bool) -> None:  # noqa: N802 - QML naming
+        """A session chip is being dragged: hold the card order until it is dropped."""
+        self._win.set_dragging(on)
 
     @Slot()
     def palette(self) -> None:
@@ -559,9 +570,30 @@ class StudioQuickWindow(studio_ui.StudioWindow):
             text = tr('اضغط «تحديث الاستهلاك» لترشيح الحساب صاحب أكبر رصيد متاح.')
         self.bridge.set(best_text=text, best_button="")
 
+    def _card_order(self) -> list:
+        """The cards in the order to use the accounts (studio_features.use_first_order), or the
+        usual order when that is switched off. Only the view moves: self._snapshots keeps its
+        order, which Ctrl+Alt+1…9 and the tray follow. While a session is dragged the cards stay
+        where they are, so the target never slides away from the pointer."""
+        import studio_features
+
+        snaps = list(self._snapshots)
+        if getattr(self, "_dragging", False) and getattr(self, "_shown_order", None):
+            pos = {k: i for i, k in enumerate(self._shown_order)}
+            return sorted(snaps, key=lambda s: pos.get(s.key, len(pos)))
+        if studio_core.get_studio_pref(studio_features.ORDER_PREF, True):
+            snaps = studio_features.use_first_order(snaps)
+        self._shown_order = [s.key for s in snaps]
+        return snaps
+
     def _render_cards(self, *, animate_gauges: bool = False) -> None:
-        self.bridge.set(accounts=[snapshot_to_view(s, self._best_key) for s in self._snapshots])
+        self.bridge.set(accounts=[snapshot_to_view(s, self._best_key) for s in self._card_order()])
         self._push_today()
+
+    def set_dragging(self, on: bool) -> None:
+        self._dragging = bool(on)
+        if not on and self._snapshots:
+            self._render_cards()                 # what came in during the drag takes its place now
 
     def _relayout_grid(self) -> None:
         pass                             # QML lays the grid out itself

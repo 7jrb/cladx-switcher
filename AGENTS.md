@@ -42,6 +42,7 @@ window would not open on a user's PC.
 | `app/usage.py`, `app/usage_history.py` | 5-hour and weekly usage per account, and its history |
 | `app/studio_features.py` | autopilot, project binding, work modes, setup sync |
 | `app/limit_watch.py` | notices a Claude Code session that stopped on a usage limit |
+| `app/window_badges.py` | on each account's Claude Desktop window: its name tag and the one-click "move" button |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
 | `app/token_usage.py` | tokens per account, read from Claude Code transcripts on this PC |
 | `app/warmup.py` | scheduled warm-up (Windows Task Scheduler) |

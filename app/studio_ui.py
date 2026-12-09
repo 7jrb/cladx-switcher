@@ -334,6 +334,8 @@ def _account_icon(snap, size: int = 18) -> QIcon:
 
 
 LIMIT_SNOOZE_SECONDS = 30 * 60          # after Cancel, the same session does not ask again for this long
+IDLE_POLL_MS = 3000                      # how often a move that waits for a busy session looks again
+IDLE_WAIT_SECONDS = 3 * 3600             # ...and how long it waits before giving up
 
 
 # --- Background Workers ---------------------------------------------------- #
@@ -617,6 +619,11 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
             fail(self, tr('خطأ'), str(exc))
 
 
+def _elide_text(text, limit: int) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
 def _format_session_size_badge(sess: studio_core.CodeSessionEntry) -> str:
     if sess.is_compact:
         return tr('مضغوطة · {0:,} توكن', sess.raw_tokens) if sess.raw_tokens > 0 else tr('مضغوطة')
@@ -635,6 +642,15 @@ def relay_modes() -> list[tuple[str, tuple]]:
         (tr('مضغوط · نفس الموديل'), ("compact", None, None)),
         (tr('الجلسة نفسها كاملة · بلا نسخ'), ("same", None, None)),
     ]
+
+
+def saved_relay_mode() -> tuple:
+    """(mode, model, effort) the user picked last in the relay window. Autopilot, the corner card
+    and drag-and-drop move the same way, so "the same session in full" is never swapped for a
+    summary behind the user's back."""
+    modes = relay_modes()
+    saved = studio_core.get_studio_pref("relay_mode", 0)
+    return modes[saved][1] if isinstance(saved, int) and 0 <= saved < len(modes) else modes[0][1]
 
 
 def relay_details() -> list[tuple[str, str]]:
@@ -822,13 +838,11 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         form.setHorizontalSpacing(10)
         form.setVerticalSpacing(8)
         form.addWidget(QLabel(tr('إلى الحساب:')), 0, 0)
-        self.target_combo = QComboBox()
+        # Each account with what it has left of both limits, 5h and 7d, as two small rings.
+        self.target_combo = studio_widgets.AccountQuotaCombo()
         for snap in self._snapshots:
-            chip, _, _ = _format_quota_chip(snap)
-            label = snap.display_name + (f"  ·  {chip}" if chip else "")
-            if not self._ready.get(snap.key):
-                label += tr('  ·  افتح تبويب Code فيه أولاً')
-            self.target_combo.addItem(_account_icon(snap, 16), label, snap.key)
+            note = "" if self._ready.get(snap.key) else tr('افتح تبويب Code فيه أولاً')
+            self.target_combo.add_account(_account_icon(snap, 16), snap.display_name, snap.key, snap.rows, note)
         self.target_combo.currentIndexChanged.connect(lambda _i: self._update_hint())
         form.addWidget(self.target_combo, 0, 1)
         form.addWidget(QLabel(tr('طريقة النقل:')), 1, 0)
@@ -1111,6 +1125,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             widget.setVisible(compact)                    # a summary only exists in a compact move
         self.preview_btn.setEnabled(sess is not None and compact and not self._busy)
         ok = sess is not None and target is not None
+        self._waits = False                               # "the same session" while it answers
         if sess is None:
             text = tr('اختر جلسة من القائمة.')
         elif target is None or target.key == sess.source_key:
@@ -1120,7 +1135,12 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         elif mode == "compact":
             text = tr('ستبدأ «{0}» في {1} بملخص مضغوط.', sess.title, target.display_name)
         elif where := studio_core.busy_where(studio_core.session_runs(sess.cli_session_id)):
-            text, ok = studio_core.busy_message(sess.title, where) + " " + tr('أو انقلها الآن بملخص مضغوط.'), False
+            if hasattr(self.parent(), "queue_move_when_idle"):
+                # two accounts writing one conversation would split it: wait for the answer to end
+                self._waits = True
+                text = tr('«{0}» تعمل الآن في {1}. «انقلها عند انتهائها» ينقلها كاملة وحدها حين تنتهي من ردّها، أو اختر ملخصاً مضغوطاً لتنقلها الآن.', sess.title, where)
+            else:
+                text, ok = studio_core.busy_message(sess.title, where) + " " + tr('أو انقلها الآن بملخص مضغوط.'), False
         else:
             text = tr('ستكمل «{0}» في {1}: المحادثة نفسها كاملة، بلا نسخ.', sess.title, target.display_name)
             if sess.raw_tokens >= 60_000:
@@ -1132,7 +1152,8 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             text, ok = (tr('جارٍ تجهيز الملخص…') if mode == "compact" else tr('جارٍ فتحها في الحساب الآخر…')), False
         self.hint.setText(text)
         # a greyed-out button alone reads as broken: say why, in a colour that stands out
-        self.hint.setStyleSheet(f"color:{'#F0B45A' if blocked else '#B5AA9C'}; font-size:12px;")
+        self.hint.setStyleSheet(f"color:{'#F0B45A' if blocked or self._waits else '#B5AA9C'}; font-size:12px;")
+        self.copy_btn.setText(tr('انقلها عند انتهائها') if self._waits else tr('نقل الجلسة'))
         self.copy_btn.setEnabled(ok)
         self.copy_btn.setToolTip(text if blocked else "")
 
@@ -1224,6 +1245,10 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         target_name = target.display_name if target else target_key
         source = self._by_key.get(sess.source_key)
         source_name = source.display_name if source else sess.source_name
+        if mode == "same" and getattr(self, "_waits", False):
+            self.parent().queue_move_when_idle(sess, target_key)     # the studio watches it from the tray
+            self.accept()
+            return
 
         def archive_source(res: dict, delivery: str) -> None:
             archive_old_session(sess, res, delivery)
@@ -1806,6 +1831,11 @@ class StudioWindow(QMainWindow):
         self._toast = None                       # the autopilot card on screen, if any
         self._toast_cli = ""                     # ...and the session it is about
         self._limit_snoozed: dict[str, float] = {}   # session -> when the user said Cancel to it
+        self._idle_moves: dict[str, tuple] = {}      # session -> (session, target key, since): moves
+        self._idle_checking = False                  # that wait for the session to finish answering
+        self._idle_timer = QTimer(self)
+        self._idle_timer.setInterval(IDLE_POLL_MS)
+        self._idle_timer.timeout.connect(self._check_idle_moves)
         self._waiting: dict[str, tuple[str, str]] = {}   # account -> (session, title) stopped there, not moved
         self._locked = False                     # PIN lock engaged (set again whenever the studio hides)
 
@@ -1824,6 +1854,13 @@ class StudioWindow(QMainWindow):
         self._tray: QSystemTrayIcon | None = None
         if enable_tray and QSystemTrayIcon.isSystemTrayAvailable():
             self._init_tray()
+
+        import window_badges                     # each account's name / "move" button on its own Claude window
+
+        self._badges = window_badges.WindowBadges(self, self._badge_labels, studio_core.find_profile_windows,
+                                                  on_move=self._move_from_window)
+        self._window_menu_busy = False
+        QTimer.singleShot(1500, self.set_window_badges)
 
         self.refresh_accounts(fetch_usage=False, use_disk_cache=True)
         # Auto-fetch live usage gently on startup + periodic local poll + gentle 3-min quota refresh
@@ -2057,7 +2094,14 @@ class StudioWindow(QMainWindow):
             )
             bact.triggered.connect(lambda _=False, k=best.key: self._on_focus_or_launch(k))
             self._tray_menu.addAction(bact)
-            self._tray_menu.addSeparator()
+        recent = glass.GlassMenu(self._tray_menu)
+        recent.setTitle(tr('تابع من حيث توقفت'))
+        recent.setIcon(svg_icons.svg_icon("clock", "#E9DFD2", 14))
+        recent.setToolTipsVisible(True)
+        recent.aboutToShow.connect(lambda m=recent: self._fill_recent_menu(m))
+        self._fill_recent_menu(recent)
+        self._tray_menu.addMenu(recent)
+        self._tray_menu.addSeparator()
 
         for snap in self._snapshots:
             chip, _, _ = _format_quota_chip(snap)
@@ -2088,6 +2132,114 @@ class StudioWindow(QMainWindow):
         act_quit = QAction(glass.menu_icon("power") or svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'), self._tray_menu)
         act_quit.triggered.connect(self._quit_app)
         self._tray_menu.addAction(act_quit)
+
+    def _recent_sessions(self) -> list[dict]:
+        """The newest Code sessions (title, account, project, time), as the main window last read
+        them; [] before the first read."""
+        bridge = getattr(self, "bridge", None)
+        return list(getattr(bridge, "_sessions", None) or [])
+
+    def _fill_recent_menu(self, menu) -> None:
+        """What you were working on last, and in which account: a click opens it there."""
+        menu.clear()
+        items = self._recent_sessions()
+        if not items:
+            empty = menu.addAction(tr('لا جلسات Code حديثة'))
+            empty.setEnabled(False)
+            return
+        by_key = {s.key: s for s in self._snapshots}
+        for n, item in enumerate(items):
+            snap = by_key.get(item.get("key"))
+            label = f"{_elide_text(item.get('title'), 38)}  ·  {item.get('account', '')}"
+            act = menu.addAction(_account_icon(snap, glass.MENU_ICON) if snap else QIcon(), label)
+            project = Path(str(item.get("project") or "")).name
+            act.setToolTip("  ·  ".join(x for x in (item.get("title", ""), item.get("account", ""), project,
+                                                    item.get("when", "")) if x))
+            if n == 0:                                   # the one you were on last
+                font = act.font()
+                font.setBold(True)
+                act.setFont(font)
+            act.triggered.connect(lambda _=False, k=item.get("key"), c=item.get("cli"): self._open_recent(k, c))
+        menu.addSeparator()
+        more = menu.addAction(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('نقل الجلسات'))
+        more.triggered.connect(self._on_open_relay)
+
+    def _open_recent(self, key: str, cli: str) -> None:
+        """Open a session in the account it is in (starting that account if it is closed)."""
+        if not key or not cli or not self._ensure_unlocked():
+            return
+        try:
+            studio_core.open_session_in_account(key, cli)
+        except (OSError, RuntimeError, ValueError):
+            self._on_focus_or_launch(key)
+
+    # --- recent activity: what you worked on last, and where --- #
+    def _show_recent_activity(self) -> None:
+        """The "recent activity" button: read the sessions fresh (off the UI thread), then list them;
+        a click opens that conversation inside its own account."""
+        import studio_features
+        from PySide6.QtGui import QCursor
+
+        if getattr(self, "_activity_busy", False):
+            return
+        self._activity_busy = True
+        pos = QCursor.pos()
+        job = _Job(self)
+
+        def work() -> list:
+            return studio_features.recent_activity(studio_core.list_code_sessions(), studio_core.running_sessions(),
+                                                   studio_features.RECENT_ACTIVITY_MAX)
+
+        def finish(found) -> None:
+            self._activity_busy = False
+            self._recent_activity_menu(found if isinstance(found, list) else [], pos)
+            job.deleteLater()
+
+        job.done.connect(finish)
+        job.failed.connect(lambda _msg: finish([]))
+        job.start(work)
+
+    def _recent_activity_menu(self, found: list, pos) -> None:
+        """The newest sessions first; older ones behind "Show more", a few at a time."""
+        import studio_features
+
+        menu = glass.GlassMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self._activity_menu = menu
+        menu.header(tr('آخر نشاط'), tr('اضغط لتفتحها في حسابها'))
+        if not found:
+            empty = menu.addAction(tr('لا جلسات Code حديثة'))
+            empty.setEnabled(False)
+        by_key = {s.key: s for s in self._snapshots}
+        first, rest = found[:studio_features.RECENT_ACTIVITY], found[studio_features.RECENT_ACTIVITY:]
+        self._add_activity_items(menu, first, by_key, bold_first=True)
+        holder = menu
+        while rest:                                      # each "more" opens the next few beside it
+            chunk, rest = rest[:studio_features.RECENT_MORE], rest[studio_features.RECENT_MORE:]
+            holder = holder.addMenu(svg_icons.svg_icon("more", glass.INK, 14), tr('عرض المزيد ({0})', len(chunk)))
+            holder.setToolTipsVisible(True)
+            self._add_activity_items(holder, chunk, by_key)
+        menu.setToolTipsVisible(True)
+        menu.addSeparator()
+        menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('نقل الجلسات…'), lambda: self._on_open_relay())
+        menu.popup(pos)
+
+    def _add_activity_items(self, menu, items: list, by_key: dict, *, bold_first: bool = False) -> None:
+        import studio_features
+
+        for n, (sess, state) in enumerate(items):
+            snap = by_key.get(sess.source_key)
+            account = snap.display_name if snap else sess.source_name
+            when = tr('تعمل الآن') if state == "busy" else studio_features.since_text(sess.sort_ts)
+            label = "  ·  ".join(x for x in (_elide_text(sess.title, 40), account, when) if x)
+            act = menu.addAction(_account_icon(snap, glass.MENU_ICON) if snap else QIcon(), label)
+            project = Path(str(sess.cwd or "")).name
+            act.setToolTip("  ·  ".join(x for x in (sess.title, account, project, sess.last_activity) if x))
+            if bold_first and n == 0:                    # the one you were on last
+                font = act.font()
+                font.setBold(True)
+                act.setFont(font)
+            act.triggered.connect(lambda _=False, k=sess.source_key, c=sess.cli_session_id: self._open_recent(k, c))
 
     # --- shared session library --- #
     _shared_synced = Signal(object)
@@ -2277,6 +2429,16 @@ class StudioWindow(QMainWindow):
         return True
 
     # --- autopilot --- #
+    def _relay_choices(self, source_key: str) -> list[tuple]:
+        """(key, label, icon) for every account the card can send a session to."""
+        out = []
+        for snap in self._snapshots:
+            if snap.key == source_key or not snap.signed_in or not studio_core.relay_target_ready(snap):
+                continue
+            chip, _, _ = _format_quota_chip(snap)
+            out.append((snap.key, snap.display_name + (f"  ·  {chip}" if chip else ""), _account_icon(snap, 16)))
+        return out
+
     def _offer_autopilot(self, sess, target, *, countdown: bool, stopped: bool = True, title: str = "") -> None:
         import studio_extras
         import studio_features
@@ -2287,24 +2449,45 @@ class StudioWindow(QMainWindow):
         src_name = source.display_name if source else sess.source_name
         seconds = studio_features.autopilot_countdown() if countdown else 0
         title = title or (tr('وصل للحد') if stopped else tr('نقل الجلسة'))
+        whole = saved_relay_mode()[0] == "same"
+        try:
+            busy = whole and bool(studio_core.busy_where(studio_core.session_runs(sess.cli_session_id)))
+        except Exception:  # noqa: BLE001 - only picks the button's words
+            busy = False
+        if busy:
+            action = tr('انقلها عند انتهائها')       # the same session cannot move while it answers
+        else:
+            action = tr('انقلها الآن') if countdown else tr('انقل وأكمل')
         # a stopped session left where it is comes back when its account renews (_announce_quota_changes)
         toast = studio_extras.AutopilotToast(
-            title, sess.title, src_name, target.display_name,
-            tr('انقلها الآن') if countdown else tr('انقل وأكمل'),
-            seconds=seconds, dismiss=tr('انتظر التجديد') if stopped else tr('ليس الآن'))
-        toast.accepted.connect(lambda: self._run_autopilot(sess, target.key))
+            title, sess.title, src_name, target.display_name, action,
+            seconds=seconds, dismiss=tr('انتظر التجديد') if stopped else tr('ليس الآن'),
+            target_key=target.key, choices=self._relay_choices(sess.source_key))
+        toast.accepted.connect(lambda key: self._run_autopilot(sess, key or target.key))
         toast.dismissed.connect(lambda: self._limit_snoozed.__setitem__(sess.cli_session_id, time.time()))
         toast.destroyed.connect(lambda *_: setattr(self, "_toast", None))
         self._toast = toast
         self._toast_cli = sess.cli_session_id
         toast.popup()
 
-    def _run_autopilot(self, sess, target_key: str) -> None:
-        """Compact relay in the background, then the target account opens it (no restart)."""
+    def _run_autopilot(self, sess, target_key: str, mode: tuple | None = None) -> None:
+        """Move in the background the way the relay window is set to: the same session in full
+        (nothing copied; it waits if the session is answering right now) or a compact summary.
+        The target account then opens it (no restart)."""
         import studio_features
 
         if self._autopilot_busy:
             return
+        mode = mode or saved_relay_mode()
+        whole = mode[0] == "same"
+        if whole:
+            try:
+                answering = studio_core.busy_where(studio_core.session_runs(sess.cli_session_id))
+            except Exception:  # noqa: BLE001 - resume_in_account checks again
+                answering = ""
+            if answering:
+                self._move_when_idle(sess, target_key, answering)
+                return
         self._autopilot_busy = True
         target = next((s for s in self._snapshots if s.key == target_key), None)
         name = target.display_name if target else target_key
@@ -2314,8 +2497,14 @@ class StudioWindow(QMainWindow):
         self._autopilot_job = job
 
         def work() -> dict:
+            if whole:
+                found = studio_core.resume_in_account(sess, target_key)
+                res = {"status": "same", "delivery": found.get("status"), "source_open": found.get("source_open")}
+                archive_old_session(sess, res, str(res["delivery"]))
+                return res
             res = studio_core.compact_relay_code_session(
-                sess, target_key, detail=studio_features.relay_detail(), write_entry=False)
+                sess, target_key, model_override=mode[1], effort_override=mode[2],
+                detail=studio_features.relay_detail(), write_entry=False)
             if res.get("status") in ("copied", "already_exists") and res.get("cli"):
                 res["delivery"] = studio_core.deliver_session(
                     target_key, str(res["cli"]), lambda: studio_core.write_relay_entry(res))
@@ -2325,7 +2514,7 @@ class StudioWindow(QMainWindow):
         def done(result) -> None:
             self._autopilot_busy = False
             status = result.get("status") if isinstance(result, dict) else ""
-            if status not in ("copied", "already_exists"):
+            if status not in ("copied", "already_exists", "same"):
                 self._notify(tr('تعذر النقل'), tr('هذه الجلسة محذوفة في الحساب الهدف.'), None)
                 return
             for key, (cli, _title) in list(self._waiting.items()):
@@ -2342,6 +2531,9 @@ class StudioWindow(QMainWindow):
                 body = tr('لم يفتحها {0} تلقائياً. في تبويب Code عنده، استخدم زر استيراد جلسات Claude Code (Import … CLI sessions).', name)
             else:
                 body = tr('الجلسة مفتوحة الآن هناك. اكتب «أكمل» لتتابع.')
+            if whole and result.get("source_open") and delivery != "not_opened" \
+                    and result.get("archive") not in ("done", "restart"):
+                body += "\n" + tr('ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.', src_name, name)
             note = finish_archive(self, sess, target_key, result, src_name)
             if note:
                 body += "\n" + note
@@ -2351,6 +2543,68 @@ class StudioWindow(QMainWindow):
         def failed(msg: str) -> None:
             self._autopilot_busy = False
             self._notify(tr('تعذر النقل'), msg, ("relay", sess.cli_session_id, target_key))
+
+        job.done.connect(done)
+        job.failed.connect(failed)
+        job.start(work)
+
+    # --- a move that waits for the session to finish answering --- #
+    def queue_move_when_idle(self, sess, target_key: str) -> None:
+        """The relay window's «move when it finishes»: the same session, moved once it stops answering."""
+        where = ""
+        try:
+            where = studio_core.busy_where(studio_core.session_runs(sess.cli_session_id))
+        except Exception:  # noqa: BLE001
+            pass
+        if where:
+            self._move_when_idle(sess, target_key, where)
+        else:
+            self._run_autopilot(sess, target_key, ("same", None, None))
+
+    def _move_when_idle(self, sess, target_key: str, where: str) -> None:
+        self._idle_moves[sess.cli_session_id] = (sess, target_key, time.time())
+        target = next((s for s in self._snapshots if s.key == target_key), None)
+        name = target.display_name if target else target_key
+        self._notify(tr('بانتظار انتهاء الجلسة'),
+                     tr('«{0}» تعمل الآن في {1}. ستنتقل إلى {2} كاملة وحدها حين تنتهي من ردّها.', sess.title, where, name),
+                     None)
+        if not self._idle_timer.isActive():
+            self._idle_timer.start()
+
+    def _check_idle_moves(self) -> None:
+        if self._idle_checking or not self._idle_moves:
+            if not self._idle_moves:
+                self._idle_timer.stop()
+            return
+        self._idle_checking = True
+        clis = list(self._idle_moves)
+        job = _Job(self)
+
+        def work() -> dict:
+            runs = studio_core.running_sessions()          # one read of the registry for all of them
+            return {cli: bool(studio_core.busy_where(runs.get(cli, []))) for cli in clis}
+
+        def done(busy: dict) -> None:
+            self._idle_checking = False
+            now = time.time()
+            for cli, answering in busy.items():
+                entry = self._idle_moves.get(cli)
+                if entry is None:
+                    continue
+                sess, key, since = entry
+                if not answering and not self._autopilot_busy:
+                    self._idle_moves.pop(cli, None)
+                    self._run_autopilot(sess, key, ("same", None, None))
+                elif answering and now - since > IDLE_WAIT_SECONDS:
+                    self._idle_moves.pop(cli, None)
+                    self._notify(tr('أُلغي النقل المنتظر'),
+                                 tr('«{0}» ما زالت تعمل بعد ساعات. انقلها بنفسك حين تنتهي.', sess.title),
+                                 ("relay", cli, key))
+            if not self._idle_moves:
+                self._idle_timer.stop()
+
+        def failed(_msg: str) -> None:
+            self._idle_checking = False
 
         job.done.connect(done)
         job.failed.connect(failed)
@@ -2494,15 +2748,30 @@ class StudioWindow(QMainWindow):
             warmup_dialog.WarmupDialog(self._snapshots, self).exec()
 
     def _warmup_tick(self) -> None:
-        """Backup for the Task Scheduler task: warms the due slot if the task did not (one run per slot)."""
+        """Every minute: the scheduled slot if the Task Scheduler task did not warm it (one run per
+        slot), and auto mode: an account whose 5-hour window ended a minute ago sends its message."""
         import warmup
 
+        snaps = list(self._snapshots)
         try:
             due = warmup.is_due()
+            auto = not getattr(self, "_auto_warming", False) and bool(warmup.auto_targets(snaps))
         except Exception:  # noqa: BLE001 - a broken pref must never disturb the window
             return
         if due:
             threading.Thread(target=warmup.run_if_due, daemon=True).start()
+        if auto:
+            self._auto_warming = True
+
+            def run() -> None:
+                try:
+                    warmup.run_auto_if_due(snaps=snaps)
+                except Exception:  # noqa: BLE001 - a broken run must never reach the window; the next tick tries again
+                    pass
+                finally:
+                    self._auto_warming = False
+
+            threading.Thread(target=run, daemon=True).start()
 
     def _on_open_modes(self) -> None:
         import studio_extras
@@ -2667,8 +2936,117 @@ class StudioWindow(QMainWindow):
         if not self.isVisible() or self.isMinimized():
             winproc.trim_working_set()
 
+    def _badge_labels(self) -> dict:
+        """{window key: (name, colour)} for the name tags on the Claude windows (window_badges)."""
+        return {(studio_core.MAIN_KEY if s.is_main else s.key): (s.display_name, s.color_hex)
+                for s in getattr(self, "_snapshots", None) or []}
+
+    def refresh_taskbar_icons(self) -> None:
+        """Rebuild every open account's taskbar icon (its letters were switched on or off)."""
+        for snap in self._snapshots:
+            if not snap.is_main:
+                studio_core.stamp_open_account_windows(snap.key)
+
+    def set_window_badges(self, *_on) -> None:
+        """Show what the settings ask for on the Claude windows: the name, the move button, both."""
+        import window_badges
+
+        badges = getattr(self, "_badges", None)
+        if badges is not None and not self._quitting:
+            badges.configure(names=bool(studio_core.get_studio_pref(window_badges.PREF, False)),
+                             move=bool(studio_core.get_studio_pref(window_badges.MOVE_PREF, True)))
+
+    # --- the "move" button on a Claude window --- #
+    def _move_from_window(self, window_key: str, pos) -> None:
+        """The move button on an account's Claude window: find the session it is on (off the UI
+        thread: it reads every profile), then open the menu of accounts to continue it in."""
+        import studio_features
+
+        snap = next((s for s in self._snapshots
+                     if (studio_core.MAIN_KEY if s.is_main else s.key) == window_key), None)
+        if snap is None or self._window_menu_busy:
+            return
+        self._window_menu_busy = True
+        job = _Job(self)
+
+        def work() -> list:
+            return studio_features.window_sessions(studio_core.list_code_sessions(),
+                                                   studio_core.running_sessions(), snap.key, window_key)[:7]
+
+        def done(found) -> None:
+            self._window_menu_busy = False
+            self._show_window_move_menu(snap, found, pos)
+            job.deleteLater()
+
+        def failed(_msg: str) -> None:
+            self._window_menu_busy = False
+            self._show_window_move_menu(snap, [], pos)
+            job.deleteLater()
+
+        job.done.connect(done)
+        job.failed.connect(failed)
+        job.start(work)
+
+    def _move_targets(self, source_key: str) -> list:
+        """The accounts a session can go on in, in the cards' order (studio_features.use_first_order)."""
+        import studio_features
+
+        ready = [s for s in self._snapshots
+                 if s.key != source_key and s.signed_in and studio_core.relay_target_ready(s)]
+        return studio_features.use_first_order(ready) if ready else []
+
+    def _show_window_move_menu(self, snap, found: list, pos) -> None:
+        menu = glass.GlassMenu()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self._window_menu = menu                     # a parentless menu must stay referenced while open
+        sess, busy = found[0] if found else (None, False)
+        if sess is None:
+            menu.header(snap.display_name, tr('لا جلسات Code'), snap.color_hex)
+            menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('نقل الجلسات…'),
+                           lambda: self._on_open_relay())
+            menu.popup(pos)
+            return
+        menu.header(_elide_text(sess.title, 34), tr('تعمل الآن') if busy else snap.display_name, snap.color_hex)
+        note = menu.addAction(tr('ستنتقل عند انتهاء ردّها، كاملة كما هي') if busy
+                              else tr('انقلها كاملة كما هي وأكمل عليها في:'))
+        note.setEnabled(False)
+        targets = self._move_targets(snap.key)
+        best = studio_core.pick_best_account(targets)
+        for target in targets:
+            pct = {lbl: float(p) for lbl, p, _ in target.rows}
+            worst, lbl, reset = studio_core.account_bottleneck(target)
+            usage = "  ·  ".join(f"{w} {pct[w]:.0f}%" if w in pct else f"{w} —" for w in ("5h", "7d"))
+            label = f"{target.display_name}    {usage}"
+            full = worst >= 95
+            if full:
+                label += "  ·  " + tr('ممتلئ، يتجدد {0}', studio_widgets.humanize_reset_ar(reset) if reset
+                                      else tr('قريباً'))
+            act = menu.addAction(_account_icon(target, glass.MENU_ICON), label)
+            act.setEnabled(not full)
+            if best is not None and target.key == best.key:
+                font = act.font()
+                font.setBold(True)
+                act.setFont(font)
+                act.setToolTip(tr('الأنسب الآن: فيه أكبر رصيد متاح'))
+            act.triggered.connect(lambda _=False, s=sess, k=target.key: self._run_autopilot(s, k, ("same", None, None)))
+        if not targets:
+            none = menu.addAction(tr('لا يوجد حساب آخر جاهز للنقل'))
+            none.setEnabled(False)
+        others = found[1:]
+        menu.addSeparator()
+        if others:
+            sub = menu.addMenu(tr('جلسة أخرى من هذا الحساب'))
+            for other, other_busy in others:
+                item = sub.addAction(_elide_text(other.title, 40) + (f"  ·  {tr('تعمل الآن')}" if other_busy else ""))
+                item.triggered.connect(lambda _=False, c=other.cli_session_id: self._on_open_relay(session_cli=c))
+        menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('خيارات النقل…'),
+                       lambda c=sess.cli_session_id: self._on_open_relay(session_cli=c))
+        menu.popup(pos)
+
     def _quit_app(self) -> None:
         self._quitting = True
+        if getattr(self, "_badges", None) is not None:
+            self._badges.stop()
         self._release_hotkeys()
         self.floating.close()
         if self._tray:
@@ -2972,7 +3350,7 @@ class StudioWindow(QMainWindow):
             self,
             tr('حذف الحساب «{0}»؟', key),
             tr('يُحذف مجلد هذا الحساب المعزول من الجهاز: تسجيل الدخول والإعدادات والمحادثات المحفوظة فيه. '
-               'لا يمكن التراجع. حسابك الرئيسي لا يتأثر.'),
+               'لا يمكن التراجع. تبقى توكنز Claude Code الخاصة به في جدول التوكنز باسمه، وحسابك الرئيسي لا يتأثر.'),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
             action=tr('حذف الحساب'), danger=True,

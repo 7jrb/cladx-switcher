@@ -71,7 +71,7 @@ Rectangle {
             NumberAnimation { target: headerRise; property: "y"; to: 0; duration: Theme.intro; easing.type: Easing.OutCubic }
         }
         // narrow windows: secondary actions collapse to icon tiles so the title never gets covered
-        readonly property bool compact: width < 1290
+        readonly property bool compact: width < 1420
         Frame { anchors.fill: parent; fit: "unit"; name: "header" }
         Image {
             id: emblem
@@ -103,6 +103,8 @@ Rectangle {
                           onClicked: studio.palette() }
             GlassButton { icon: "sliders"; text: header.compact ? "" : root.t("أدوات"); tip: header.compact ? root.t("أدوات") : ""; square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toolsMenu() }
             GlassButton { icon: "layers"; text: header.compact ? "" : root.t("الشريط العائم"); tip: header.compact ? root.t("الشريط العائم") : ""; square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toggleFloating() }
+            GlassButton { icon: "clock"; text: header.compact ? "" : root.t("آخر نشاط"); tip: header.compact ? root.t("آخر نشاط") : root.t("الجلسات التي اشتغلت عليها مؤخراً، واضغط واحدة لتفتحها في حسابها")
+                          square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.recentActivity() }
             GlassButton { icon: "relay"; text: root.t("نقل الجلسات"); height: 44; onClicked: studio.openRelay() }
             GlassButton { icon: "refresh"; text: header.compact ? "" : root.t("تحديث الاستهلاك"); tip: header.compact ? root.t("تحديث الاستهلاك") : ""
                           square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; spinning: studio.refreshing
@@ -224,8 +226,8 @@ Rectangle {
                         Behavior on color { ColorAnimation { duration: Theme.fast } }
                         readonly property bool dragging: chipArea.drag.active
                         onDraggingChanged: {
-                            if (dragging) { studio.hideTip(); dragProxy.Drag.active = true }
-                            else { dragProxy.Drag.drop(); dragProxy.Drag.active = false }
+                            if (dragging) { studio.hideTip(); studio.setDragging(true); dragProxy.Drag.active = true }
+                            else { dragProxy.Drag.drop(); dragProxy.Drag.active = false; studio.setDragging(false) }
                         }
                         Rectangle { id: chipDot; width: 8; height: 8; radius: 4; color: chip.modelData.color
                                     anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter } }

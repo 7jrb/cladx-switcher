@@ -130,6 +130,30 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.auto_min.setChecked(bool(studio_core.get_studio_pref("auto_minimize_others", True)))
         self.auto_min.toggled.connect(self._on_auto_min)
         grid.addWidget(self.auto_min, row, 0, 1, 2); row += 1
+        self.use_first = self._pref_check(
+            tr('رتّب البطاقات: الأولى بالاستخدام أولاً'), feats.ORDER_PREF, True,
+            after=lambda: getattr(self._win, "_snapshots", None) and getattr(self._win, "_render_cards", lambda: None)(),
+            tip=tr('في الأعلى الحساب الذي فيه رصيد يتجدد قريباً (يضيع إن لم تستخدمه)، والممتلئة في الأسفل. '
+                   'يتغيّر الترتيب مع تحديث الاستهلاك فقط، واختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.'))
+        grid.addWidget(self.use_first, row, 0, 1, 2); row += 1
+        self.taskbar_badges = self._pref_check(
+            tr('اختصار اسم الحساب على أيقونته في شريط المهام'), studio_core.TASKBAR_BADGE_PREF, False,
+            after=lambda: getattr(self._win, "refresh_taskbar_icons", lambda: None)(),
+            tip=tr('حرفان من اسم كل حساب على أيقونته (مثل NM لـ Nitax more)، فتعرف كل نافذة من شريط المهام. يتغيّران مع اسم الحساب.'))
+        grid.addWidget(self.taskbar_badges, row, 0, 1, 2); row += 1
+        import window_badges
+
+        self.name_tags = self._pref_check(
+            tr('اسم الحساب على نافذة Claude الخاصة به'), window_badges.PREF, False,
+            after=lambda: getattr(self._win, "set_window_badges", lambda: None)(),
+            tip=tr('شارة صغيرة بلون الحساب واسمه أعلى كل نافذة، فلا تخلط بين النوافذ المفتوحة.'))
+        grid.addWidget(self.name_tags, row, 0, 1, 2); row += 1
+        self.move_button = self._pref_check(
+            tr('زر «نقل» على نافذة Claude لكل حساب'), window_badges.MOVE_PREF, True,
+            after=lambda: getattr(self._win, "set_window_badges", lambda: None)(),
+            tip=tr('ضغطة عليه تعرض الحسابات الأخرى باستهلاك الـ 5 ساعات والأسبوعي، '
+                   'وتختار واحداً فتنتقل الجلسة كاملة كما هي وتكمل عليها هناك.'))
+        grid.addWidget(self.move_button, row, 0, 1, 2); row += 1
 
         import updates
 
@@ -204,6 +228,8 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         saved = studio_core.get_studio_pref("relay_mode", 0)
         self.relay_mode.setCurrentIndex(saved if isinstance(saved, int) and 0 <= saved < self.relay_mode.count() else 0)
         self.relay_mode.currentIndexChanged.connect(lambda i: studio_core.set_studio_pref("relay_mode", int(i)))
+        self.relay_mode.setToolTip(tr('يسري على نافذة النقل والطيار الآلي وبطاقة الإشعار والسحب إلى بطاقة. '
+                                      'الجلسة نفسها كاملة تنتظر حتى تنتهي الجلسة من ردّها إن كانت تعمل.'))
         grid.addWidget(self.relay_mode, row, 1); row += 1
         grid.addWidget(QLabel(tr('حجم الملخص')), row, 0)
         self.detail = QComboBox()

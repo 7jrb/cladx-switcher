@@ -167,9 +167,20 @@ def _icon_cache_path(key: str) -> Path:
     return taskbar_tagger.profile_icon_path(key)
 
 
-def _unlink_icon_cache(key: str) -> None:
+def _icon_versions(key: str) -> list[Path]:
+    """Every .ico this account has had: the old fixed name and each look (profile_icon_path)."""
+    base = _icon_cache_path(key)
     try:
-        _icon_cache_path(key).unlink(missing_ok=True)
+        return [base] + sorted(base.parent.glob(f"{taskbar_tagger._safe_name(key)}.*.ico"))
+    except OSError:
+        return [base]
+
+
+def _unlink_icon_cache(key: str, keep: Path | None = None) -> None:
+    try:
+        for old in _icon_versions(key):
+            if old != keep:
+                old.unlink(missing_ok=True)
         for old in _icon_cache_path(key).parent.glob(f"{taskbar_tagger._safe_name(key)}_badge_*.png"):
             old.unlink(missing_ok=True)
     except OSError:
@@ -249,19 +260,32 @@ def _theme_art_mtime(theme: str) -> float:
         return 0.0
 
 
+TASKBAR_BADGE_PREF = "taskbar_badges"
+
+
+def profile_badge_text(key: str) -> str:
+    """The letters on the account's taskbar icon (from its name, see taskbar_tagger.badge_text);
+    "" when they are switched off."""
+    if not get_studio_pref(TASKBAR_BADGE_PREF, False):
+        return ""
+    return taskbar_tagger.badge_text(effective_display_name(key, get_profile_alias(key)))
+
+
 def ensure_profile_icon(key: str) -> Path:
-    """The account's taskbar .ico (its own picture, else its themed Claude tile); rebuilt when
-    missing or older than that artwork."""
-    icon = _icon_cache_path(key)
+    """The account's taskbar .ico (its own picture, else its themed Claude tile). Each look has
+    its own file name (taskbar_tagger.profile_icon_path), built once; older looks are removed."""
     theme = get_profile_theme(key)
     own = profile_picture(key)
     try:
         art_mtime = own.stat().st_mtime if own else _theme_art_mtime(theme)
-        stale = not icon.is_file() or icon.stat().st_mtime < art_mtime
     except OSError:
-        stale = True
-    if stale:
-        taskbar_tagger.generate_profile_icon(key, get_profile_color(key), icon, theme=theme, art=own)
+        art_mtime = 0.0
+    badge = profile_badge_text(key)
+    look = hashlib.sha1(f"{theme}|{'own' if own else 'theme'}|{art_mtime:.3f}|{badge}".encode("utf-8")).hexdigest()[:8]
+    icon = taskbar_tagger.profile_icon_path(key, look)
+    if not icon.is_file():
+        taskbar_tagger.generate_profile_icon(key, get_profile_color(key), icon, theme=theme, art=own, badge=badge)
+        _unlink_icon_cache(key, keep=icon)
     return icon
 
 
@@ -370,6 +394,8 @@ def set_profile_alias(key: str, alias: str) -> str:
             aliases.pop(key, None)
 
     _mutate_studio_meta(_apply)
+    if key != MAIN_KEY:
+        stamp_open_account_windows(key)        # the letters on its taskbar icon follow the name
     return clean
 
 
@@ -434,6 +460,9 @@ def _cleanup_profile_meta(key: str) -> None:
             warm["accounts"] = [k for k in warm.get("accounts") or [] if k != key]
             if isinstance(warm.get("times"), dict):
                 warm["times"].pop(key, None)
+        auto = _warmup_auto_state(meta)
+        if auto is not None:
+            auto.pop(key, None)
 
     _mutate_studio_meta(_apply)
     _unlink_icon_cache(key)
@@ -1309,11 +1338,11 @@ def _stamp_open_windows(key: str, windows: dict[str, list[int]] | None = None) -
     color = get_profile_color(key)
     relaunch = _relaunch_cmd_for_profile(key)
     try:
-        ensure_profile_icon(key)
+        icon = ensure_profile_icon(key)
     except Exception:
-        pass
+        icon = None
     for hwnd in hwnds:
-        taskbar_tagger.stamp_window_identity(hwnd, key, color, relaunch)
+        taskbar_tagger.stamp_window_identity(hwnd, key, color, relaunch, icon_path=icon)
     ensure_profile_shortcut(key)
 
 
@@ -1601,8 +1630,10 @@ def ensure_profile_shortcut(key: str) -> Path | None:
         if lnk.is_file() and lnk.stat().st_mtime >= icon.stat().st_mtime:
             return lnk
         target, args = engine._launcher_invocation(key, app=engine.CLAUDE)
-        return _write_shortcut(lnk, target, args, str(engine.PROJECT_DIR), str(icon),
-                               taskbar_tagger.aumid_for_profile(key))
+        written = _write_shortcut(lnk, target, args, str(engine.PROJECT_DIR), str(icon),
+                                  taskbar_tagger.aumid_for_profile(key))
+        taskbar_tagger.refresh_shell_icons()           # the taskbar button takes its icon from here
+        return written
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
@@ -1823,6 +1854,9 @@ def _rekey_account_links(old: str, new: str) -> None:
             times = warm.get("times")
             if isinstance(times, dict) and old in times:
                 times[new] = times.pop(old)
+        auto = _warmup_auto_state(meta)
+        if auto is not None and old in auto:
+            auto[new] = auto.pop(old)
 
     _mutate_studio_meta(_apply)
 
@@ -1832,6 +1866,13 @@ def _warmup_prefs(meta: dict) -> dict | None:
     prefs = meta.get("prefs")
     warm = prefs.get("warmup") if isinstance(prefs, dict) else None
     return warm if isinstance(warm, dict) else None
+
+
+def _warmup_auto_state(meta: dict) -> dict | None:
+    """The warm-up auto mode's per-account state (prefs "warmup_auto"), when there is one."""
+    prefs = meta.get("prefs")
+    auto = prefs.get("warmup_auto") if isinstance(prefs, dict) else None
+    return auto if isinstance(auto, dict) else None
 
 
 def safe_rename_profile(old: str, new: str) -> None:
@@ -1862,12 +1903,45 @@ def safe_rename_profile(old: str, new: str) -> None:
         set_profile_alias(new, alias)
 
 
+REMOVED_ACCOUNTS = "removed_accounts"   # studio meta: deleted accounts whose Claude Code tokens still count
+
+
+def removed_accounts() -> dict:
+    """{key: {"name", "sessions": [cliSessionId, ...], "at"}} of accounts deleted here, for the token table."""
+    data = load_studio_meta().get(REMOVED_ACCOUNTS)
+    return {k: v for k, v in data.items() if isinstance(v, dict)} if isinstance(data, dict) else {}
+
+
+def _remember_removed_account(name: str) -> None:
+    """Before an account's folder is deleted: the Claude Code sessions it started. Their transcripts
+    stay in ~/.claude/projects, but the list that says whose they are lives in that folder, so without
+    this the account's tokens would fall to "terminal, no account". Session ids and the name only."""
+    import token_usage                      # imported here: token_usage imports this module
+
+    sessions = list_code_sessions(include_archived=True)
+    mine = {cli for cli, key in token_usage.owners(sessions).items() if key == name}
+    if not mine:
+        return
+    shown = next((s.source_name for s in sessions if s.source_key == name), name)
+
+    def _apply(meta: dict) -> None:
+        bucket = meta.get(REMOVED_ACCOUNTS) if isinstance(meta.get(REMOVED_ACCOUNTS), dict) else {}
+        old = bucket.get(name) if isinstance(bucket.get(name), dict) else {}
+        before = {x for x in old.get("sessions") or [] if isinstance(x, str)}
+        bucket[name] = {"name": shown, "sessions": sorted(before | mine),
+                        "at": datetime.now().isoformat(timespec="seconds")}
+        meta[REMOVED_ACCOUNTS] = bucket
+
+    _mutate_studio_meta(_apply)
+
+
 def safe_delete_profile(name: str) -> None:
     if name == MAIN_KEY:
         raise ValueError(tr('محمي: لا يمكن حذف الحساب الرئيسي أبداً.'))
     engine.set_app(engine.CLAUDE, persist=False)
     if engine.running_profiles().get(name):
         raise RuntimeError(tr('الحساب مفتوح حالياً. أغلقه أولاً قبل الحذف.'))
+    _remember_removed_account(name)         # its tokens keep counting under its name
     engine.delete_profile(name)
     _cleanup_profile_meta(name)
     remove_profile_shortcut(name)

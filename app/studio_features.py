@@ -18,6 +18,7 @@ from pathlib import Path
 
 import engine
 import studio_core
+from i18n import tr
 
 # --- autopilot -------------------------------------------------------------- #
 AUTOPILOT_MODES = ("off", "ask", "auto")
@@ -71,11 +72,99 @@ def choose_relay_target(snapshots, source_key: str, cwd: str = "", *, ready=None
     return studio_core.pick_best_account(options) or options[0]
 
 
+# --- card order: the account to use first comes first ------------------------ #
+ORDER_PREF = "use_first_order"
+_FULL = 95.0            # an account this used is "full" (studio_ui uses the same line)
+_WEEK_LOW = 80.0        # this much of the week gone, the week is what limits it (the "ready" line of
+                        # studio_quick.today_summary): its unused 5 hours are not really lost at the reset
+
+
+def _reset_secs(iso: str, now: float | None) -> float | None:
+    import usage
+
+    return usage._reset_seconds(iso, now=now) if iso else None
+
+
+def card_rank(snap, now: float | None = None) -> tuple:
+    """Sort key for one account card ("use it first" on top):
+
+    0. room left: the window that renews soonest with unused quota first, since that quota is
+       lost at the reset if nobody uses it; a window not started yet loses nothing, so it waits;
+    1. room in the 5 hours but most of the week used (the week, not the reset, limits it);
+    2. full: the one that comes back first;
+    3. signed out, or no usage read yet.
+    """
+    if not snap.signed_in or not snap.rows:
+        return (3, 0.0, 0.0)
+    worst = max(float(p) for _, p, _ in snap.rows)
+    if worst >= _FULL:
+        back = [s for lbl, p, iso in snap.rows if float(p) >= _FULL and (s := _reset_secs(iso, now)) is not None]
+        return (2, max(back) if back else float("inf"), worst)
+    week = next((float(p) for lbl, p, _ in snap.rows if lbl == "7d"), 0.0)
+    if week >= _WEEK_LOW:
+        return (1, worst, 0.0)
+    started = [s for lbl, p, iso in snap.rows if float(p) > 0 and (s := _reset_secs(iso, now)) is not None and s > 0]
+    return (0, min(started) if started else float("inf"), worst)
+
+
+def use_first_order(snapshots, now: float | None = None) -> list:
+    """The accounts in the order to use them (card_rank); ties keep their usual order."""
+    return sorted(snapshots, key=lambda s: card_rank(s, now))
+
+
 def latest_session(sessions):
     """The Code session touched most recently (the one the user was working on)."""
     live = [s for s in sessions if not getattr(s, "is_archived", False)]
     return max(live, key=lambda s: float(s.sort_ts or 0), default=None)
 
+
+def window_sessions(sessions, runs: dict, source_key: str, run_key: str) -> list[tuple[object, bool]]:
+    """(session, answering now) for one account's Claude window, the one it most likely shows
+    first: answering right now, then open in that account, then the newest. `runs` is
+    studio_core.running_sessions(); `run_key` the account's key there (MAIN_KEY for the main one)."""
+    def where(sess) -> tuple[bool, bool]:
+        mine = [r for r in runs.get(sess.cli_session_id, ()) if r.key == run_key]
+        return any(r.busy for r in mine), bool(mine)
+
+    own = [s for s in sessions if s.source_key == source_key]
+    ranked = sorted(own, key=lambda s: (*(not x for x in where(s)), -float(s.sort_ts or 0)))
+    return [(s, where(s)[0]) for s in ranked]
+
+
+RECENT_ACTIVITY = 10            # sessions the "recent activity" button lists
+RECENT_MORE = 12                # behind each "show more" in that list
+RECENT_ACTIVITY_MAX = 46        # 10 + three "show more" of 12; the relay window lists every session
+
+
+def recent_activity(sessions, runs: dict, limit: int = RECENT_ACTIVITY) -> list[tuple[object, str]]:
+    """(session, "busy" | "open" | "") for the Code sessions worked on last, newest first, so you
+    find what you were doing and where. `runs` is studio_core.running_sessions()."""
+    def state(sess) -> str:
+        here = runs.get(sess.cli_session_id, ())
+        return "busy" if any(r.busy for r in here) else ("open" if here else "")
+
+    live = [s for s in sessions if s.cli_session_id and not getattr(s, "is_archived", False)]
+    live.sort(key=lambda s: float(s.sort_ts or 0), reverse=True)
+    return [(s, state(s)) for s in live[:limit]]
+
+
+def since_text(ts: float, now: float | None = None) -> str:
+    """How long ago, to the minute: "now", "5 min ago", "1 h 23 min ago", "yesterday 22:40",
+    "4 days ago" (the exact date and time are in the item's tooltip)."""
+    if not ts:
+        return ""
+    secs = max(0.0, (time.time() if now is None else now) - float(ts))
+    if secs < 60:
+        return tr('الآن')
+    if secs < 3600:
+        return tr('قبل {0} د', int(secs // 60))
+    if secs < 86400:
+        hours, mins = divmod(int(secs // 60), 60)
+        return tr('قبل {0} س {1} د', hours, mins) if mins else tr('قبل {0} س', hours)
+    days = int(secs // 86400)
+    if days == 1:
+        return tr('أمس {0}', time.strftime("%H:%M", time.localtime(float(ts))))
+    return tr('قبل {0} يوم', days)
 
 # --- project -> account ----------------------------------------------------- #
 def _norm(path: str) -> str:

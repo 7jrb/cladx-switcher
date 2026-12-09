@@ -1,13 +1,15 @@
 """Scheduled warm-up settings (logic in warmup.py).
 
-    WarmupDialog   accounts (one shared time or a time each), 12/24-hour clock, when each window
-                   renews, days, wake, message preview, Test now, Save, last results
+    WarmupDialog   fixed times or auto mode (after every 5-hour window); accounts (one shared time
+                   or a time each), 12/24-hour clock, when each window renews or each account sends
+                   next, days, wake, message preview, Test now, Save, last results
 
 Opened from the tools menu; see docs/WARMUP_INTEGRATION.md for the hooks.
 """
 from __future__ import annotations
 
 import threading
+from datetime import datetime
 
 from PySide6.QtCore import QLocale, QObject, QSize, QTime, Qt, Signal
 from PySide6.QtGui import QColor, QIcon
@@ -53,6 +55,8 @@ def code_text(code: str) -> str:
         warmup.TIMEOUT: tr('انتهت المهلة'),
         warmup.FAILED: tr('فشل'),
         warmup.SKIPPED: tr('تخطّي'),
+        warmup.LIMITED: tr('بلغ حد الاستخدام'),
+        warmup.DENIED: tr('مؤسسة الحساب أوقفت Claude Code لاشتراكه'),
     }.get(code, tr('فشل'))
 
 
@@ -80,6 +84,17 @@ def _muted(text: str) -> QLabel:
     lbl.setWordWrap(True)
     lbl.setStyleSheet(f"color:{MUTED}; font-size:12px;")
     return lbl
+
+
+def _style_chips(buttons) -> None:
+    """Toggle chips, like the account chips in Work modes."""
+    for btn in buttons:
+        on = btn.isChecked()
+        btn.setStyleSheet(
+            "border-image:none; min-width:0; padding:6px 10px; border-radius:14px; font-size:12px; font-weight:700;"
+            f"color:{'#F7E6CB' if on else MUTED};"
+            f"background:{'rgba(216,184,138,0.16)' if on else 'rgba(255,255,255,0.03)'};"
+            f"border:1px solid {'rgba(216,184,138,0.70)' if on else 'rgba(255,242,224,0.12)'};")
 
 
 def _title(text: str, size: int = 15) -> QLabel:
@@ -149,6 +164,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self._snaps = list(snapshots)
         self._workers: list[_Worker] = []
         settings = warmup.load_settings()
+        self._auto_state = warmup.auto_state()
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 14)
@@ -161,15 +177,36 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         head.setToolTip(tr('في الوقت المحدد يرسل كل حساب مختار رسالة قصيرة جداً، فتبدأ نافذة الخمس ساعات وأنت نائم وتتجدد أبكر حين تبدأ العمل.'))
         body_lay.addWidget(head)
 
+        kind_row = QHBoxLayout()
+        kind_row.setSpacing(6)
+        self.kind_buttons: dict[str, QPushButton] = {}
+        for kind, text in (("schedule", tr('مواعيد ثابتة')), ("auto", tr('تلقائي بعد كل خمس ساعات'))):
+            btn = QPushButton(text)
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setChecked(settings["mode"] == kind)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.toggled.connect(self._sync_kind)
+            kind_row.addWidget(btn)
+            self.kind_buttons[kind] = btn
+        kind_row.addStretch(1)
+        body_lay.addLayout(kind_row)
+
         self.enabled = QCheckBox(tr('تشغيل التسخين المجدول'))
         self.enabled.setChecked(settings["enabled"])
         body_lay.addWidget(self.enabled)
+        self.auto_note = _muted(tr('بعد دقيقة من انتهاء نافذة الخمس ساعات في أي حساب مختار، إن لم تكتب فيه بنفسك، '
+                                   'يرسل الحساب الرسالة فتبدأ نافذة جديدة فوراً. يعمل ما دام البرنامج مفتوحاً '
+                                   '(ولو مصغّراً بجانب الساعة)، ويلحق بما فاته حين يعود الكمبيوتر من السكون.'))
+        body_lay.addWidget(self.auto_note)
 
         clock = settings["clock"]
         self._h12 = system_uses_12h() if clock == "auto" else clock == "12"
         self._clock_touched = False
         self._time_edits: list[QTimeEdit] = []
-        time_row = QHBoxLayout()
+        self.time_box = QWidget()
+        time_row = QHBoxLayout(self.time_box)
+        time_row.setContentsMargins(0, 0, 0, 0)
         self.time_label = QLabel(tr('الوقت:'))
         time_row.addWidget(self.time_label)
         self.time = self._time_edit(settings["time"])
@@ -183,9 +220,11 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self.renew_label.setStyleSheet(f"color:{CHAMPAGNE}; font-size:12px;")
         time_row.addWidget(self.renew_label)
         time_row.addStretch(1)
-        body_lay.addLayout(time_row)
+        body_lay.addWidget(self.time_box)
 
-        days_row = QHBoxLayout()
+        self.days_box = QWidget()
+        days_row = QHBoxLayout(self.days_box)
+        days_row.setContentsMargins(0, 0, 0, 0)
         days_row.setSpacing(4)
         self.day_buttons: list[QPushButton] = []
         for code, name in zip(warmup.DAYS, day_names()):
@@ -197,7 +236,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
             btn.toggled.connect(self._style_days)
             days_row.addWidget(btn)
             self.day_buttons.append(btn)
-        body_lay.addLayout(days_row)
+        body_lay.addWidget(self.days_box)
         self._style_days()
 
         self.wake = QCheckBox(tr('أيقظ الكمبيوتر من السكون للتشغيل'))
@@ -287,7 +326,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
 
         self._fill_results(warmup.last_run())
         self._apply_clock()
-        self._sync_mode(self.per_account.isChecked())
+        self._sync_kind()
         self._update_next(settings)
 
     # --- view --- #
@@ -301,13 +340,22 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
             return QIcon()
 
     def _style_days(self, *_args) -> None:
-        for btn in self.day_buttons:
-            on = btn.isChecked()
-            btn.setStyleSheet(                       # a toggle chip, like the account chips in Work modes
-                "border-image:none; min-width:0; padding:6px 8px; border-radius:14px; font-size:12px; font-weight:700;"
-                f"color:{'#F7E6CB' if on else MUTED};"
-                f"background:{'rgba(216,184,138,0.16)' if on else 'rgba(255,255,255,0.03)'};"
-                f"border:1px solid {'rgba(216,184,138,0.70)' if on else 'rgba(255,242,224,0.12)'};")
+        _style_chips(self.day_buttons)
+
+    def _kind(self) -> str:
+        return "auto" if self.kind_buttons["auto"].isChecked() else "schedule"
+
+    def _sync_kind(self, *_args) -> None:
+        """Fixed times or auto mode: show only what the chosen one uses."""
+        _style_chips(self.kind_buttons.values())
+        if not hasattr(self, "rows"):
+            return
+        auto = self._kind() == "auto"
+        self.enabled.setText(tr('تشغيل التسخين التلقائي') if auto else tr('تشغيل التسخين المجدول'))
+        for widget in (self.time_box, self.days_box, self.wake, self.per_account):
+            widget.setVisible(not auto)
+        self.auto_note.setVisible(auto)
+        self._sync_mode(self.per_account.isChecked())
 
     def _sync_all(self, on: bool) -> None:
         for row in self.rows:
@@ -353,14 +401,29 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self._fill_results(warmup.last_run())
 
     def _sync_mode(self, per_account: bool) -> None:
-        self.spread.setVisible(per_account)
+        shown = per_account and self._kind() == "schedule"
+        self.spread.setVisible(shown)
         self.time_label.setText(tr('الوقت الافتراضي:') if per_account else tr('الوقت:'))
         for row in self.rows:
-            row.time.setVisible(per_account)
+            row.time.setVisible(shown)
         self._update_times()
+
+    def _when(self, at: datetime, now: datetime) -> str:
+        """An auto send time: 'now', a clock time today, else with its date."""
+        if at <= now:
+            return tr('الآن')
+        day = "" if at.date() == now.date() else at.strftime("%m/%d") + " "
+        return day + self._fmt(at.strftime("%H:%M"))
 
     def _update_times(self, *_args) -> None:
         if not hasattr(self, "rows"):
+            return
+        if self._kind() == "auto":                  # each chosen account: when it sends next
+            now = datetime.now()
+            for row in self.rows:
+                on = row.check.isChecked()
+                at = warmup.auto_next(row.snap, self._auto_state.get(row.snap.key), now)
+                row.renew.setText(tr('التالي: {0}', self._when(at, now)) if on else "")
             return
         shared = self._hhmm(self.time)
         per = self.per_account.isChecked()
@@ -380,9 +443,18 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
 
     def _update_preview(self, *_args) -> None:
         msg = self.message.text().strip() or warmup.DEFAULT_MESSAGE
-        self.preview.setText(tr('سيُرسَل: «{0}» مع طلب الرد بـ «{0}» فقط، بأرخص نموذج ({1}) ودون أدوات.', msg, self._model))
+        self.preview.setText(tr('سيُرسَل: «{0}» مع طلب الرد بـ «{1}» فقط، بأرخص نموذج ({2}) ودون أدوات.',
+                                msg, warmup.reply_text(msg), self._model))
 
     def _update_next(self, settings: dict) -> None:
+        if settings.get("mode") == "auto":
+            plan = warmup.auto_schedule(self._snaps, settings=settings) if settings["enabled"] else []
+            if not plan:
+                self.next_label.setText(tr('التسخين التلقائي متوقف'))
+                return
+            snap, at = plan[0]
+            self.next_label.setText(tr('التشغيل القادم: {0}', f"{self._when(at, datetime.now())} — {snap.display_name}"))
+            return
         nxt = warmup.next_due(settings=settings)
         if nxt is None:
             self.next_label.setText(tr('التسخين المجدول متوقف'))
@@ -438,6 +510,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
             message=self.message.text().strip() or warmup.DEFAULT_MESSAGE,
             per_account=self.per_account.isChecked(),
             times={row.snap.key: self._hhmm(row.time) for row in self.rows},
+            mode=self._kind(),
         )
         if self._clock_touched:
             settings["clock"] = "12" if self._h12 else "24"
@@ -486,14 +559,18 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self._busy(True, tr('جارٍ الإرسال… قد يستغرق دقيقة'))
         keys = [s.key for s in targets]
         message, model = settings["message"], settings["model"]
-        self._run(lambda: warmup.warm_up(keys, message, model=model, snaps=self._snaps),
-                  lambda _results: self._fill_results(warmup.last_run()))
+        self._run(lambda: warmup.warm_up(keys, message, model=model, snaps=self._snaps), self._after_send)
+
+    def _after_send(self, _results=None) -> None:
+        self._fill_results(warmup.last_run())
+        self._auto_state = warmup.auto_state()
+        self._update_times()
 
     def _on_save(self) -> None:
         import studio_ui
 
         settings = self.form_settings()
-        if settings["enabled"] and not settings["days"]:
+        if settings["enabled"] and settings["mode"] == "schedule" and not settings["days"]:
             studio_ui.warn(self, tr('التسخين المجدول'), tr('اختر يوماً واحداً على الأقل.'))
             return
         if settings["enabled"] and not settings["accounts"]:
@@ -502,7 +579,13 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         self._busy(True, tr('جارٍ الحفظ…'))
 
         def saved(clean: dict) -> None:
+            self._auto_state = warmup.auto_state()
+            self._update_times()
             self._update_next(clean)
+            if clean["mode"] == "auto":
+                self.status.setText(tr('حُفظ: يعمل التسخين التلقائي ما دام البرنامج مفتوحاً') if clean["enabled"]
+                                    else tr('حُفظ: التسخين متوقف'))
+                return
             self.status.setText(tr('حُفظ وسُجّلت المهمة في مجدول Windows') if clean["enabled"]
                                 else tr('حُفظ وأُزيلت المهمة المجدولة'))
 

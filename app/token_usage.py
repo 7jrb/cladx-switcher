@@ -27,6 +27,9 @@ weighting, which the 5-hour and weekly rings read directly.
 What is not here: chats in the normal Claude window (outside the Code tab) keep no token numbers on
 disk, and Claude Code sessions started from a terminal belong to no profile; they are listed apart
 as "other".
+
+A deleted account keeps its row ("removed": True, key REMOVED + its key): before its folder goes,
+studio_core notes the sessions it started (studio_core.removed_accounts()).
 """
 from __future__ import annotations
 
@@ -59,6 +62,7 @@ _FAMILY = (("fable", "claude-fable-5-2"), ("mythos", "claude-fable-5-2"), ("opus
            ("sonnet", "claude-sonnet-5-5"), ("haiku", "claude-haiku-5-5"))
 CACHE_WRITE_FACTOR = 1.25
 PERIODS = ("today", "7d", "30d", "all")
+REMOVED = "removed:"                   # report key prefix of a deleted account
 _lock = threading.Lock()
 
 
@@ -257,6 +261,13 @@ def collect(progress: Callable[[int, int], None] | None = None, cancel: Callable
         names.setdefault(s.source_key, s.source_name)
     report = {"accounts": {k: {"name": n, "days": {}} for k, n in names.items()},
               "other": {"days": {}}, "at": time.time()}
+    for key, info in studio_core.removed_accounts().items():     # deleted here: still theirs
+        ids = [x for x in info.get("sessions") or [] if isinstance(x, str) and x]
+        if not ids:
+            continue
+        report["accounts"][REMOVED + key] = {"name": str(info.get("name") or key), "days": {}, "removed": True}
+        for cli in ids:
+            by_cli[cli] = REMOVED + key       # where it started, even if a moved copy lives on elsewhere
     files = sorted(_transcripts(root)) if root.is_dir() else []     # fixed order: who counts a repeat
     seen: set[str] = set()
     with _lock:
@@ -314,7 +325,9 @@ def summary(report: dict, period: str = "all", today: date | None = None) -> dic
     rows = []
     for key, acc in report.get("accounts", {}).items():
         t = totals(acc.get("days", {}), since)
-        t.update(key=key, name=acc.get("name") or key)
+        if acc.get("removed") and not t["total"]:
+            continue                                            # a deleted account with nothing in this period
+        t.update(key=key, name=acc.get("name") or key, removed=bool(acc.get("removed")))
         rows.append(t)
     rows.sort(key=lambda r: r["cost"], reverse=True)          # who really used the most, not who cached most
     all_t = {f: sum(r[f] for r in rows) for f in (*FIELDS, "total", "answers", "cost")}

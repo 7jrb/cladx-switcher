@@ -153,6 +153,46 @@ class RenewalReminderTest(unittest.TestCase):
         self.assertEqual(win._waiting, {})
 
 
+class UseFirstOrderTest(unittest.TestCase):
+    """The cards from the screenshot of 2026-12-08, plus a fresh and a signed-out account."""
+
+    def _snaps(self):
+        return [
+            snap("fidra", 100, 59, main=True, reset5=iso_in(2.95), reset7=iso_in(126.8)),   # full, back in 3 h
+            snap("sawdax", 23, 86, reset5=iso_in(4.6), reset7=iso_in(96.8)),                # room, but the week is going
+            snap("mainmee", 100, 83, reset5=iso_in(0.1), reset7=iso_in(109.8)),             # full, back in minutes
+            snap("merteva", 14, 37, reset5=iso_in(3.0), reset7=iso_in(50)),                 # room that renews in 3 h
+            snap("fresh", 0, 10, reset7=iso_in(120)),                                       # 5 h not started
+            snap("nitax", 40, 20, reset5=iso_in(1.0), reset7=iso_in(60)),                   # room that renews in 1 h
+            snap("out", signed_in=False),
+        ]
+
+    def test_room_that_renews_soon_first_full_last(self):
+        order = [s.key for s in studio_features.use_first_order(self._snaps(), now=NOW)]
+        self.assertEqual(order, ["nitax", "merteva", "fresh", "sawdax", "mainmee", "fidra", "out"])
+
+    def test_the_real_order_is_left_alone(self):
+        snaps = self._snaps()
+        keys = [s.key for s in snaps]
+        studio_features.use_first_order(snaps, now=NOW)
+        self.assertEqual([s.key for s in snaps], keys)          # Ctrl+Alt+1…9 follow this one
+
+    def test_cards_hold_still_while_a_session_is_dragged(self):
+        win = SimpleNamespace(_snapshots=self._snaps(), _dragging=False)
+        with mock.patch.object(studio_core, "get_studio_pref", return_value=True):
+            first = [s.key for s in studio_quick.StudioQuickWindow._card_order(win)]
+            win._dragging = True
+            win._snapshots = list(reversed(win._snapshots))       # new data arrives mid-drag
+            held = [s.key for s in studio_quick.StudioQuickWindow._card_order(win)]
+        self.assertEqual(held, first)
+
+    def test_switched_off_keeps_the_usual_order(self):
+        win = SimpleNamespace(_snapshots=self._snaps(), _dragging=False)
+        with mock.patch.object(studio_core, "get_studio_pref", return_value=False):
+            got = [s.key for s in studio_quick.StudioQuickWindow._card_order(win)]
+        self.assertEqual(got, [s.key for s in self._snaps()])
+
+
 class PaletteTest(unittest.TestCase):
     def test_matching_is_any_order_and_case(self):
         cmd = command_palette.Command("Open Work", lambda: None, hint="34% 5h")

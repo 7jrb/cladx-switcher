@@ -29,7 +29,7 @@ https://github.com/7jrb/cladx-switcher/releases/latest instead of guessing.
 | Account with the most room now | `cladx best --json` |
 | Recent Claude Code sessions, numbered | `cladx sessions -n 15 --json` |
 | Tokens per account | `cladx tokens --period today\|7d\|30d\|all --json` |
-| Warm-up schedule and last results | `cladx warmup status --json` |
+| Warm-up mode (fixed times or auto), next sends and last results | `cladx warmup status --json` |
 | Shared session library state | `cladx share status --json` |
 | Which account would take which task (runs nothing) | `cladx parallel "task 1" "task 2" --dry-run --json` |
 
@@ -71,6 +71,9 @@ These change something, so confirm before you run them:
 - **Bring an account's window up:** `cladx switch <best|n|name>`.
 - **Warm up now:** `cladx warmup now` sends one short message from each chosen account and uses a
   little of its quota.
+- **Auto warm-up:** `cladx warmup auto [--accounts all]` makes each chosen account send that message
+  one minute after its 5-hour window ends, while Cladx Switcher is open; `cladx warmup unschedule`
+  turns warm-up off. Ask the user first: every send uses a little quota.
 - **Shared session library:** `cladx share on|off|sync`.
 - **Run tasks side by side:** `cladx parallel "task 1" "task 2" [--file tasks.txt] [--cwd DIR]`
   starts one `claude -p` per task, each on its own signed-in account with room (emptiest first),
