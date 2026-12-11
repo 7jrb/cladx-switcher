@@ -3326,6 +3326,112 @@ class StudioWindow(QMainWindow):
                  if s.key != source_key and s.signed_in and studio_core.relay_target_ready(s)]
         return studio_features.use_first_order(ready) if ready else []
 
+    # --- every session of an account, to another one --- #
+    def add_move_all_menu(self, menu, source_key: str) -> None:
+        """«Move all its sessions to…» with the accounts they can go to and how much each has left.
+        Main is not offered: nothing is ever written into it."""
+        targets = [t for t in self._move_targets(source_key) if not t.is_main]
+        sub = menu.addMenu(svg_icons.svg_icon("relay", "#D8B98A", 14), tr('انقل كل جلساته إلى…'))
+        sub.setToolTipsVisible(True)
+        for target in targets:
+            pct = {lbl: float(p) for lbl, p, _ in target.rows}
+            used = "  ·  ".join(f"{w} {pct[w]:.0f}%" if w in pct else f"{w} —" for w in ("5h", "7d"))
+            act = sub.addAction(_account_icon(target, glass.MENU_ICON), f"{target.display_name}    {used}")
+            act.triggered.connect(lambda _=False, k=target.key: self._on_move_all(source_key, k))
+        if not targets:
+            none = sub.addAction(tr('لا يوجد حساب آخر جاهز للنقل'))
+            none.setEnabled(False)
+
+    def _on_move_all(self, source_key: str, target_key: str) -> None:
+        """Read what would move (off the UI thread), ask once, move, then offer to undo it all."""
+        import move_all
+
+        if not self._ensure_unlocked() or getattr(self, "_move_all_busy", False):
+            return
+        self._move_all_busy = True
+        names = {s.key: s.display_name for s in self._snapshots}
+        src, dst = names.get(source_key, source_key), names.get(target_key, target_key)
+        job = _Job(self)
+
+        def planned(p) -> None:
+            self._move_all_busy = False
+            job.deleteLater()
+            why = move_all.check(p)
+            if why:
+                warn(self, tr('تعذر النقل'), why)
+                return
+            text = tr('تنتقل {0} جلسة من {1} إلى {2} كما هي: المحادثة نفسها كاملة، بنفس الموديل والجهد، '
+                      'ولا يُنسخ شيء ولا تُصرف توكنز.', len(p.movable), src, dst)
+            if source_key == studio_core.MAIN_KEY:
+                text += "\n" + tr('تبقى ظاهرة في الرئيسي أيضاً: البرنامج لا يكتب فيه أبداً.')
+            elif studio_core.archive_on_move():
+                text += "\n" + tr('القديمة تُؤرشف في {0}، فلا تظهر في حسابين.', src)
+            if p.busy:
+                text += "\n" + tr('{0} تعمل الآن: تنتقل وحدها حين تنتهي من ردّها.', len(p.busy))
+            restarts = [n for k, n in ((target_key, dst), (source_key, src))
+                        if k != studio_core.MAIN_KEY and studio_core.find_profile_windows().get(k)]
+            if restarts:
+                names = restarts[0] if len(restarts) == 1 else tr('{0} و{1}', restarts[0], restarts[1])
+                text += "\n" + tr('تُعاد نافذة {0} مرة واحدة لتقرأ القائمة الجديدة.', names)
+            box = build_brand_box(self, "question", tr('نقل كل الجلسات'), text, QMessageBox.StandardButton.NoButton)
+            go = box.addButton(tr('انقل الكل'), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(go)
+            box.exec()
+            if box.clickedButton() is go:
+                self._run_move_all(p, src, dst)
+
+        job.done.connect(planned)
+        job.failed.connect(lambda msg: (setattr(self, "_move_all_busy", False), warn(self, tr('تعذر النقل'), msg)))
+        job.start(lambda: move_all.plan(source_key, target_key))
+
+    def _run_move_all(self, p, src: str, dst: str) -> None:
+        import move_all
+
+        self._move_all_busy = True
+        job = _Job(self)
+
+        def done(res: dict) -> None:
+            self._move_all_busy = False
+            job.deleteLater()
+            for sess in p.busy:                          # each goes on there once its answer is done
+                self.queue_move_when_idle(sess, p.target_key)
+            text = tr('انتقلت {0} جلسة من {1} إلى {2}، بنفس الموديل والجهد.', len(res["moved"]), src, dst)
+            notes = {"done": tr('وأُرشفت القديمة في {0}.', src), "restart": tr('وأُرشفت القديمة في {0}.', src),
+                     "later": tr('القديمة تختفي من {0} عند إعادة تشغيل نافذته (فيه جلسة تعمل الآن).', src),
+                     "main": tr('وتبقى ظاهرة في الرئيسي: البرنامج لا يكتب فيه.')}
+            if res["archived"] in notes:
+                text += "\n" + notes[res["archived"]]
+            if res["skipped_deleted"]:
+                text += "\n" + tr('{0} لم تُنقل لأنك حذفتها من قبل في {1}.', len(res["skipped_deleted"]), dst)
+            if res["busy"]:
+                text += "\n" + tr('{0} تعمل الآن وتنتقل حين تنتهي.', len(res["busy"]))
+            box = build_brand_box(self, "info", tr('تم النقل'), text, QMessageBox.StandardButton.NoButton)
+            undo = box.addButton(tr('تراجع عن الكل'), QMessageBox.ButtonRole.ActionRole) if res["batch"] else None
+            box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
+            box.exec()
+            QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
+            if undo is not None and box.clickedButton() is undo:
+                self._undo_move_all(res["batch"], src)
+
+        job.done.connect(done)
+        job.failed.connect(lambda msg: (setattr(self, "_move_all_busy", False), warn(self, tr('تعذر النقل'), msg)))
+        job.start(lambda: move_all.run(p, archive=studio_core.archive_on_move()))
+
+    def _undo_move_all(self, batch: str, src: str) -> None:
+        import move_all
+
+        job = _Job(self)
+
+        def done(res: dict) -> None:
+            job.deleteLater()
+            notify(self, tr('تم التراجع'), tr('رجعت الجلسات إلى {0}.', src))
+            QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
+
+        job.done.connect(done)
+        job.failed.connect(lambda msg: warn(self, tr('تعذر التراجع'), msg))
+        job.start(lambda: move_all.undo_batch(batch))
+
     def _show_window_move_menu(self, snap, found: list, pos) -> None:
         menu = glass.GlassMenu()
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)

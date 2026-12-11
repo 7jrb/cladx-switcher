@@ -852,6 +852,8 @@ EN.update({
     'يوم للتجديد': 'days to renewal',
     'تاريخ الاشتراك يُقرأ عند إغلاق نافذة هذا الحساب':
         "The plan date is read once this account's window is closed",
+    'claude.ai طلب تحققاً مؤقتاً، ويُعاد قراءة تاريخ الاشتراك خلال دقائق':
+        'claude.ai asked for a brief check; the plan date is read again in a few minutes',
     'اختر في نافذته: {0} (الموديل والجهد الذي كانت تعمل به).':
         'Pick this in its window: {0} (the model and effort it was running on).',
 })
@@ -1036,4 +1038,29 @@ EN.update({    # one-click update (self_update): the Update button, its notice a
 
 EN.update({    # a quota ring whose window already renewed: no reset time
     '{0}: مستخدم {1:.0f}%': '{0}: {1:.0f}% used',
+})
+
+EN.update({    # move every session of an account to another one (move_all)
+    'انقل كل جلساته إلى…': 'Move all its sessions to…',
+    'تنتقل {0} جلسة من {1} إلى {2} كما هي: المحادثة نفسها كاملة، بنفس الموديل والجهد، ولا يُنسخ شيء ولا تُصرف توكنز.': '{0} sessions move from {1} to {2} as they are: the same full conversations, with the same model and effort. Nothing is copied and no tokens are spent.',
+    'انتقلت {0} جلسة من {1} إلى {2}، بنفس الموديل والجهد.': 'Moved {0} sessions from {1} to {2}, with the same model and effort.',
+    'نقل كل الجلسات': 'Move all sessions',
+    'انقل الكل': 'Move all',
+    'القديمة تختفي من {0} عند إعادة تشغيل نافذته (فيه جلسة تعمل الآن).': 'The old ones leave {0} when its window restarts (a session there is running now).',
+    'وتبقى ظاهرة في الرئيسي: البرنامج لا يكتب فيه.': 'They stay listed in Main too: the app never writes to it.',
+    'تم التراجع': 'Undone',
+    'رجعت الجلسات إلى {0}.': 'The sessions are back in {0}.',
+    'تبقى ظاهرة في الرئيسي أيضاً: البرنامج لا يكتب فيه أبداً.': 'They also stay listed in Main: the app never writes to it.',
+    '{0} تعمل الآن: تنتقل وحدها حين تنتهي من ردّها.': '{0} running now: each moves by itself once its answer is done.',
+    'تُعاد نافذة {0} مرة واحدة لتقرأ القائمة الجديدة.': 'The window of {0} restarts once to read the new list.',
+    '{0} لم تُنقل لأنك حذفتها من قبل في {1}.': '{0} were not moved because you had deleted them in {1}.',
+    '{0} تعمل الآن وتنتقل حين تنتهي.': '{0} running now: they move once they finish.',
+    'تراجع عن الكل': 'Undo all',
+    'تعذر التراجع': 'Could not undo',
+    'القديمة تُؤرشف في {0}، فلا تظهر في حسابين.': 'The old ones are archived in {0}, so none shows in two accounts.',
+    'لا ننقل جلسات إلى الحساب الرئيسي: البرنامج لا يكتب فيه أبداً.': 'Sessions are not moved into the main account: the app never writes to it.',
+    'افتح تبويب Code في الحساب الهدف مرة واحدة أولاً، ثم انقل.': 'Open the Code tab in the target account once first, then move.',
+    'لا توجد جلسات في هذا الحساب لنقلها.': 'This account has no sessions to move.',
+    'جلسة تعمل الآن في الحساب الهدف: انتظر حتى تنتهي من ردّها ثم انقل.': 'A session is running in the target account: wait for its answer to finish, then move.',
+    '{0} و{1}': '{0} and {1}',
 })

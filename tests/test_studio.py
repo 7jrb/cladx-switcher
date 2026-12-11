@@ -488,7 +488,8 @@ class StudioCoreTests(unittest.TestCase):
             **{name: (lambda *_a: None) for name in (
                 "_on_open_relay", "_on_change_alias", "_on_change_note", "_on_set_subscription_end",
                 "_on_change_color", "_on_change_picture", "_on_clear_picture", "_on_signin_helper",
-                "_on_rename_profile", "_on_open_folder", "_on_close_account", "_on_delete_profile")})
+                "_on_rename_profile", "_on_open_folder", "_on_close_account", "_on_delete_profile",
+                "add_move_all_menu")})
         with mock.patch.object(studio_quick, "QCursor"):
             studio_quick.StudioQuickWindow._show_account_menu(fake, "Work")
             self.assertIn("صورة الحساب…", seen)
@@ -842,7 +843,7 @@ class StudioCoreTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1] / "app"
         missing = []
-        for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py"):
+        for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py", "move_all.py"):
             tree = ast.parse((root / name).read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and node.args                         and isinstance(node.args[0], ast.Constant):

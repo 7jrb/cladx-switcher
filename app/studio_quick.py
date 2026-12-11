@@ -134,6 +134,8 @@ def subscription_status(snap: studio_core.AccountSnapshot, now: float | None = N
         # account runs. Say so instead of leaving the line blank on every newly added account.
         if snap.signed_in and snap.sub_wait == "locked":
             return tr('تاريخ الاشتراك يُقرأ عند إغلاق نافذة هذا الحساب'), False
+        if snap.signed_in and snap.sub_wait == usage.CHALLENGE:
+            return tr('claude.ai طلب تحققاً مؤقتاً، ويُعاد قراءة تاريخ الاشتراك خلال دقائق'), False
         return "", False
     days = studio_core.days_until(snap.sub_ends, now)
     # Slashes, not hyphens: in an Arabic line "/" keeps 2026/12/17 in order on its own, while
@@ -754,6 +756,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         m = self._menu()
         m.header(snap.display_name, _state_text(snap), snap.color_hex)
         self._add(m, "relay", "#D8B98A", tr('نقل جلسة إلى هذا الحساب'), lambda: self._on_open_relay(key), art="relay")
+        self.add_move_all_menu(m, key)                  # every session of this account, to another one
         m.addSeparator()
         self._add(m, "tag", "#E9DFD2", tr('تغيير الاسم المختصر'), lambda: self._on_change_alias(key), art="tag")
         self._add(m, "rename", "#E9DFD2", tr('ملاحظة على الحساب'), lambda: self._on_change_note(key), art="note")

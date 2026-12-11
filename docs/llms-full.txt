@@ -2,7 +2,7 @@
 
 > Cladx Switcher is a free, open-source (GPL-3.0) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
 
-It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.8 (11 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.9 (11 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
 
 ## What it does
 
@@ -104,16 +104,16 @@ Tokens per account and in total, for today, 7 days, 30 days or all time, with wh
 
 At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.
 
-**New in 1.0.8:** compact account cards with a countdown of the days left on each plan, in up to four columns · a smart order: an account whose plan ends soon, or whose weekly limit renews soon, with plenty left comes first (one with almost nothing left gets no priority) · a newly added account shows its plan date too · Recent activity by project folder, each with the session you used last · a moved session keeps its model and effort, and the old one is archived · End task on one account's Claude ends only that one · each Claude window and its taskbar button carry the account's name · Claude's own nameless notice is turned off while the app sends its own · new accounts join the 5-hour auto warm-up within a minute.
+**New in 1.0.9:** move every session of an account to another in one click (account menu → Move all its sessions to…): each goes on as it is, with its model and effort, nothing copied and no tokens spent, the old ones archived, with one undo for the whole move · a newly added account gets its plan date even when claude.ai puts up its passing "Just a moment" check (it used to wait hours after one).
 
-**In 1.0.7:** an Update button: when a new version is out, one click downloads it, checks it and installs it, keeping your accounts · the app's own notice when a Code session finishes or waits for you, with the account's name and icon · "available again" right when a limit renews, not up to an hour later · notice clicks never open the wrong account · about 35 MB less memory while it waits in the tray · auto warm-up now reaches a newly added account minutes after its sign-in.
+**In 1.0.8:** compact account cards with a countdown of the days left on each plan, in up to four columns · a smart order: an account whose plan ends soon, or whose weekly limit renews soon, with plenty left comes first (one with almost nothing left gets no priority) · a newly added account shows its plan date too · Recent activity by project folder, each with the session you used last · a moved session keeps its model and effort, and the old one is archived · End task on one account's Claude ends only that one · each Claude window and its taskbar button carry the account's name · Claude's own nameless notice is turned off while the app sends its own · new accounts join the 5-hour auto warm-up within a minute.
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.8.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.9.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

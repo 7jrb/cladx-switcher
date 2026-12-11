@@ -44,6 +44,7 @@ window would not open on a user's PC.
 | `app/limit_watch.py` | notices a Claude Code session that stopped on a usage limit |
 | `app/window_badges.py` | on each account's Claude Desktop window: its name tag and the one-click "move" button |
 | `app/window_titles.py` | the account's name as its Claude window title, so the taskbar and Alt+Tab say which is which |
+| `app/move_all.py` | every session of one account to another in one go (entries written while each window is closed), with one undo |
 | `app/detached.py` | starts each account's Claude through a relay that exits, so it is a program of its own (End task on one ends only it) |
 | `app/claude_notices.py` | Claude Desktop's own "Claude" toast, off while the studio sends its own (and back on when it is not) |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |

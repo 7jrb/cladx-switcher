@@ -1223,6 +1223,11 @@ _SUB_LOCAL_RETRY_SECONDS = 600
 # nothing and fails locally. Look again every minute and a half, and the date is there within
 # moments of that window closing instead of hours later.
 _SUB_MISSING_RETRY_SECONDS = 90
+# Cloudflare's "Just a moment..." check in front of claude.ai comes and goes on its own, one request
+# in several. It is not the account's answer, so it waits minutes, not the 3 hours of a real error:
+# 10 for an account that has no date yet, 30 for one that has.
+_SUB_CHALLENGE_RETRY_SECONDS = 600
+_SUB_CHALLENGE_KNOWN_RETRY_SECONDS = 1800
 
 
 def _subscription_never_read(entry: object) -> bool:
@@ -1244,6 +1249,10 @@ def _subscription_due(entry: object, now: float) -> bool:
     wait = _SUB_LOCAL_RETRY_SECONDS if local else _SUB_RETRY_SECONDS
     if local and _subscription_never_read(entry):
         wait = _SUB_MISSING_RETRY_SECONDS
+    if entry.get("error") == usage.CHALLENGE:                 # it keeps coming back: wait twice as long
+        first = _SUB_CHALLENGE_RETRY_SECONDS if _subscription_never_read(entry) else _SUB_CHALLENGE_KNOWN_RETRY_SECONDS
+        fails = entry.get("fails") if isinstance(entry.get("fails"), int) and entry.get("fails") > 0 else 1
+        wait = min(_SUB_RETRY_SECONDS, first * 2 ** min(fails - 1, 8))
     if now - tried < wait:
         return False
     if ends and ends < now and now - at > 3600:          # the date just passed: read the next one
@@ -1334,7 +1343,7 @@ def refresh_subscriptions(snapshots: list[AccountSnapshot], *, now: float | None
         _apply_subscriptions(snapshots, meta)
         return 0
     results: dict[str, tuple[dict | None, str]] = {}
-    with ThreadPoolExecutor(max_workers=min(4, len(due))) as pool:
+    with ThreadPoolExecutor(max_workers=min(2, len(due))) as pool:     # no burst of requests at once
         futs = {MAIN_KEY if s.is_main else s.key: pool.submit(fetch, s.userdata_dir) for s in due}
         for store, fut in futs.items():
             try:
@@ -1352,7 +1361,8 @@ def refresh_subscriptions(snapshots: list[AccountSnapshot], *, now: float | None
                 entry = {"status": parsed.get("status", ""), "ends": float(parsed.get("ends") or 0.0),
                          "renews": bool(parsed.get("renews")), "at": now}
             else:
-                entry = dict(entry, tried=now, error=error)
+                fails = int(entry.get("fails") or 0) + 1 if error == entry.get("error") else 1
+                entry = dict(entry, tried=now, error=error, fails=fails)
             node[store] = entry
 
     _apply_subscriptions(snapshots, _mutate_studio_meta(_apply))
@@ -3169,8 +3179,14 @@ def prewrite_entry(session: CodeSessionEntry, target_key: str, model: str, effor
     is updated in place; one the owner deleted in that account is respected (returns False)."""
     if target_key == MAIN_KEY or not session.cli_session_id:
         return False
-    if _entry_for(target_key, session.cli_session_id) is not None:
-        return set_entry_settings(target_key, session.cli_session_id, model, effort)
+    existing = _entry_for(target_key, session.cli_session_id)
+    if existing is not None:                   # it goes on there now: out of that account's archive too
+        try:
+            set_session_archived(existing, False)
+        except (OSError, ValueError):
+            pass
+        set_entry_settings(target_key, session.cli_session_id, model, effort)
+        return True
     try:
         _, _, dest_org_dir = _resolve_target_session_dir(session, target_key)
     except (OSError, ValueError, RuntimeError):

@@ -435,26 +435,55 @@ def _session_header(userdata_dir: Path) -> tuple[str | None, str]:
     return f"sessionKey={session}", status
 
 
-def fetch_subscription(userdata_dir: Path, timeout: float = 10.0) -> tuple[dict | None, str]:
+CHALLENGE = "challenge"
+CHALLENGE_RETRY_SECONDS = 3.0
+
+
+def is_challenge(exc: urllib.error.HTTPError) -> bool:
+    """Cloudflare's "Just a moment..." page in front of claude.ai, not the account's answer. It comes
+    and goes on its own (one request in several), so it is a wait-and-try-again, not a refusal."""
+    if exc.code not in (403, 503):
+        return False
+    try:
+        if str(exc.headers.get("cf-mitigated") or "").lower() == "challenge":
+            return True
+        return "just a moment" in exc.read(2048).decode("utf-8", "replace").lower()
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def fetch_subscription(userdata_dir: Path, timeout: float = 10.0, *,
+                       sleep: Callable[[float], None] = time.sleep) -> tuple[dict | None, str]:
     """(parse_subscription(...), "") or (None, why): "locked" (Claude is open and no session is
-    cached yet), "absent" (signed out), or the request error. Reads only; changes nothing."""
+    cached yet), "absent" (signed out), "challenge" (Cloudflare's check came up twice), or the
+    request error. Reads only; changes nothing.
+
+    A Cloudflare check gets one more try a few seconds later, the same request as before: this tool
+    still names itself and never passes on a browser's clearance cookie."""
     header, status = _session_header(userdata_dir)
     if header is None:
         return None, status
-    try:
-        orgs = _api_get(_ORGS_URL, header, timeout)
-        if not isinstance(orgs, list) or not orgs:
-            return None, "no organizations"
-        org = _pick_org(orgs)
-        org_id = org.get("uuid") or org.get("id")
-        if not org_id:
-            return None, "no organization id"
-        data = _api_get(_SUB_URL.format(org=org_id), header, timeout)
-    except urllib.error.HTTPError as exc:
-        return None, f"HTTP {exc.code}"
-    except (urllib.error.URLError, HTTPException, OSError, ValueError) as exc:
-        return None, type(exc).__name__
-    return parse_subscription(data), ""
+    for attempt in (1, 2):
+        try:
+            orgs = _api_get(_ORGS_URL, header, timeout)
+            if not isinstance(orgs, list) or not orgs:
+                return None, "no organizations"
+            org = _pick_org(orgs)
+            org_id = org.get("uuid") or org.get("id")
+            if not org_id:
+                return None, "no organization id"
+            data = _api_get(_SUB_URL.format(org=org_id), header, timeout)
+        except urllib.error.HTTPError as exc:
+            if is_challenge(exc):
+                if attempt == 1:
+                    sleep(CHALLENGE_RETRY_SECONDS)
+                    continue
+                return None, CHALLENGE
+            return None, f"HTTP {exc.code}"
+        except (urllib.error.URLError, HTTPException, OSError, ValueError) as exc:
+            return None, type(exc).__name__
+        return parse_subscription(data), ""
+    return None, CHALLENGE
 
 
 def _percent(value: object) -> float | None:
