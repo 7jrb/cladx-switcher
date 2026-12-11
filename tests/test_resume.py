@@ -145,7 +145,8 @@ class ResumeTests(unittest.TestCase):
         with mock.patch.object(engine, "find_app_exe", return_value=exe), \
                 mock.patch.object(studio_core.detached, "spawn") as spawn:
             studio_core.open_link_in_account(studio_core.MAIN_KEY, f"claude://resume?session={CLI}")
-        self.assertEqual(spawn.call_args.args, ([str(exe), "--", f"claude://resume?session={CLI}"],))
+        self.assertEqual(spawn.call_args.args[0], [str(exe), "--", f"claude://resume?session={CLI}"])
+        self.assertIsNone(spawn.call_args.args[1])                     # Main: no environment of our own
 
     def test_the_link_reaches_an_isolated_account_through_its_profile(self) -> None:
         with mock.patch.object(studio_core, "find_profile_windows", return_value={"Dev": [1]}), \

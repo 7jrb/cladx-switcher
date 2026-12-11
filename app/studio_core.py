@@ -1763,7 +1763,7 @@ def launch_with_callback(name: str, callback_url: str) -> None:
     data_dir = engine._profile_path(name)
     data_dir.mkdir(parents=True, exist_ok=True)
     env = engine.profile_env(name)
-    detached.spawn([str(exe), f"--user-data-dir={data_dir}", "--", url], env)   # its own program, not our child
+    engine.spawn_app([str(exe), f"--user-data-dir={data_dir}", "--", url], env)   # its own program, not our child
 
 
 def _pid_alive(pid: int) -> bool:
@@ -2997,7 +2997,7 @@ def open_link_in_account(key: str, url: str) -> None:
     exe = engine.find_app_exe(app=engine.CLAUDE)
     if exe is None:
         raise engine.AppNotFound(engine.CLAUDE)
-    detached.spawn([str(exe), "--", normalize_callback_url(url)])            # its own program, not our child
+    engine.spawn_app([str(exe), "--", normalize_callback_url(url)])            # its own program, not our child
 
 
 def open_session_in_account(key: str, cli_session_id: str) -> None:

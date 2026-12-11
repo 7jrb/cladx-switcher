@@ -700,5 +700,11 @@
   "This account has no sessions to move.": "Ce compte n’a aucune session à déplacer.",
   "A session is running in the target account: wait for its answer to finish, then move.": "Une session tourne dans le compte cible : attendez la fin de sa réponse, puis déplacez.",
   "{0} and {1}": "{0} et {1}",
-  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai a demandé une brève vérification ; la date du forfait est relue dans quelques minutes"
+  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai a demandé une brève vérification ; la date du forfait est relue dans quelques minutes",
+  "Windows refused to start Claude Desktop for this Windows user. Open Claude once from the Start menu, then try again. If it happens again, reinstall Claude for this user, or point to claude.exe in Settings. Details are in data\\crash.log.": "Windows a refusé de lancer Claude Desktop pour cet utilisateur Windows. Ouvrez Claude une fois depuis le menu Démarrer, puis réessayez. Si cela se reproduit, réinstallez Claude pour cet utilisateur ou indiquez claude.exe dans les Paramètres. Les détails sont dans data\\crash.log.",
+  "Check for updates now": "Rechercher les mises à jour maintenant",
+  "You have the latest version": "Vous avez la dernière version",
+  "Version {0} is the newest.": "La version {0} est la plus récente.",
+  "Could not check for updates": "Impossible de rechercher les mises à jour",
+  "GitHub cannot be reached right now. Try again later.": "GitHub est injoignable pour le moment. Réessayez plus tard."
 }

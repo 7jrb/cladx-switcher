@@ -336,6 +336,7 @@ def _account_icon(snap, size: int = 18) -> QIcon:
     return QIcon(pix)
 
 
+UPDATE_POLL_MS = 3 * 3600 * 1000         # how often the tray app looks whether its daily check is due
 NOTICE_ON_SCREEN_SECONDS = 8            # a notification stays on screen this long (showMessage below)
 LIMIT_SNOOZE_SECONDS = 30 * 60          # after Cancel, the same session does not ask again for this long
 IDLE_POLL_MS = 3000                      # how often a move that waits for a busy session looks again
@@ -1920,8 +1921,12 @@ class StudioWindow(QMainWindow):
         self._update_gone.connect(self._on_update_gone)
         self._update_progress.connect(self._on_update_progress)
         self._update_ready.connect(self._on_update_ready)
+        self._update_none.connect(self._on_update_none)
         QTimer.singleShot(0, self._restore_update)
         QTimer.singleShot(20_000, self._check_for_update)
+        self._update_timer = QTimer(self)            # an app that lives in the tray for days still asks daily
+        self._update_timer.timeout.connect(self._check_for_update)
+        self._update_timer.start(UPDATE_POLL_MS)
         QTimer.singleShot(900, self._maybe_welcome)
         import studio_features
 
@@ -2170,6 +2175,9 @@ class StudioWindow(QMainWindow):
         act_show = QAction(glass.menu_icon("open_window") or svg_icons.svg_icon("layers", "#E9DFD2", 14), tr('فتح لوحة التحكم'), self._tray_menu)
         act_show.triggered.connect(self._bring_studio_front)
         self._tray_menu.addAction(act_show)
+        act_check = QAction(svg_icons.svg_icon("refresh", "#E9DFD2", 14), tr('التحقق من التحديث الآن'), self._tray_menu)
+        act_check.triggered.connect(self.check_for_update_now)
+        self._tray_menu.addAction(act_check)
         act_quit = QAction(glass.menu_icon("power") or svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'), self._tray_menu)
         act_quit.triggered.connect(self._quit_app)
         self._tray_menu.addAction(act_quit)
@@ -2394,14 +2402,17 @@ class StudioWindow(QMainWindow):
     _update_progress = Signal(float)
     _update_ready = Signal(object, str)       # (checked Setup path or None, error text)
 
-    def _check_for_update(self) -> None:
+    def _check_for_update(self, now: bool = False) -> None:
         """Once a day, in the background: is there a newer release on GitHub? It only tells (a notice,
-        and the Update button that stays until it is installed); downloading waits for a click."""
+        and the Update button that stays until it is installed); downloading waits for a click.
+        A timer looks every few hours whether the day has passed, so an app that stays in the tray for
+        days still asks daily. `now`: "Check for updates now" (a click), which also says when there is
+        nothing newer."""
         import updates
 
-        if not studio_core.get_studio_pref("check_updates", True):
+        if not now and not studio_core.get_studio_pref("check_updates", True):
             return
-        if not updates.check_due(studio_core.get_studio_pref("update_last_check", 0)):
+        if not now and not updates.check_due(studio_core.get_studio_pref("update_last_check", 0)):
             return
         studio_core.set_studio_pref("update_last_check", time.time())
 
@@ -2413,8 +2424,23 @@ class StudioWindow(QMainWindow):
                 self._update_found.emit(found)
             elif found:                              # e.g. a release that was pulled: forget its button
                 self._update_gone.emit()
+            if now and not (found and updates.is_newer(found.tag)):
+                self._update_none.emit(bool(found))
 
         threading.Thread(target=work, daemon=True).start()
+
+    _update_none = Signal(bool)              # a check asked by a click found nothing newer (False: no answer)
+
+    def check_for_update_now(self) -> None:
+        self._check_for_update(now=True)
+
+    def _on_update_none(self, answered: bool) -> None:
+        import updates
+
+        if answered:
+            self._notify(tr('لديك أحدث إصدار'), tr('الإصدار {0} هو الأحدث.', updates.STUDIO_VERSION), None, always=True)
+        else:
+            self._notify(tr('تعذر التحقق من التحديث'), tr('لا اتصال بـ GitHub الآن. جرّب لاحقاً.'), None, always=True)
 
     def _restore_update(self) -> None:
         """At start: a release found on an earlier day still waits (the button shows at once), or it

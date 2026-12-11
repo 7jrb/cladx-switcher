@@ -700,5 +700,11 @@
   "This account has no sessions to move.": "В этом аккаунте нет сессий для переноса.",
   "A session is running in the target account: wait for its answer to finish, then move.": "В целевом аккаунте сейчас идёт сессия: дождитесь конца ответа, затем переносите.",
   "{0} and {1}": "{0} и {1}",
-  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai запросил короткую проверку; дата подписки будет прочитана снова через несколько минут"
+  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai запросил короткую проверку; дата подписки будет прочитана снова через несколько минут",
+  "Windows refused to start Claude Desktop for this Windows user. Open Claude once from the Start menu, then try again. If it happens again, reinstall Claude for this user, or point to claude.exe in Settings. Details are in data\\crash.log.": "Windows не дал запустить Claude Desktop для этого пользователя Windows. Откройте Claude один раз из меню «Пуск» и попробуйте снова. Если повторится, переустановите Claude для этого пользователя или укажите claude.exe в настройках. Подробности в data\\crash.log.",
+  "Check for updates now": "Проверить обновления сейчас",
+  "You have the latest version": "У вас последняя версия",
+  "Version {0} is the newest.": "Версия {0} — самая новая.",
+  "Could not check for updates": "Не удалось проверить обновления",
+  "GitHub cannot be reached right now. Try again later.": "GitHub сейчас недоступен. Попробуйте позже."
 }

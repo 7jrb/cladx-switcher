@@ -40,6 +40,11 @@ def _write(text: str) -> None:
         pass
 
 
+def note(text: str) -> None:
+    """One dated line in crash.log for something the owner may send us (never a credential)."""
+    _write(f"--- {_stamp()} {text}")
+
+
 def _rotate(path: Path) -> None:
     try:
         if path.stat().st_size > MAX_BYTES:

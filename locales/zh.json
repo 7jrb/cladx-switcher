@@ -700,5 +700,11 @@
   "This account has no sessions to move.": "此账号没有可移动的会话。",
   "A session is running in the target account: wait for its answer to finish, then move.": "目标账号中有会话正在运行：请等它回答结束后再移动。",
   "{0} and {1}": "{0} 和 {1}",
-  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai 要求进行一次短暂验证；订阅日期会在几分钟后重新读取"
+  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai 要求进行一次短暂验证；订阅日期会在几分钟后重新读取",
+  "Windows refused to start Claude Desktop for this Windows user. Open Claude once from the Start menu, then try again. If it happens again, reinstall Claude for this user, or point to claude.exe in Settings. Details are in data\\crash.log.": "Windows 拒绝为此 Windows 用户启动 Claude Desktop。请先从开始菜单打开一次 Claude，再重试。如果再次出现，请为此用户重新安装 Claude，或在设置中指定 claude.exe 的位置。详细信息在 data\\crash.log 中。",
+  "Check for updates now": "立即检查更新",
+  "You have the latest version": "已是最新版本",
+  "Version {0} is the newest.": "版本 {0} 是最新的。",
+  "Could not check for updates": "无法检查更新",
+  "GitHub cannot be reached right now. Try again later.": "现在无法连接 GitHub，请稍后再试。"
 }

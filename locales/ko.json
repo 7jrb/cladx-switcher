@@ -700,5 +700,11 @@
   "This account has no sessions to move.": "이 계정에는 옮길 세션이 없습니다.",
   "A session is running in the target account: wait for its answer to finish, then move.": "대상 계정에서 실행 중인 세션이 있습니다. 답변이 끝난 뒤 옮기세요.",
   "{0} and {1}": "{0}, {1}",
-  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai가 잠시 확인을 요청했습니다. 플랜 날짜는 몇 분 후 다시 읽습니다"
+  "claude.ai asked for a brief check; the plan date is read again in a few minutes": "claude.ai가 잠시 확인을 요청했습니다. 플랜 날짜는 몇 분 후 다시 읽습니다",
+  "Windows refused to start Claude Desktop for this Windows user. Open Claude once from the Start menu, then try again. If it happens again, reinstall Claude for this user, or point to claude.exe in Settings. Details are in data\\crash.log.": "Windows가 이 Windows 사용자의 Claude Desktop 실행을 거부했습니다. 시작 메뉴에서 Claude를 한 번 연 다음 다시 시도하세요. 계속되면 이 사용자용으로 Claude를 다시 설치하거나 설정에서 claude.exe 위치를 지정하세요. 자세한 내용은 data\\crash.log에 있습니다.",
+  "Check for updates now": "지금 업데이트 확인",
+  "You have the latest version": "최신 버전입니다",
+  "Version {0} is the newest.": "버전 {0}이(가) 최신입니다.",
+  "Could not check for updates": "업데이트를 확인하지 못했습니다",
+  "GitHub cannot be reached right now. Try again later.": "지금은 GitHub에 연결할 수 없습니다. 나중에 다시 시도하세요."
 }

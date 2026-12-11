@@ -1064,3 +1064,12 @@ EN.update({    # move every session of an account to another one (move_all)
     'جلسة تعمل الآن في الحساب الهدف: انتظر حتى تنتهي من ردّها ثم انقل.': 'A session is running in the target account: wait for its answer to finish, then move.',
     '{0} و{1}': '{0} and {1}',
 })
+
+EN.update({    # a refused Claude launch, and checking for updates now
+    'رفض Windows تشغيل Claude Desktop لمستخدم Windows هذا. افتح Claude مرة واحدة من قائمة ابدأ ثم جرّب مرة ثانية. إن تكرر، أعد تثبيت Claude لهذا المستخدم، أو حدّد مكان claude.exe من الإعدادات. التفاصيل في data\\crash.log.': 'Windows refused to start Claude Desktop for this Windows user. Open Claude once from the Start menu, then try again. If it happens again, reinstall Claude for this user, or point to claude.exe in Settings. Details are in data\\crash.log.',
+    'التحقق من التحديث الآن': 'Check for updates now',
+    'لديك أحدث إصدار': 'You have the latest version',
+    'الإصدار {0} هو الأحدث.': 'Version {0} is the newest.',
+    'تعذر التحقق من التحديث': 'Could not check for updates',
+    'لا اتصال بـ GitHub الآن. جرّب لاحقاً.': 'GitHub cannot be reached right now. Try again later.',
+})

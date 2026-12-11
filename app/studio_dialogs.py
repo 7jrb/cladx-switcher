@@ -197,6 +197,10 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         if updates.UPDATE_REPO:
             self.check_updates = self._pref_check(tr('التحقق من وجود إصدار جديد مرة يومياً'), "check_updates", True)
             grid.addWidget(self.check_updates, row, 0, 1, 2); row += 1
+            check_now = QPushButton(tr('التحقق من التحديث الآن'))
+            check_now.setCursor(Qt.CursorShape.PointingHandCursor)
+            check_now.clicked.connect(lambda: getattr(self._win, "check_for_update_now", lambda: None)())
+            grid.addWidget(check_now, row, 0, 1, 1); row += 1
         guide = QPushButton(tr('عرض دليل البداية'))
         guide.setCursor(Qt.CursorShape.PointingHandCursor)
         guide.clicked.connect(self._on_guide)

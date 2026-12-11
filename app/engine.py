@@ -94,6 +94,59 @@ DETACHED_FLAGS = 0x00000008 | 0x00000200
 _exe_cache: dict[str, Path | None] = {}
 
 
+class AppLaunchDenied(RuntimeError):
+    """Windows refused to start the app's exe for this user ([WinError 5]). Seen when Claude Desktop
+    updated itself while the studio ran (the old version's folder lingers, no longer runnable) or when
+    it was installed for another Windows user. The message says what to do, not the bare error."""
+
+    def __init__(self, exe: Path):
+        self.exe = exe
+        super().__init__(f"Windows refused to start {exe}")
+
+    def __str__(self) -> str:
+        try:
+            from i18n import tr
+
+            return tr('رفض Windows تشغيل Claude Desktop لمستخدم Windows هذا. افتح Claude مرة واحدة من قائمة '
+                      'ابدأ ثم جرّب مرة ثانية. إن تكرر، أعد تثبيت Claude لهذا المستخدم، أو حدّد مكان claude.exe '
+                      'من الإعدادات. التفاصيل في data\\crash.log.')
+        except Exception:  # noqa: BLE001
+            return super().__str__()
+
+
+def _denied(exc: OSError) -> bool:
+    return isinstance(exc, PermissionError) or getattr(exc, "winerror", None) == 5
+
+
+def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | None" = None) -> None:
+    """Start the desktop app (through detached.spawn: a program of its own). If Windows refuses the
+    exe, the app's location is looked up again (it moves on every update) and tried once more; if it is
+    still refused, AppLaunchDenied says what to do and crash.log keeps the details."""
+    args = [str(a) for a in args]
+    try:
+        detached.spawn(args, env)
+        return
+    except OSError as exc:
+        if not _denied(exc):
+            raise
+        first = exc
+    fresh = find_app_exe(refresh=True, app=app)
+    if fresh is not None and str(fresh) != args[0]:
+        try:
+            detached.spawn([str(fresh), *args[1:]], env)
+            return
+        except OSError as exc:
+            if not _denied(exc):
+                raise
+    try:
+        import crash_log
+
+        crash_log.note(f"launch refused: {args[0]} (looked up again: {fresh}; Windows: {first})")
+    except Exception:  # noqa: BLE001
+        pass
+    raise AppLaunchDenied(Path(args[0]))
+
+
 class AppNotFound(RuntimeError):
     """The desktop app is not on this PC, or not where it is looked for. The GUI answers it with
     install / locate / search again instead of a bare error."""
@@ -322,7 +375,9 @@ def find_app_exe(refresh: bool = False, app: App | None = None) -> Path | None:
     if exe is None:
         apps = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "WindowsApps"
         try:
-            for pkg in sorted(apps.glob(f"{app.package_prefix}*__{app.publisher_hash}"), reverse=True):
+            # newest version first, by number: as text "Claude_9.0" sorted above "Claude_18.0"
+            for pkg in sorted(apps.glob(f"{app.package_prefix}*__{app.publisher_hash}"),
+                              key=lambda p: _version_key(p.name[len(app.package_prefix):].split("_")[0]), reverse=True):
                 candidate = pkg / "app" / app.exe_name
                 if candidate.is_file():
                     exe = candidate
@@ -796,7 +851,7 @@ def launch_profile(name: str, exe: Path | None = None) -> None:
         cli = exe.parent / "resources" / "codex.exe"
         if cli.is_file():
             env["CODEX_CLI_PATH"] = str(cli)
-    detached.spawn([str(exe), f"--user-data-dir={data_dir}"], env)   # its own program, not our child
+    spawn_app([str(exe), f"--user-data-dir={data_dir}"], env)   # its own program, not our child
 
 
 # --- Codex account switching ---------------------------------------------- #
@@ -1376,7 +1431,7 @@ def launch_default_slot(exe: Path | None = None, *, codex_chat: str | None = Non
         args.append("--force-renderer-accessibility")
     if codex_chat:
         args.append(f"codex://threads/{codex_chat}")
-    detached.spawn(args, _codex_default_env() if app is CODEX else None)   # its own program, not our child
+    spawn_app(args, _codex_default_env() if app is CODEX else None, app)   # its own program, not our child
 
 
 def _move_retry(src: Path, dst: Path, timeout: float = 15.0) -> None:
