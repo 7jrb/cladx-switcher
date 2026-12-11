@@ -785,9 +785,15 @@ class StudioCoreTests(unittest.TestCase):
         main_dir = self.root / "MainSlot"
         main_dir.mkdir(parents=True)
         studio_core.create_safe_profile("Work", "#2563EB")
+        import motion
+        from PySide6.QtQuick import QQuickItem
+
+        # motion off: it skips the opening reveal, and the header and the best-account bar used to wait
+        # for that reveal's flag, so they stayed invisible on every launch (one window per suite: a
+        # second QML window makes Qt abort at interpreter exit)
         with mock.patch.object(engine, "default_slot_dir", return_value=main_dir), mock.patch.object(
             studio_core, "map_running_profiles", return_value=({}, [], {})
-        ), mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+        ), mock.patch.object(studio_core, "find_profile_windows", return_value={}),                 mock.patch.object(motion, "enabled", return_value=False):
             win = studio_quick.StudioQuickWindow(enable_tray=False)
             self.assertIsNone(win._view)                       # built on the first show, not before
             win._ensure_view()
@@ -805,6 +811,10 @@ class StudioCoreTests(unittest.TestCase):
             self.assertTrue(win._cards_dirty)
             win.show()
             app.processEvents()
+            for name in ("header", "banner"):
+                item = win._view.rootObject().findChild(QQuickItem, name)
+                self.assertIsNotNone(item, name)
+                self.assertEqual(item.property("opacity"), 1.0, name)
             accounts = win.bridge.accounts
             # the account with room first; Main (not read yet) after it, while _snapshots keeps its order
             self.assertEqual([a["key"] for a in accounts], ["Work", win._snapshots[0].key])

@@ -79,7 +79,8 @@ def main() -> None:
         import engine
         engine.find_app_exe = lambda *a, **k: None
     with mock.patch.object(studio_core, "list_account_snapshots", side_effect=lambda **_: sample(n)), \
-         mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None: default),          mock.patch.object(studio_core, "set_studio_pref"),          mock.patch.object(studio_core, "list_code_sessions", side_effect=lambda **_: sample_sessions()),          mock.patch.object(usage_history, "record"), \
+         mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None:
+             False if name == "animations" and "--no-motion" in sys.argv else default),          mock.patch.object(studio_core, "set_studio_pref"),          mock.patch.object(studio_core, "list_code_sessions", side_effect=lambda **_: sample_sessions()),          mock.patch.object(usage_history, "record"), \
          mock.patch.object(studio_core, "refresh_subscriptions", return_value=0):   # nor the real plan dates
         win = studio_quick.StudioQuickWindow(enable_tray=False)
         for t in (win._poll_timer, win._usage_timer):

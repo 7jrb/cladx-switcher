@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.11-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="تحميل لويندوز" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.12-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="https://7jrb.github.io/cladx-switcher/ar/">الموقع</a></p>
@@ -37,8 +37,8 @@
 - **قفل برمز PIN ونسخ احتياطي للإعدادات.** الرمز لا يخرج من جهازك.
 - **شريط عائم وأيقونة في شريط المهام واختصارات** <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.
 - **استهلاك التوكنز** لكل حساب وللمجموع: اليوم، 7 أيام، 30 يوماً، أو الكل، مع تكلفتها المكافئة بأسعار API. يُحسب على جهازك فقط.
-- **جديد في 1.0.11:** حين يرفض Windows تشغيل Claude 19 من ملفه («Access is denied») يشغّله البرنامج عبر اسمه الرسمي في سطر الأوامر، بالطريقة التي يريدها Windows لتطبيقات المتجر · في رسائل الخطأ زر **«إرسال التقرير للمطوّر»** (فقط إذا ضغطته، بلا بريد ولا أسماء حسابات) و**«نسخ تقرير المشكلة»**.
-- **في 1.0.10:** البرنامج يتحقق من التحديثات وهو بجانب الساعة (كان يتحقق عند تشغيله فقط)، و**«التحقق من التحديث الآن»** في قائمة الأيقونة والإعدادات · حين يرفض Windows تشغيل Claude («Access is denied»، مثلاً بعد تحديث Claude نفسه) يبحث البرنامج عن مكانه الجديد ويعيد المحاولة، وإلا يقول لك ما تفعل.
+- **جديد في 1.0.12:** مع إطفاء **«حركة الواجهة والتأثيرات»** يظهر رأس النافذة وشريط الحساب الأنسب من جديد (كانا يختفيان عند كل تشغيل).
+- **في 1.0.11:** حين يرفض Windows تشغيل Claude 19 من ملفه («Access is denied») يشغّله البرنامج عبر اسمه الرسمي في سطر الأوامر، بالطريقة التي يريدها Windows لتطبيقات المتجر · في رسائل الخطأ زر **«إرسال التقرير للمطوّر»** (فقط إذا ضغطته، بلا بريد ولا أسماء حسابات) و**«نسخ تقرير المشكلة»**.
 - **التسخين المسبق:** في وقت تختاره، يرسل كل حساب رسالة صغيرة، فتكون نافذة الـ 5 ساعات بدأت قبل أن تبدأ أنت. مطفأ افتراضياً.
 
 <p align="center"><img src="docs/images/hero.jpg" width="760" alt="لوحة Cladx Switcher مع ستة حسابات Claude"></p>
@@ -48,7 +48,7 @@
 
 ## التثبيت
 
-حمّل **`CladxSwitcher-Setup-1.0.11.exe`** من [آخر إصدار](https://github.com/7jrb/cladx-switcher/releases/latest) وشغّله.
+حمّل **`CladxSwitcher-Setup-1.0.12.exe`** من [آخر إصدار](https://github.com/7jrb/cladx-switcher/releases/latest) وشغّله.
 يثبّت لحسابك فقط (بدون صلاحيات مدير)، ويضيف اختصاراً في قائمة ابدأ، ويتحدّث في مكانه بدون أن يلمس حساباتك.
 قد يظهر ويندوز رسالة «Windows protected your PC» لأن البرنامج جديد وغير موقّع: اختر **More info ← Run anyway**.
 

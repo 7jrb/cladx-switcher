@@ -64,12 +64,15 @@ Rectangle {
     // ---- header ----
     Item {
         id: header
+        objectName: "header"
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: 18; topMargin: 16 }
         height: 76
-        opacity: studio.introPlayed ? 1 : 0
-        transform: Translate { id: headerRise; y: studio.introPlayed ? 0 : -14 }
+        // root.introDone, not studio.introPlayed: with motion off the intro never plays, so that flag
+        // is never written and the header stayed invisible
+        opacity: root.introDone ? 1 : 0
+        transform: Translate { id: headerRise; y: root.introDone ? 0 : -14 }
         ParallelAnimation {
-            running: !studio.introPlayed
+            running: !root.introDone
             NumberAnimation { target: header; property: "opacity"; to: 1; duration: Theme.intro; easing.type: Easing.OutCubic }
             NumberAnimation { target: headerRise; property: "y"; to: 0; duration: Theme.intro; easing.type: Easing.OutCubic }
         }
@@ -128,12 +131,13 @@ Rectangle {
     // ---- best-account banner ----
     Item {
         id: banner
+        objectName: "banner"
         anchors { top: header.bottom; topMargin: 12; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18 }
         height: 58
-        opacity: studio.introPlayed ? 1 : 0
-        transform: Translate { id: bannerRise; y: studio.introPlayed ? 0 : -10 }
+        opacity: root.introDone ? 1 : 0
+        transform: Translate { id: bannerRise; y: root.introDone ? 0 : -10 }
         SequentialAnimation {
-            running: !studio.introPlayed
+            running: !root.introDone
             PauseAnimation { duration: Theme.stagger * 1.5 }
             ParallelAnimation {
                 NumberAnimation { target: banner; property: "opacity"; to: 1; duration: Theme.intro; easing.type: Easing.OutCubic }
