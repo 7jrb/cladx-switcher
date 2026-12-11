@@ -706,5 +706,14 @@
   "You have the latest version": "最新バージョンです",
   "Version {0} is the newest.": "バージョン {0} が最新です。",
   "Could not check for updates": "更新を確認できませんでした",
-  "GitHub cannot be reached right now. Try again later.": "現在 GitHub に接続できません。後でもう一度お試しください。"
+  "GitHub cannot be reached right now. Try again later.": "現在 GitHub に接続できません。後でもう一度お試しください。",
+  "Copy problem report": "問題レポートをコピー",
+  "Copies a report with no e-mail or account names, to send to the developer.": "メールアドレスやアカウント名を含まないレポートをコピーし、開発者に送れるようにします。",
+  "Report copied": "レポートをコピーしました",
+  "Could not copy the report": "レポートをコピーできませんでした",
+  "Send report to the developer": "開発者にレポートを送信",
+  "Sends the app, Windows and Claude versions, this error and the end of the log, with no e-mail or account names. Nothing is sent without this click.": "アプリ・Windows・Claude のバージョン、このエラー、ログの末尾を送信します。メールアドレスやアカウント名は含みません。このクリックなしには何も送信されません。",
+  "Sending…": "送信中…",
+  "Report sent, thank you": "レポートを送信しました。ありがとうございます",
+  "Could not send; copy the report and send it": "送信できませんでした。レポートをコピーして送ってください"
 }

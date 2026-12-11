@@ -53,6 +53,10 @@ class App:
     # "Default-slot sign-in" section for where it REALLY lives on disk.
     # Empty = snapshot sign-in unsupported.
     userdata_dirname: str = ""
+    # The command-line name the package gives itself (<uap3:ExecutionAlias>), in
+    # %LOCALAPPDATA%\Microsoft\WindowsApps. Windows' own way to start a packaged app with
+    # arguments; used when starting its exe by path is refused (spawn_app).
+    alias: str = ""
 
 
 CLAUDE = App(
@@ -64,6 +68,7 @@ CLAUDE = App(
     # relocation target separate as well as passing --user-data-dir.
     env_overrides=(("LOCALAPPDATA", ".localappdata"),),
     userdata_dirname="Claude",
+    alias="claude-desktop.exe",
 )
 CODEX = App(
     key="codex", display="Codex",
@@ -84,6 +89,7 @@ CODEX = App(
         # truly in parallel. See app.asar bootstrap.js.
         ("CODEX_ELECTRON_USER_DATA_PATH", "electron"),
     ),
+    alias="chatgpt-desktop.exe",
 )
 APPS: dict[str, App] = {a.key: a for a in (CLAUDE, CODEX)}
 
@@ -118,33 +124,78 @@ def _denied(exc: OSError) -> bool:
     return isinstance(exc, PermissionError) or getattr(exc, "winerror", None) == 5
 
 
-def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | None" = None) -> None:
-    """Start the desktop app (through detached.spawn: a program of its own). If Windows refuses the
-    exe, the app's location is looked up again (it moves on every update) and tried once more; if it is
-    still refused, AppLaunchDenied says what to do and crash.log keeps the details."""
-    args = [str(a) for a in args]
+def execution_alias(app: "App | None" = None) -> Path | None:
+    """The package's own command-line name (claude-desktop.exe), when Windows has it for this user."""
+    app = app or _current
+    if not app.alias or os.name != "nt":
+        return None
     try:
-        detached.spawn(args, env)
-        return
-    except OSError as exc:
-        if not _denied(exc):
-            raise
-        first = exc
-    fresh = find_app_exe(refresh=True, app=app)
-    if fresh is not None and str(fresh) != args[0]:
+        import install_core
+
+        root = install_core._local_appdata()           # the real one: LOCALAPPDATA may be redirected here
+    except Exception:  # noqa: BLE001
+        root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    alias = root / "Microsoft" / "WindowsApps" / app.alias
+    return alias if os.path.lexists(alias) else None
+
+
+_via_alias: set[str] = set()          # apps whose exe Windows refused this session: start them by alias
+
+
+def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | None" = None) -> None:
+    """Start the desktop app (through detached.spawn: a program of its own).
+
+    If Windows refuses its exe ([WinError 5]):
+      1. the app's location is looked up again (it moves on every update) and tried once more;
+      2. then the package's execution alias (claude-desktop.exe), Windows' own way to start a packaged
+         app with arguments. Claude 19 can refuse to be started by its file path, as Codex does. The
+         instance it starts runs as the package (Task Manager groups those together), so the alias is
+         only the fallback; once it was needed, the session goes straight to it;
+      3. if all are refused, AppLaunchDenied says what to do and crash.log keeps the details."""
+    app = app or _current
+    args = [str(a) for a in args]
+    alias = execution_alias(app)
+    if app.key in _via_alias and alias is not None:
         try:
-            detached.spawn([str(fresh), *args[1:]], env)
+            detached.spawn([str(alias), *args[1:]], env)
+            return
+        except OSError:
+            _via_alias.discard(app.key)
+    tried: list[str] = []
+    for exe in (args[0], "fresh", alias):
+        if exe == "fresh":
+            fresh = find_app_exe(refresh=True, app=app)
+            exe = str(fresh) if fresh is not None and str(fresh) != args[0] else None
+        if exe is None:
+            continue
+        try:
+            detached.spawn([str(exe), *args[1:]], env)
+            if alias is not None and str(exe) == str(alias):
+                _via_alias.add(app.key)
+                _log_launch(f"started by its alias after its exe was refused: {args[0]}")
             return
         except OSError as exc:
             if not _denied(exc):
                 raise
+            tried.append(f"{exe} ({exc})")
+    _log_launch("launch refused: " + "; ".join(tried) + f"; {app_version_line(app)}")
+    raise AppLaunchDenied(Path(args[0]))
+
+
+def app_version_line(app: "App | None" = None) -> str:
+    """What is installed, for a report: the package Windows has registered for this user, if any."""
+    app = app or _current
+    exe = _exe_cache.get(app.key)
+    return f"{app.display} {app_version(exe) or '?'} at {exe}; alias: {bool(execution_alias(app))}"
+
+
+def _log_launch(text: str) -> None:
     try:
         import crash_log
 
-        crash_log.note(f"launch refused: {args[0]} (looked up again: {fresh}; Windows: {first})")
+        crash_log.note(text)
     except Exception:  # noqa: BLE001
         pass
-    raise AppLaunchDenied(Path(args[0]))
 
 
 class AppNotFound(RuntimeError):

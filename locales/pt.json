@@ -706,5 +706,14 @@
   "You have the latest version": "Você tem a versão mais recente",
   "Version {0} is the newest.": "A versão {0} é a mais recente.",
   "Could not check for updates": "Não foi possível procurar atualizações",
-  "GitHub cannot be reached right now. Try again later.": "Não é possível acessar o GitHub agora. Tente mais tarde."
+  "GitHub cannot be reached right now. Try again later.": "Não é possível acessar o GitHub agora. Tente mais tarde.",
+  "Copy problem report": "Copiar relatório do problema",
+  "Copies a report with no e-mail or account names, to send to the developer.": "Copia um relatório sem e-mail nem nomes de contas, para enviar ao desenvolvedor.",
+  "Report copied": "Relatório copiado",
+  "Could not copy the report": "Não foi possível copiar o relatório",
+  "Send report to the developer": "Enviar relatório ao desenvolvedor",
+  "Sends the app, Windows and Claude versions, this error and the end of the log, with no e-mail or account names. Nothing is sent without this click.": "Envia as versões do app, do Windows e do Claude, este erro e o fim do registro, sem e-mail nem nomes de contas. Nada é enviado sem este clique.",
+  "Sending…": "Enviando…",
+  "Report sent, thank you": "Relatório enviado, obrigado",
+  "Could not send; copy the report and send it": "Não foi possível enviar; copie o relatório e envie"
 }

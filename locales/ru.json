@@ -706,5 +706,14 @@
   "You have the latest version": "У вас последняя версия",
   "Version {0} is the newest.": "Версия {0} — самая новая.",
   "Could not check for updates": "Не удалось проверить обновления",
-  "GitHub cannot be reached right now. Try again later.": "GitHub сейчас недоступен. Попробуйте позже."
+  "GitHub cannot be reached right now. Try again later.": "GitHub сейчас недоступен. Попробуйте позже.",
+  "Copy problem report": "Скопировать отчёт о проблеме",
+  "Copies a report with no e-mail or account names, to send to the developer.": "Копирует отчёт без e-mail и имён аккаунтов, чтобы отправить его разработчику.",
+  "Report copied": "Отчёт скопирован",
+  "Could not copy the report": "Не удалось скопировать отчёт",
+  "Send report to the developer": "Отправить отчёт разработчику",
+  "Sends the app, Windows and Claude versions, this error and the end of the log, with no e-mail or account names. Nothing is sent without this click.": "Отправляет версии приложения, Windows и Claude, эту ошибку и конец журнала, без e-mail и имён аккаунтов. Без этого нажатия ничего не отправляется.",
+  "Sending…": "Отправка…",
+  "Report sent, thank you": "Отчёт отправлен, спасибо",
+  "Could not send; copy the report and send it": "Не удалось отправить; скопируйте отчёт и отправьте его"
 }

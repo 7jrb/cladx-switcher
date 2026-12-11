@@ -706,5 +706,14 @@
   "You have the latest version": "Vous avez la dernière version",
   "Version {0} is the newest.": "La version {0} est la plus récente.",
   "Could not check for updates": "Impossible de rechercher les mises à jour",
-  "GitHub cannot be reached right now. Try again later.": "GitHub est injoignable pour le moment. Réessayez plus tard."
+  "GitHub cannot be reached right now. Try again later.": "GitHub est injoignable pour le moment. Réessayez plus tard.",
+  "Copy problem report": "Copier le rapport de problème",
+  "Copies a report with no e-mail or account names, to send to the developer.": "Copie un rapport sans e-mail ni noms de comptes, à envoyer au développeur.",
+  "Report copied": "Rapport copié",
+  "Could not copy the report": "Impossible de copier le rapport",
+  "Send report to the developer": "Envoyer le rapport au développeur",
+  "Sends the app, Windows and Claude versions, this error and the end of the log, with no e-mail or account names. Nothing is sent without this click.": "Envoie les versions de l’app, de Windows et de Claude, cette erreur et la fin du journal, sans e-mail ni noms de comptes. Rien n’est envoyé sans ce clic.",
+  "Sending…": "Envoi…",
+  "Report sent, thank you": "Rapport envoyé, merci",
+  "Could not send; copy the report and send it": "Envoi impossible ; copiez le rapport et envoyez-le"
 }

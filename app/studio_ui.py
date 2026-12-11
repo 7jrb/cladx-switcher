@@ -460,7 +460,51 @@ def warn(parent, title, text, buttons=None, default=None, **style):
 
 
 def fail(parent, title, text, buttons=None, default=None):
-    return _brand_box(parent, "critical", title, text, buttons, default)
+    """An error box. Its «Copy problem report» puts a report on the clipboard (diagnostics.report:
+    what is installed, this error, the end of crash.log, nothing personal) to send to the developer."""
+    import diagnostics
+
+    box = build_brand_box(parent, "critical", title, text, buttons, default)
+    send = box.addButton(tr('إرسال التقرير للمطوّر'), QMessageBox.ButtonRole.ActionRole)
+    send.setToolTip(tr('يرسل إصدار البرنامج وويندوز وClaude، وهذا الخطأ وآخر السجل، بلا بريد ولا أسماء حسابات. '
+                       'لا يُرسل شيء إلا بهذه الضغطة.'))
+    copy = box.addButton(tr('نسخ تقرير المشكلة'), QMessageBox.ButtonRole.ActionRole)
+    copy.setToolTip(tr('ينسخ تقريراً بلا بريد ولا أسماء حسابات، لترسله للمطوّر.'))
+    report: list[str] = []
+
+    def built() -> str:
+        if not report:
+            report.append(diagnostics.report(error=str(text), where=str(title)))
+        return report[0]
+
+    while True:
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is copy:
+            try:
+                QApplication.clipboard().setText(built())
+                copy.setText(tr('نُسخ التقرير'))
+            except Exception:  # noqa: BLE001 - a report must never raise a second error
+                copy.setText(tr('تعذر نسخ التقرير'))
+        elif clicked is send:
+            send.setEnabled(False)
+            send.setText(tr('جارٍ الإرسال…'))
+            done: list[bool] = []
+            try:
+                body = built()
+            except Exception:  # noqa: BLE001
+                body = f"error: {text}"
+            threading.Thread(target=lambda: done.append(diagnostics.send(body)), daemon=True).start()
+            deadline = time.monotonic() + 20
+            while not done and time.monotonic() < deadline:          # the box stays responsive meanwhile
+                QApplication.processEvents()
+                time.sleep(0.05)
+            ok = bool(done and done[0])
+            send.setText(tr('أُرسل التقرير، شكراً') if ok else tr('تعذر الإرسال، انسخ التقرير وأرسله'))
+            if not ok:
+                send.setEnabled(diagnostics.can_send())
+        else:
+            return box.standardButton(clicked)
 
 
 def ask(parent, title, text, buttons=None, default=None, **style):

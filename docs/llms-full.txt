@@ -2,7 +2,7 @@
 
 > Cladx Switcher is a free, open-source (GPL-3.0) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
 
-It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server, sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.10 (11 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server (an error box offers to send a cleaned problem report, only on the user's click), sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.11 (11 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
 
 ## What it does
 
@@ -104,16 +104,16 @@ Tokens per account and in total, for today, 7 days, 30 days or all time, with wh
 
 At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.
 
-**New in 1.0.10:** the app checks for updates while it stays in the tray (it only checked when it started), and **Check for updates now** is in the tray menu and Settings · when Windows refuses to start Claude ("Access is denied", e.g. right after Claude updated itself), the app finds Claude's new location and tries again, and otherwise tells you what to do.
+**New in 1.0.11:** when Windows refuses to start Claude 19 by its file ("Access is denied"), the app starts it through Claude's own command-line name, the way Windows wants packaged apps started · error boxes have **Send report to the developer** (only when you press it; no e-mail or account names) and **Copy problem report**.
 
-**In 1.0.9:** move every session of an account to another in one click (account menu → Move all its sessions to…): each goes on as it is, with its model and effort, nothing copied and no tokens spent, the old ones archived, with one undo for the whole move · a newly added account gets its plan date even when claude.ai puts up its passing "Just a moment" check (it used to wait hours after one).
+**In 1.0.10:** the app checks for updates while it stays in the tray (it only checked when it started), and **Check for updates now** is in the tray menu and Settings · when Windows refuses to start Claude ("Access is denied", e.g. right after Claude updated itself), the app finds Claude's new location and tries again, and otherwise tells you what to do.
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.10.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.11.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -153,7 +153,7 @@ guide for agents working on the code, and [llms.txt](https://github.com/7jrb/cla
 
 ## Privacy and safety
 
-- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself.
+- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself. When an error box appears, **Send report to the developer** sends a report (versions, the error, the end of the log; no e-mail or account names) only if you press it.
 - **Credentials stay put.** Sign-in data is never printed, logged or exported.
 - **Plain, sparing requests.** Usage is read every 10 minutes by default (20 in the tray, 30 for a
   closed account), and each request names the app (`CladxSwitcher/<version>`) instead of posing as a browser.

@@ -54,6 +54,24 @@ class LaunchRefusedTests(unittest.TestCase):
         self.assertNotIn("WinError", str(ctx.exception))
         self.assertTrue(notes and "claude.exe" in notes[0])
 
+    def test_a_refused_exe_falls_back_to_the_package_alias_and_sticks_to_it(self):
+        engine._via_alias.discard("claude")
+        self.addCleanup(engine._via_alias.discard, "claude")
+        alias = Path("C:/Users/u/AppData/Local/Microsoft/WindowsApps/claude-desktop.exe")
+        calls = []
+
+        def spawn(args, env=None):
+            calls.append(args[0])
+            if args[0] != str(alias):
+                raise PermissionError(13, "Access is denied")
+
+        with mock.patch.object(engine.detached, "spawn", side_effect=spawn),                 mock.patch.object(engine, "find_app_exe", return_value=Path("C:/new/claude.exe")),                 mock.patch.object(engine, "execution_alias", return_value=alias),                 mock.patch("crash_log.note"):
+            engine.spawn_app(["C:/old/claude.exe", "--user-data-dir=D:/p"], {"LOCALAPPDATA": "D:/p/.l"}, engine.CLAUDE)
+            self.assertEqual(calls, ["C:/old/claude.exe", str(Path("C:/new/claude.exe")), str(alias)])
+            calls.clear()
+            engine.spawn_app(["C:/old/claude.exe", "--user-data-dir=D:/q"], None, engine.CLAUDE)
+        self.assertEqual(calls, [str(alias)])                              # the session goes straight to it
+
     def test_other_errors_are_not_hidden(self):
         with mock.patch.object(engine.detached, "spawn", side_effect=FileNotFoundError(2, "gone")):
             with self.assertRaises(FileNotFoundError):

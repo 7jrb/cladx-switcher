@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.10-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.11-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -96,16 +96,16 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.10:** the app checks for updates while it stays in the tray (it only checked when it started), and **Check for updates now** is in the tray menu and Settings · when Windows refuses to start Claude ("Access is denied", e.g. right after Claude updated itself), the app finds Claude's new location and tries again, and otherwise tells you what to do.
+**New in 1.0.11:** when Windows refuses to start Claude 19 by its file ("Access is denied"), the app starts it through Claude's own command-line name, the way Windows wants packaged apps started · error boxes have **Send report to the developer** (only when you press it; no e-mail or account names) and **Copy problem report**.
 
-**In 1.0.9:** move every session of an account to another in one click (account menu → Move all its sessions to…): each goes on as it is, with its model and effort, nothing copied and no tokens spent, the old ones archived, with one undo for the whole move · a newly added account gets its plan date even when claude.ai puts up its passing "Just a moment" check (it used to wait hours after one).
+**In 1.0.10:** the app checks for updates while it stays in the tray (it only checked when it started), and **Check for updates now** is in the tray menu and Settings · when Windows refuses to start Claude ("Access is denied", e.g. right after Claude updated itself), the app finds Claude's new location and tries again, and otherwise tells you what to do.
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.10.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.11.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -148,7 +148,7 @@ guide for agents working on the code, and [llms.txt](llms.txt) is the one-page s
 
 ## Privacy and safety
 
-- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself.
+- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself. When an error box appears, **Send report to the developer** sends a report (versions, the error, the end of the log; no e-mail or account names) only if you press it.
 - **Credentials stay put.** Sign-in data is never printed, logged or exported.
 - **Plain, sparing requests.** Usage is read every 10 minutes by default (20 in the tray, 30 for a
   closed account), and each request names the app (`CladxSwitcher/<version>`) instead of posing as a browser.

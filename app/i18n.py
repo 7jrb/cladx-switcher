@@ -1073,3 +1073,15 @@ EN.update({    # a refused Claude launch, and checking for updates now
     'تعذر التحقق من التحديث': 'Could not check for updates',
     'لا اتصال بـ GitHub الآن. جرّب لاحقاً.': 'GitHub cannot be reached right now. Try again later.',
 })
+
+EN.update({    # the problem report on error boxes (diagnostics)
+    'نسخ تقرير المشكلة': 'Copy problem report',
+    'ينسخ تقريراً بلا بريد ولا أسماء حسابات، لترسله للمطوّر.': 'Copies a report with no e-mail or account names, to send to the developer.',
+    'نُسخ التقرير': 'Report copied',
+    'تعذر نسخ التقرير': 'Could not copy the report',
+    'إرسال التقرير للمطوّر': 'Send report to the developer',
+    'يرسل إصدار البرنامج وويندوز وClaude، وهذا الخطأ وآخر السجل، بلا بريد ولا أسماء حسابات. لا يُرسل شيء إلا بهذه الضغطة.': 'Sends the app, Windows and Claude versions, this error and the end of the log, with no e-mail or account names. Nothing is sent without this click.',
+    'جارٍ الإرسال…': 'Sending…',
+    'أُرسل التقرير، شكراً': 'Report sent, thank you',
+    'تعذر الإرسال، انسخ التقرير وأرسله': 'Could not send; copy the report and send it',
+})

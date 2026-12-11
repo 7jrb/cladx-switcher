@@ -46,6 +46,7 @@ window would not open on a user's PC.
 | `app/window_titles.py` | the account's name as its Claude window title, so the taskbar and Alt+Tab say which is which |
 | `app/move_all.py` | every session of one account to another in one go (entries written while each window is closed), with one undo |
 | `app/detached.py` | starts each account's Claude through a relay that exits, so it is a program of its own (End task on one ends only it) |
+| `app/diagnostics.py` | the problem report on error boxes: copy it, or send it to the developer on a click |
 | `app/claude_notices.py` | Claude Desktop's own "Claude" toast, off while the studio sends its own (and back on when it is not) |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
 | `app/self_update.py` | the Update button: download the newest Setup, check its SHA-256, run it with `--update` |
@@ -85,6 +86,10 @@ window would not open on a user's PC.
     release's `SHA256SUMS.txt` and `CladxSwitcher-Setup-<version>.exe` from this repository's own
     GitHub release, runs the Setup only if its SHA-256 matches, and sends nothing about the user.
     Nothing is downloaded before the click.
+  - on an error box, **Send report to the developer** (`app/diagnostics.py`) posts the cleaned report
+    (versions, the error, the end of crash.log; `diagnostics.clean` removes addresses, the Windows user
+    and account names) to the project's Discord webhook, with mentions off and a few sends per run.
+    Never send it, or anything else, without that click.
 - **Honest, sparing requests.** Every request names the app (`usage._user_agent()`:
   `CladxSwitcher/<version>`). Never pose as a browser or as Claude, and never forward browser cookies such
   as `cf_clearance`. Don't shorten the usage intervals (`studio_dialogs.USAGE_INTERVALS_MIN`, the tray

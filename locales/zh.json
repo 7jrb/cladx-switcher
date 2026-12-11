@@ -706,5 +706,14 @@
   "You have the latest version": "已是最新版本",
   "Version {0} is the newest.": "版本 {0} 是最新的。",
   "Could not check for updates": "无法检查更新",
-  "GitHub cannot be reached right now. Try again later.": "现在无法连接 GitHub，请稍后再试。"
+  "GitHub cannot be reached right now. Try again later.": "现在无法连接 GitHub，请稍后再试。",
+  "Copy problem report": "复制问题报告",
+  "Copies a report with no e-mail or account names, to send to the developer.": "复制一份不含邮箱和账号名称的报告，以便发送给开发者。",
+  "Report copied": "报告已复制",
+  "Could not copy the report": "无法复制报告",
+  "Send report to the developer": "发送报告给开发者",
+  "Sends the app, Windows and Claude versions, this error and the end of the log, with no e-mail or account names. Nothing is sent without this click.": "发送本程序、Windows 和 Claude 的版本、此错误及日志末尾，不含邮箱和账号名称。不点击此按钮不会发送任何内容。",
+  "Sending…": "正在发送…",
+  "Report sent, thank you": "报告已发送，谢谢",
+  "Could not send; copy the report and send it": "无法发送；请复制报告后发送"
 }
