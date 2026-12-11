@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ["CLADX_ROOT"]).resolve()
 PAYLOAD = Path(os.environ["CLADX_PAYLOAD"]).resolve()
-VERSION = os.environ.get("CLADX_VERSION", "1.0.12")
+VERSION = os.environ.get("CLADX_VERSION", "1.0.13")
 ICON = ROOT / "data" / "icons" / "_studio_app.ico"
 sys.path.insert(0, str(ROOT / "packaging"))
 from version_info import version_info  # noqa: E402

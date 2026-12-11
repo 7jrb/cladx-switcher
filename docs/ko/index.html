@@ -53,7 +53,7 @@
       "description": "여러 Claude Desktop 계정을 각각 격리된 프로필에서 나란히 실행하고, 계정마다 5시간 한도와 주간 한도, 초기화 시각을 보여 주며, 한도에 도달한 계정의 Claude Code 세션을 다른 계정으로 옮기는 무료 오픈 소스 Windows 앱.",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "1.0.12",
+      "softwareVersion": "1.0.13",
       "dateModified": "2026-12-07",
       "inLanguage": [
         "en",
@@ -145,7 +145,7 @@
           "name": "안전한가요? 제 데이터를 어딘가로 보내나요?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다."
+            "text": "모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 오류 보고서는 직접 켠 경우에만 개발자에게 전송됩니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다."
           }
         },
         {
@@ -314,7 +314,7 @@
         <p>관리자 권한이 필요 없습니다.</p>
       </div>
       <ol class="steps">
-        <li><h3>설치</h3><p>최신 릴리스에서 <code translate="no">CladxSwitcher-Setup-1.0.12.exe</code>를 내려받아 실행하세요. 내 계정에만 설치되고 시작 메뉴에 바로 가기가 추가됩니다.</p></li>
+        <li><h3>설치</h3><p>최신 릴리스에서 <code translate="no">CladxSwitcher-Setup-1.0.13.exe</code>를 내려받아 실행하세요. 내 계정에만 설치되고 시작 메뉴에 바로 가기가 추가됩니다.</p></li>
         <li><h3>계정 추가</h3><p><strong>계정 추가</strong>를 누르고 열린 창에서 한 번 로그인하세요. 격리된 Claude Desktop 프로필에서 로그인 상태가 유지됩니다.</p></li>
         <li><h3>한도 확인</h3><p>계정마다 5시간 및 주간 사용량과 초기화 시각이 표시됩니다. 가장 여유 있는 계정을 알려 줍니다.</p></li>
         <li><h3>계속 작업</h3><p>계정이 소진되면 Claude Code 세션을 다른 계정으로 옮기거나, 자동 조종에 맡기세요.</p></li>
@@ -377,7 +377,7 @@
       <div class="privacy">
         <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="방패 뒤 유리 돔 안에 안전하게 담긴 계정 카드들, 밖으로 나가는 것은 없음">
         <dl class="promises">
-          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">로컬에서만</dt><dd>원격 측정도, 자체 서버도 없습니다. 각 계정은 자기 몫으로만 claude.ai와 통신합니다.</dd></div>
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">로컬에서만</dt><dd>원격 측정도, 자체 서버도 없습니다. 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 오류 보고서는 직접 켠 경우에만 개발자에게 전송됩니다.</dd></div>
           <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">자격 증명은 그대로</dt><dd>로그인 정보는 출력하거나 기록하거나 내보내지 않습니다.</dd></div>
           <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main은 보호됩니다</dt><dd>원래의 Claude Desktop 프로필은 읽기만 하고 절대 쓰지 않습니다.</dd></div>
           <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">오픈 소스</dt><dd>모든 코드가 <a href="https://github.com/7jrb/cladx-switcher">GitHub</a>에 있고, 모든 다운로드의 SHA-256 값도 함께 공개합니다.</dd></div>
@@ -401,7 +401,7 @@
         <details><summary><h3>Claude Code와 함께 쓸 수 있나요?</h3></summary>
           <div><p>네. Claude Code 세션을 나열하고, 계정 사이에서 옮기고, 토큰을 세며, Claude Code 상태 표시줄용 <code translate="no">cladx statusline</code> 명령을 추가합니다.</p></div></details>
         <details><summary><h3>안전한가요? 제 데이터를 어딘가로 보내나요?</h3></summary>
-          <div><p>모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다.</p></div></details>
+          <div><p>모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 오류 보고서는 직접 켠 경우에만 개발자에게 전송됩니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다.</p></div></details>
         <details><summary><h3>Windows가 “Windows의 PC 보호”라고 표시하는 이유는 무엇인가요?</h3></summary>
           <div><p>설치 프로그램이 새로 나왔고 아직 코드 서명이 되지 않아 Windows SmartScreen이 알아보지 못하기 때문입니다. <strong>추가 정보</strong>를 누른 다음 <strong>실행</strong>을 누르세요. 소스 코드와 모든 다운로드의 SHA-256 값은 GitHub에 공개되어 있습니다.</p></div></details>
         <details><summary><h3>무료인가요? macOS나 Linux에서도 되나요?</h3></summary>
@@ -422,7 +422,7 @@
             <a class="btn btn-primary" href="https://github.com/7jrb/cladx-switcher/releases/latest">Windows용 다운로드</a>
             <a class="btn btn-quiet" href="https://github.com/7jrb/cladx-switcher">소스 코드</a>
           </div>
-          <p>버전 1.0.12, <time datetime="2026-12-12">2026년 12월 12일</time> 업데이트. Windows 10 또는 11(64비트)과 Claude Desktop 앱이 필요하며, 세션 기능에는 Claude Code도 필요합니다.</p>
+          <p>버전 1.0.13, <time datetime="2026-12-12">2026년 12월 12일</time> 업데이트. Windows 10 또는 11(64비트)과 Claude Desktop 앱이 필요하며, 세션 기능에는 Claude Code도 필요합니다.</p>
         </div>
       </div>
     </div>

@@ -5,7 +5,8 @@ last lines of crash.log, with nothing personal in it.
 
 Left out on purpose, whatever the source: e-mail addresses (name@…), the Windows user name in
 paths, account and profile folder names, tokens and cookies (crash.log never holds those, and the
-report adds none). It is built on this PC and only leaves it the way the owner chooses.
+report adds none). It is built on this PC and leaves it only on the owner's click, or by itself
+once the owner switched on automatic reports (auto_report).
 """
 from __future__ import annotations
 
@@ -103,10 +104,10 @@ def report(error: str = "", where: str = "") -> str:
     return clean("\n".join(out))
 
 
-# --- Sending a report: only when the owner presses «Send to the developer» ------------------------ #
-# The one request this makes goes to the project's own Discord channel (a webhook). It carries the
-# cleaned report above and the app's name; nothing is sent in the background, ever. Mentions are
-# switched off so an error text can never ping anyone, and a few sends per run are allowed at most.
+# --- Sending a report: on «Send to the developer», or by itself once the owner switched on ------- #
+# automatic reports (auto_report). The one request this makes goes to the project's own Discord
+# channel (a webhook). It carries the cleaned report above and the app's name. Mentions are switched
+# off so an error text can never ping anyone, and a few sends per ten minutes are allowed at most.
 REPORT_WEBHOOK = ("https://discord.com/api/webhooks/1581060728109015251/"
                   "0-MbE-s2lFqkU3VVyY4gQSM3W2iuBYAQMk1qo29pzx-eFXahnICJcpSX0TcwNfaCt2ub")
 SEND_LIMIT = 3                     # sends …
@@ -121,18 +122,20 @@ def can_send(now: float | None = None) -> bool:
     return bool(REPORT_WEBHOOK) and len([t for t in _sent if now - t < SEND_WINDOW]) < SEND_LIMIT
 
 
-def _summary(text: str) -> str:
+def _summary(text: str, kind: str = "") -> str:
     lines = text.splitlines()
     head = lines[0] if lines else "Cladx Switcher"
+    if kind:
+        head = f"[{kind}] {head}"
     error = next((ln for ln in lines if ln.startswith("error:")), "")
     windows = lines[1] if len(lines) > 1 else ""
     claude = next((ln for ln in lines if ln.startswith("Claude:")), "")
     return "\n".join(x for x in (f"**{head}**", windows, claude, error[:900]) if x)[:1900]
 
 
-def send(text: str, *, timeout: float = 15.0, opener=None) -> bool:
+def send(text: str, *, timeout: float = 15.0, opener=None, kind: str = "") -> bool:
     """Post the report to the developer's channel: a short summary, the whole report as a file.
-    True when Discord took it."""
+    `kind` ("crash", "error", "problem") marks an automatic one. True when Discord took it."""
     import json
     import time
     import urllib.request
@@ -143,7 +146,7 @@ def send(text: str, *, timeout: float = 15.0, opener=None) -> bool:
     if not can_send():
         return False
     boundary = uuid.uuid4().hex
-    payload = {"username": "Cladx Switcher reports", "content": _summary(text),
+    payload = {"username": "Cladx Switcher reports", "content": _summary(text, kind),
                "allowed_mentions": {"parse": []}}
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
             f"Content-Type: application/json\r\n\r\n{json.dumps(payload, ensure_ascii=False)}\r\n"

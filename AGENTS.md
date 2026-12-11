@@ -47,6 +47,7 @@ window would not open on a user's PC.
 | `app/move_all.py` | every session of one account to another in one go (entries written while each window is closed), with one undo |
 | `app/detached.py` | starts each account's Claude through a relay that exits, so it is a program of its own (End task on one ends only it) |
 | `app/diagnostics.py` | the problem report on error boxes: copy it, or send it to the developer on a click |
+| `app/auto_report.py` | automatic error and crash reports, only once the owner switched them on |
 | `app/claude_notices.py` | Claude Desktop's own "Claude" toast, off while the studio sends its own (and back on when it is not) |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
 | `app/self_update.py` | the Update button: download the newest Setup, check its SHA-256, run it with `--update` |
@@ -77,8 +78,8 @@ window would not open on a user's PC.
   English goes in `i18n.EN`, and other languages in `locales/<code>.json`, keyed by the English text.
   Keep placeholders such as `{0}` and `{1:,}` exactly as they are, then run `tools\i18n_export.py --check`.
 - **No telemetry.** The only network calls are each account's own claude.ai requests and one
-  anonymous daily GitHub release check (`app/updates.py`). Don't add others. Two exceptions, and only
-  on a click:
+  anonymous daily GitHub release check (`app/updates.py`). Don't add others. The exceptions, each
+  only on a click or the owner's yes:
   - when Claude Desktop is missing, **Install Claude** runs `winget install Anthropic.Claude` in a
     visible console (`app/claude_finder.py`); it sends nothing about the user, and winget asks the
     user to accept the terms.
@@ -88,8 +89,14 @@ window would not open on a user's PC.
     Nothing is downloaded before the click.
   - on an error box, **Send report to the developer** (`app/diagnostics.py`) posts the cleaned report
     (versions, the error, the end of crash.log; `diagnostics.clean` removes addresses, the Windows user
-    and account names) to the project's Discord webhook, with mentions off and a few sends per run.
-    Never send it, or anything else, without that click.
+    and account names) to the project's Discord webhook, with mentions off and a few sends per ten minutes.
+  - **automatic error reports** (`app/auto_report.py`), only after the owner said yes: the studio asks
+    once (and after a crash while unanswered), and Settings has the switch (`auto_report.PREF`, off
+    until then). When on, the same cleaned report goes to the same webhook by itself for a crash of the
+    last run (found in crash.log at the next start), an uncaught error, a failed background job or an
+    error box, and a problem the app found itself (a move that did not land). Each error once a week
+    at most, `DAILY_LIMIT` a day. Never send anything while the switch is off, and never widen what a
+    report holds beyond `diagnostics.report`.
 - **Honest, sparing requests.** Every request names the app (`usage._user_agent()`:
   `CladxSwitcher/<version>`). Never pose as a browser or as Claude, and never forward browser cookies such
   as `cf_clearance`. Don't shorten the usage intervals (`studio_dialogs.USAGE_INTERVALS_MIN`, the tray

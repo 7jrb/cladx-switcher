@@ -201,6 +201,13 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
             check_now.setCursor(Qt.CursorShape.PointingHandCursor)
             check_now.clicked.connect(lambda: getattr(self._win, "check_for_update_now", lambda: None)())
             grid.addWidget(check_now, row, 0, 1, 1); row += 1
+        import auto_report
+
+        self.auto_reports = self._pref_check(
+            tr('أرسل تقارير الأعطال للمطوّر تلقائياً'), auto_report.PREF, False,
+            tip=tr('عند خطأ أو إغلاق مفاجئ: إصدار البرنامج وويندوز وClaude، ونص الخطأ ومكانه في الكود. '
+                   'لا بريد ولا أسماء حسابات ولا محادثات ولا توكنز. ثمانية تقارير في اليوم على الأكثر.'))
+        grid.addWidget(self.auto_reports, row, 0, 1, 2); row += 1
         guide = QPushButton(tr('عرض دليل البداية'))
         guide.setCursor(Qt.CursorShape.PointingHandCursor)
         guide.clicked.connect(self._on_guide)

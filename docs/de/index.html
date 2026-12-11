@@ -53,7 +53,7 @@
       "description": "Kostenlose Open-Source-App für Windows, die mehrere Claude-Desktop-Konten nebeneinander ausführt, jedes in einem eigenen isolierten Profil. Sie zeigt das 5-Stunden- und Wochenlimit jedes Kontos samt Reset-Zeiten und verschiebt Claude-Code-Sitzungen zu einem anderen Konto, wenn eines sein Limit erreicht.",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "1.0.12",
+      "softwareVersion": "1.0.13",
       "dateModified": "2026-12-07",
       "inLanguage": [
         "en",
@@ -145,7 +145,7 @@
           "name": "Ist es sicher? Schickt es meine Daten irgendwohin?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Alles läuft auf deinem PC. Es gibt keine Telemetrie und keinen eigenen Server; jedes Konto spricht nur für sich selbst mit claude.ai. Anmeldedaten werden nie protokolliert oder exportiert, und der Quellcode ist offen."
+            "text": "Alles läuft auf deinem PC. Es gibt keine Telemetrie und keinen eigenen Server; jedes Konto spricht nur für sich selbst mit claude.ai. Fehlerberichte gehen nur an den Entwickler, wenn du sie einschaltest. Anmeldedaten werden nie protokolliert oder exportiert, und der Quellcode ist offen."
           }
         },
         {
@@ -314,7 +314,7 @@
         <p>Keine Administratorrechte nötig.</p>
       </div>
       <ol class="steps">
-        <li><h3>Installieren</h3><p>Lade <code translate="no">CladxSwitcher-Setup-1.0.12.exe</code> aus dem neuesten Release herunter und starte es. Es installiert nur für dich und legt eine Verknüpfung im Startmenü an.</p></li>
+        <li><h3>Installieren</h3><p>Lade <code translate="no">CladxSwitcher-Setup-1.0.13.exe</code> aus dem neuesten Release herunter und starte es. Es installiert nur für dich und legt eine Verknüpfung im Startmenü an.</p></li>
         <li><h3>Konten hinzufügen</h3><p>Klicke auf <strong>Konto hinzufügen</strong> und melde dich einmal in seinem Fenster an. Es bleibt angemeldet, in seinem eigenen isolierten Claude-Desktop-Profil.</p></li>
         <li><h3>Limits im Blick</h3><p>Jedes Konto zeigt seine 5-Stunden- und Wochennutzung samt Reset-Zeiten. Das Konto mit der meisten Luft wird genannt.</p></li>
         <li><h3>Weitermachen</h3><p>Ist ein Konto aufgebraucht, verschiebe deine Claude-Code-Sitzung zu einem anderen, oder lass das den Autopilot erledigen.</p></li>
@@ -377,7 +377,7 @@
       <div class="privacy">
         <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="Kontokarten sicher unter einer Glaskuppel mit einem Schild davor; nichts verlässt sie">
         <dl class="promises">
-          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">Nur lokal</dt><dd>Keine Telemetrie und kein eigener Server. Jedes Konto spricht nur für sich selbst mit claude.ai.</dd></div>
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">Nur lokal</dt><dd>Keine Telemetrie und kein eigener Server. Jedes Konto spricht nur für sich selbst mit claude.ai. Fehlerberichte gehen nur an den Entwickler, wenn du sie einschaltest.</dd></div>
           <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">Zugangsdaten bleiben, wo sie sind</dt><dd>Anmeldedaten werden nie ausgegeben, protokolliert oder exportiert.</dd></div>
           <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main ist geschützt</dt><dd>Dein ursprüngliches Claude-Desktop-Profil wird nur gelesen, nie beschrieben.</dd></div>
           <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">Open Source</dt><dd>Jede Zeile liegt auf <a href="https://github.com/7jrb/cladx-switcher">GitHub</a>, mit SHA-256-Prüfsummen für jeden Download.</dd></div>
@@ -401,7 +401,7 @@
         <details><summary><h3>Funktioniert es mit Claude Code?</h3></summary>
           <div><p>Ja. Es listet deine Claude-Code-Sitzungen auf, verschiebt sie zwischen Konten, zählt ihre Tokens und bringt den Befehl <code translate="no">cladx statusline</code> für die Statuszeile von Claude Code mit.</p></div></details>
         <details><summary><h3>Ist es sicher? Schickt es meine Daten irgendwohin?</h3></summary>
-          <div><p>Alles läuft auf deinem PC. Es gibt keine Telemetrie und keinen eigenen Server; jedes Konto spricht nur für sich selbst mit claude.ai. Anmeldedaten werden nie protokolliert oder exportiert, und der Quellcode ist offen.</p></div></details>
+          <div><p>Alles läuft auf deinem PC. Es gibt keine Telemetrie und keinen eigenen Server; jedes Konto spricht nur für sich selbst mit claude.ai. Fehlerberichte gehen nur an den Entwickler, wenn du sie einschaltest. Anmeldedaten werden nie protokolliert oder exportiert, und der Quellcode ist offen.</p></div></details>
         <details><summary><h3>Warum sagt Windows „Der Computer wurde durch Windows geschützt“?</h3></summary>
           <div><p>Das Installationsprogramm ist neu und noch nicht signiert, daher kennt Windows SmartScreen es nicht. Wähle <strong>Weitere Informationen</strong> und dann <strong>Trotzdem ausführen</strong>. Quellcode und SHA-256-Prüfsummen jedes Downloads sind auf GitHub veröffentlicht.</p></div></details>
         <details><summary><h3>Ist es kostenlos? Läuft es unter macOS oder Linux?</h3></summary>
@@ -422,7 +422,7 @@
             <a class="btn btn-primary" href="https://github.com/7jrb/cladx-switcher/releases/latest">Für Windows herunterladen</a>
             <a class="btn btn-quiet" href="https://github.com/7jrb/cladx-switcher">Quellcode</a>
           </div>
-          <p>Version 1.0.12, aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time>. Benötigt Windows 10 oder 11 (64 Bit) und die Claude-Desktop-App, dazu Claude Code für die Sitzungsfunktionen.</p>
+          <p>Version 1.0.13, aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time>. Benötigt Windows 10 oder 11 (64 Bit) und die Claude-Desktop-App, dazu Claude Code für die Sitzungsfunktionen.</p>
         </div>
       </div>
     </div>

@@ -78,19 +78,22 @@ def _while_closed(key: str, write) -> str:
 def run(p: Plan, *, archive: bool = True) -> dict:
     """Move `p.movable` now. Returns what happened, for the result message and the undo:
     moved (titles), created (entries new in the target), skipped_deleted (removed there by the owner),
-    archived ("done" / "restart" / "later" / "main" / "off"), target_how, batch (for undo)."""
+    archived ("done" / "restart" / "later" / "main" / "off"), target_how, batch (for undo), and what
+    reading the target back found: verified (titles in place) and problems ([(title, why)])."""
     why = check(p)
     if why:
         raise ValueError(why)
     if p.movable and studio_core.window_plan(p.target_key) == "later":
         raise RuntimeError(tr('جلسة تعمل الآن في الحساب الهدف: انتظر حتى تنتهي من ردّها ثم انقل.'))
     moved, created, deleted = [], [], []
+    given: dict[str, tuple[str, str]] = {}
 
     def write_target() -> None:
         for sess in p.movable:
             existed = studio_core._entry_for(p.target_key, sess.cli_session_id) is not None
             model, effort = studio_core.session_settings(sess)
             if studio_core.prewrite_entry(sess, p.target_key, model, effort):
+                given[sess.cli_session_id] = (model, effort)
                 moved.append(sess)
                 if not existed:
                     created.append(sess)
@@ -112,12 +115,50 @@ def run(p: Plan, *, archive: bool = True) -> dict:
                         continue
             archived = _while_closed(p.source_key, archive_source)
     batch = _log(p, moved, created, archived not in ("off", "main"))
+    checked = verify(p.target_key, moved, given)
     if target_how == "done" and moved:
         studio_core.focus_or_launch_account(p.target_key, minimize_others=False)   # go on there
     elif archived == "restart" and moved:
         studio_core.front_again(p.source_key, p.target_key)    # the relaunched source took the front
     return {"moved": [s.title for s in moved], "created": len(created), "skipped_deleted": [s.title for s in deleted],
-            "busy": [s.title for s in p.busy], "archived": archived, "target_how": target_how, "batch": batch}
+            "busy": [s.title for s in p.busy], "archived": archived, "target_how": target_how, "batch": batch,
+            "verified": checked["ok"], "problems": checked["problems"]}
+
+
+def verify(target_key: str, moved: list, settings: dict | None = None) -> dict:
+    """Read back, from disk, what the move wrote: each moved session must now have an entry in the
+    target's own list, not archived, keyed to the same conversation, with the model and effort it
+    was given, and its conversation file must still be on this PC. Reads only.
+    Returns {"ok": [titles], "problems": [(title, why)]}."""
+    import json
+
+    settings = settings or {}
+    ok, problems = [], []
+    for sess in moved:
+        path = studio_core._entry_for(target_key, sess.cli_session_id)
+        if path is None:
+            problems.append((sess.title, tr('لا توجد في قائمة الحساب الهدف')))
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            problems.append((sess.title, tr('ملفها في الحساب الهدف لا يُقرأ')))
+            continue
+        if not isinstance(data, dict) or data.get("cliSessionId") != sess.cli_session_id:
+            problems.append((sess.title, tr('ملفها في الحساب الهدف لا يُقرأ')))
+            continue
+        if data.get("isArchived"):
+            problems.append((sess.title, tr('مؤرشفة في الحساب الهدف')))
+            continue
+        model, effort = settings.get(sess.cli_session_id, ("", ""))
+        if (model and data.get("model") != model) or (effort and data.get("effort") != effort):
+            problems.append((sess.title, tr('الموديل أو الجهد لم يُحفظ')))
+            continue
+        if studio_core.find_cli_jsonl_path(sess.cli_session_id, sess.cwd) is None:
+            problems.append((sess.title, tr('ملف المحادثة غير موجود على الجهاز')))
+            continue
+        ok.append(sess.title)
+    return {"ok": ok, "problems": problems}
 
 
 def _log(p: Plan, moved: list, created: list, archived: bool) -> str:

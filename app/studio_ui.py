@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
@@ -345,9 +345,18 @@ IDLE_WAIT_SECONDS = 3 * 3600             # ...and how long it waits before givin
 
 # --- Background Workers ---------------------------------------------------- #
 class RefreshWorker(QObject):
+    """One account read. It lives on the UI thread and its run() goes on a plain Python thread, so
+    every signal reaches the window queued.
+
+    It used to run on a QThread made and torn down for every poll (every 8 s, thousands a day).
+    About once in a few thousand, Qt deleted that thread while it was still clearing its Python
+    state, and the whole app died with an access violation inside python313.dll, on a thread with
+    no Python frame. A Python thread is set up and cleared by Python itself."""
+
     finished = Signal(list, bool)
     failed = Signal(str)
     limit_hits = Signal(list)          # [(cli_session_id, title, source_key)]
+    ended = Signal()                   # last, after finished or failed: the read is over
 
     def __init__(self, fetch_usage: bool, use_disk_cache: bool, limit_seen: set | None = None):
         super().__init__()
@@ -395,7 +404,10 @@ class RefreshWorker(QObject):
             self._watch_limits()
             self.finished.emit(snaps, self.fetch_usage)
         except Exception as exc:
+            _report_error(exc, "account read")
             self.failed.emit(str(exc))
+        finally:
+            self.ended.emit()
 
 
 def theme_choices() -> list[tuple[str, str]]:
@@ -459,13 +471,31 @@ def warn(parent, title, text, buttons=None, default=None, **style):
     return _brand_box(parent, "warning", title, text, buttons, default, **style)
 
 
+def _report_error(exc: BaseException, where: str) -> None:
+    """An error a user met, to the developer when automatic reports are on (auto_report)."""
+    try:
+        import traceback
+
+        import auto_report
+
+        auto_report.submit("error", f"{type(exc).__name__}: {exc}", where,
+                           "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+    except Exception:  # noqa: BLE001 - a report must never raise a second error
+        pass
+
+
 def fail(parent, title, text, buttons=None, default=None):
     """An error box. Its «Copy problem report» puts a report on the clipboard (diagnostics.report:
     what is installed, this error, the end of crash.log, nothing personal) to send to the developer."""
     import diagnostics
 
+    import auto_report
+
     box = build_brand_box(parent, "critical", title, text, buttons, default)
     send = box.addButton(tr('إرسال التقرير للمطوّر'), QMessageBox.ButtonRole.ActionRole)
+    if auto_report.submit("error", str(text), str(title)):          # automatic reports are on
+        send.setText(tr('أُرسل التقرير تلقائياً'))
+        send.setEnabled(False)
     send.setToolTip(tr('يرسل إصدار البرنامج وويندوز وClaude، وهذا الخطأ وآخر السجل، بلا بريد ولا أسماء حسابات. '
                        'لا يُرسل شيء إلا بهذه الضغطة.'))
     copy = box.addButton(tr('نسخ تقرير المشكلة'), QMessageBox.ButtonRole.ActionRole)
@@ -727,6 +757,7 @@ class _Job(QObject):
             try:
                 self.done.emit(fn())
             except Exception as exc:          # shown to the user as-is
+                _report_error(exc, getattr(fn, "__qualname__", "background job"))
                 self.failed.emit(str(exc))
 
         threading.Thread(target=run, daemon=True).start()
@@ -1872,7 +1903,7 @@ class StudioWindow(QMainWindow):
         self._snapshots: list[studio_core.AccountSnapshot] = []
         self._last_usage: dict[str, tuple[str, list[tuple[str, float, str]], str, bool]] = {}
         self._prev_pcts: dict[tuple[str, str], float] = {}
-        self._refresh_thread: QThread | None = None
+        self._refresh_thread: threading.Thread | None = None
         self._refresh_worker: RefreshWorker | None = None
         self._pending_usage_refresh = False
         self._quitting = False
@@ -1972,6 +2003,8 @@ class StudioWindow(QMainWindow):
         self._update_timer.timeout.connect(self._check_for_update)
         self._update_timer.start(UPDATE_POLL_MS)
         QTimer.singleShot(900, self._maybe_welcome)
+        self._ask_reports_on_show = False
+        QTimer.singleShot(4000, self._check_reports)     # after the welcome guide, off the first paint
         import studio_features
 
         self._locked = studio_features.pin_enabled()
@@ -3100,6 +3133,55 @@ class StudioWindow(QMainWindow):
             return
         self._on_open_guide()
 
+    # --- automatic error reports (auto_report): asked once, and after a crash while unanswered --- #
+    def _check_reports(self) -> None:
+        import auto_report
+
+        try:
+            crashes = auto_report.last_run_crashes()
+        except Exception:  # noqa: BLE001
+            crashes = []
+        if auto_report.enabled():
+            auto_report.report_crashes(crashes)
+            return
+        if auto_report.answered() or getattr(self, "_quitting", False):
+            return
+        if crashes:
+            self._ask_reports(crashes)
+        elif not studio_core.get_studio_pref("auto_reports_asked", False):
+            if self.isVisible() and not self.isMinimized():
+                self._ask_reports([])
+            else:
+                self._ask_reports_on_show = True             # started in the tray: ask when it opens
+
+    def _ask_reports(self, crashes: list) -> None:
+        import auto_report
+
+        self._ask_reports_on_show = False
+        studio_core.set_studio_pref("auto_reports_asked", True)
+        if crashes:
+            title = tr('أُغلق البرنامج فجأة آخر مرة')
+            text = tr('نرسل تقرير العطل للمطوّر ليصلحه؟')
+        else:
+            title = tr('ساعدنا نصلّح الأعطال')
+            text = tr('إذا صار خطأ أو انغلق البرنامج فجأة، يرسل البرنامج تقريراً للمطوّر بنفسه.')
+        text += "\n" + tr('التقرير فيه إصدار البرنامج وويندوز وClaude، ونص الخطأ ومكانه في الكود. '
+                           'لا بريد ولا أسماء حسابات ولا محادثات ولا توكنز. تقدر تغيّر هذا من الإعدادات متى شئت.')
+        box = build_brand_box(self, "question", title, text, QMessageBox.StandardButton.NoButton)
+        always = box.addButton(tr('إرسال تلقائي'), QMessageBox.ButtonRole.AcceptRole)
+        once = box.addButton(tr('أرسل هذه المرة فقط'), QMessageBox.ButtonRole.ActionRole) if crashes else None
+        box.addButton(tr('لا، شكراً'), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(always)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is always:
+            auto_report.set_enabled(True)
+            auto_report.report_crashes(crashes)
+        elif once is not None and clicked is once:
+            auto_report.report_crashes(crashes, force=True)       # still unanswered: asked after a crash
+        else:
+            auto_report.set_enabled(False)
+
     def _on_open_guide(self) -> None:
         import studio_extras
 
@@ -3200,6 +3282,9 @@ class StudioWindow(QMainWindow):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        if getattr(self, "_ask_reports_on_show", False):
+            self._ask_reports_on_show = False
+            QTimer.singleShot(1200, lambda: self._ask_reports([]))
         self._stamp_taskbar_identity()
         self._poll_timer.setInterval(_POLL_VISIBLE_MS)
         self._set_usage_pace(visible=True)
@@ -3467,6 +3552,19 @@ class StudioWindow(QMainWindow):
             for sess in p.busy:                          # each goes on there once its answer is done
                 self.queue_move_when_idle(sess, p.target_key)
             text = tr('انتقلت {0} جلسة من {1} إلى {2}، بنفس الموديل والجهد.', len(res["moved"]), src, dst)
+            checked, problems = res.get("verified", []), res.get("problems", [])
+            if res["moved"]:
+                text += "\n" + tr('فحص بعد النقل: {0} من {1} موجودة الآن في قائمة {2} بموديلها وجهدها، '
+                                   'ومحادثاتها كاملة على الجهاز.', len(checked), len(res["moved"]), dst)
+                shown = checked[:4]
+                if shown:
+                    more = len(checked) - len(shown)
+                    text += "\n" + "، ".join(f"«{_elide_text(t, 28)}»" for t in shown) \
+                        + (" " + tr('و{0} غيرها', more) if more > 0 else "")
+            for title, why in problems[:5]:
+                text += "\n" + tr('لم تكتمل: «{0}»: {1}', _elide_text(title, 32), why)
+            if problems:
+                text += "\n" + tr('«تراجع عن الكل» يعيدها كما كانت.')
             notes = {"done": tr('وأُرشفت القديمة في {0}.', src), "restart": tr('وأُرشفت القديمة في {0}.', src),
                      "later": tr('القديمة تختفي من {0} عند إعادة تشغيل نافذته (فيه جلسة تعمل الآن).', src),
                      "main": tr('وتبقى ظاهرة في الرئيسي: البرنامج لا يكتب فيه.')}
@@ -3476,7 +3574,17 @@ class StudioWindow(QMainWindow):
                 text += "\n" + tr('{0} لم تُنقل لأنك حذفتها من قبل في {1}.', len(res["skipped_deleted"]), dst)
             if res["busy"]:
                 text += "\n" + tr('{0} تعمل الآن وتنتقل حين تنتهي.', len(res["busy"]))
-            box = build_brand_box(self, "info", tr('تم النقل'), text, QMessageBox.StandardButton.NoButton)
+            if problems:
+                import auto_report
+                import crash_log
+
+                line = (f"move-all: {len(problems)} of {len(res['moved'])} not in place after the move: "
+                        + "; ".join(why for _, why in problems[:5]))
+                crash_log.note(line)
+                auto_report.submit("problem", line, "move all sessions")
+            box = build_brand_box(self, "warning" if problems else "info",
+                                  tr('تم النقل') if not problems else tr('تم النقل مع مشكلة'),
+                                  text, QMessageBox.StandardButton.NoButton)
             undo = box.addButton(tr('تراجع عن الكل'), QMessageBox.ButtonRole.ActionRole) if res["batch"] else None
             box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
             box.exec()
@@ -3570,8 +3678,7 @@ class StudioWindow(QMainWindow):
                   self._shared_timer, self._done_timer):
             t.stop()
         if self._refresh_thread is not None:
-            self._refresh_thread.quit()
-            self._refresh_thread.wait(5000)
+            self._refresh_thread.join(5.0)
         QApplication.quit()
 
     def closeEvent(self, event) -> None:
@@ -3603,8 +3710,7 @@ class StudioWindow(QMainWindow):
         self._shared_timer.stop()
         self._done_timer.stop()
         if self._refresh_thread is not None:
-            self._refresh_thread.quit()
-            self._refresh_thread.wait(3000)
+            self._refresh_thread.join(3.0)
         self.floating.close()
         super().closeEvent(event)
 
@@ -3617,7 +3723,6 @@ class StudioWindow(QMainWindow):
             self._set_refreshing(True)
             self._set_status(tr('جاري قراءة حالة النوافذ والاستهلاك المباشر...'))
 
-        thread = QThread(self)
         import studio_dialogs
 
         import studio_features
@@ -3625,23 +3730,20 @@ class StudioWindow(QMainWindow):
         wants = studio_dialogs.notifications_enabled() or studio_features.autopilot_mode() != "off"
         watch = self._limit_seen if wants else None
         worker = RefreshWorker(fetch_usage=fetch_usage, use_disk_cache=use_disk_cache, limit_seen=watch)
-        worker.moveToThread(thread)
-        thread.started.connect(worker.run)
         worker.finished.connect(self._on_refresh_done)
         worker.failed.connect(self._on_refresh_error)
         worker.limit_hits.connect(self._on_limit_hits)
-        worker.finished.connect(thread.quit)
-        worker.failed.connect(thread.quit)
-        thread.finished.connect(self._cleanup_refresh)
+        worker.ended.connect(self._cleanup_refresh)
+        thread = threading.Thread(target=worker.run, name="account-read", daemon=True)
         self._refresh_thread = thread
         self._refresh_worker = worker
         thread.start()
 
     def _cleanup_refresh(self) -> None:
-        if self._refresh_worker:
-            self._refresh_worker.deleteLater()
-        if self._refresh_thread:
-            self._refresh_thread.deleteLater()
+        if self._refresh_thread is not None:
+            # "ended" is its last act: the join is a moment. It makes the UI thread hold the last
+            # reference, so the worker (a QObject of this thread) is freed here, never on the reader
+            self._refresh_thread.join(2.0)
         self._refresh_worker = None
         self._refresh_thread = None
         self._set_refreshing(False)
@@ -4104,6 +4206,9 @@ def main() -> int:
 
     crash_log.install(engine.RUNTIME_DIR, updates.STUDIO_VERSION)   # pythonw has no console: keep a trace
     crash_log.install_qt_handler()
+    import auto_report
+
+    auto_report.install()                  # uncaught errors go out only when the owner switched it on
     studio_core.sanitize_inherited_env()   # before anything reads paths or launches Claude
     engine.initialize_runtime()
     studio_core.enable_shared_usage_cache()   # one request rhythm shared with `cladx` commands

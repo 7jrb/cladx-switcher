@@ -10,7 +10,9 @@ violation inside Qt) or an uncaught exception in a slot or thread leaves no trac
     threading         uncaught exceptions in worker threads
     Qt messages       qCritical / qFatal from Qt itself (warnings are left out: too noisy)
 
-The log is local only and never sent anywhere. It holds stack traces, not credentials.
+The log stays on this PC. It holds stack traces, not credentials; a cleaned part of it leaves only
+in a problem report: on the owner's click, or by itself once the owner switched on automatic
+reports (auto_report).
 """
 from __future__ import annotations
 
@@ -24,6 +26,21 @@ from pathlib import Path
 MAX_BYTES = 1_000_000            # past this the log moves to crash.log.1 (one older copy is kept)
 
 _file = None                     # kept open for faulthandler, which writes from a crashing process
+_listeners: list = []            # called with an uncaught error's text (auto_report, when on)
+
+
+def listen(fn) -> None:
+    """Also hand every uncaught error's text to `fn` (errors raised in it are ignored)."""
+    if fn not in _listeners:
+        _listeners.append(fn)
+
+
+def _tell(text: str) -> None:
+    for fn in list(_listeners):
+        try:
+            fn(text)
+        except Exception:  # noqa: BLE001 - a listener must never raise a second error
+            pass
 
 
 def _stamp() -> str:
@@ -71,7 +88,9 @@ def install(log_dir: Path, version: str = "") -> Path | None:
     previous = sys.excepthook
 
     def excepthook(exc_type, exc, tb):
-        _write(f"[{_stamp()}] uncaught error\n" + "".join(traceback.format_exception(exc_type, exc, tb)))
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        _write(f"[{_stamp()}] uncaught error\n" + text)
+        _tell(text)
         if previous not in (None, sys.__excepthook__):
             previous(exc_type, exc, tb)
 
@@ -79,8 +98,9 @@ def install(log_dir: Path, version: str = "") -> Path | None:
         if args.exc_type is SystemExit:
             return
         name = getattr(args.thread, "name", "?")
-        _write(f"[{_stamp()}] uncaught error in thread {name}\n"
-               + "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)))
+        text = "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+        _write(f"[{_stamp()}] uncaught error in thread {name}\n" + text)
+        _tell(text)
 
     sys.excepthook = excepthook
     threading.excepthook = thread_hook

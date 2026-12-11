@@ -779,21 +779,42 @@ def rename_profile(old: str, new: str) -> None:
 
 
 # --- Running processes ---------------------------------------------------- #
-def _processes(*apps: App) -> list[tuple[App, int, str, str]]:
-    """Read process details for the requested apps in one Windows query."""
+class ProcessScanFailed(RuntimeError):
+    """Windows would not list the running Claude (or Codex) processes."""
+
+    def __init__(self, names: str):
+        from i18n import tr
+
+        super().__init__(tr('تعذر التحقق من نوافذ {0} المفتوحة. حاول مرة أخرى.', names))
+
+
+def _native_processes(apps: tuple[App, ...]) -> list[tuple[App, int, str, str]] | None:
+    """The same rows read straight from Windows (no PowerShell). None when that cannot be done,
+    or when a process's command line could not be read (it tells a profile from Main)."""
+    import winproc
+
+    rows: list[tuple[App, int, str, str]] = []
+    for app in apps:
+        found = winproc.list_processes(app.exe_name)
+        if found is None:
+            return None
+        for pid, _parent, exe_path, cmd in found:
+            if not cmd:
+                return None
+            rows.append((app, pid, exe_path, cmd))
+    return rows
+
+
+def _powershell_processes(apps: tuple[App, ...]) -> list[tuple[App, int, str, str]]:
     by_name = {app.exe_name.lower(): app for app in apps}
     filter_expr = " OR ".join(f"Name='{app.exe_name}'" for app in apps)
-    try:
-        out = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             "[Console]::OutputEncoding = [Text.UTF8Encoding]::new(); "
-             f'Get-CimInstance Win32_Process -Filter "{filter_expr}" -ErrorAction Stop '
-             '| ForEach-Object { "$($_.Name)|$($_.ProcessId)|$($_.ExecutablePath)|$($_.CommandLine)" }'],
-            capture_output=True, encoding="utf-8", timeout=10, creationflags=NO_WINDOW, check=True,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        names = " or ".join(app.display for app in apps)
-        raise RuntimeError(f"Could not check which {names} instances are running. Try again.") from exc
+    out = subprocess.run(
+        ["powershell", "-NoProfile", "-Command",
+         "[Console]::OutputEncoding = [Text.UTF8Encoding]::new(); "
+         f'Get-CimInstance Win32_Process -Filter "{filter_expr}" -ErrorAction Stop '
+         '| ForEach-Object { "$($_.Name)|$($_.ProcessId)|$($_.ExecutablePath)|$($_.CommandLine)" }'],
+        capture_output=True, encoding="utf-8", timeout=20, creationflags=NO_WINDOW, check=True,
+    )
     procs: list[tuple[App, int, str, str]] = []
     for line in out.stdout.splitlines():
         parts = line.split("|", 3)
@@ -804,6 +825,18 @@ def _processes(*apps: App) -> list[tuple[App, int, str, str]]:
         if app is not None and pid_str.strip().isdigit():
             procs.append((app, int(pid_str), exe_path, cmd))
     return procs
+
+
+def _processes(*apps: App) -> list[tuple[App, int, str, str]]:
+    """Read process details for the requested apps: natively first (milliseconds, and it works where
+    PowerShell is blocked or slow to start), PowerShell's process list only when that cannot."""
+    native = _native_processes(apps)
+    if native is not None:
+        return native
+    try:
+        return _powershell_processes(apps)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ProcessScanFailed(" / ".join(app.display for app in apps)) from exc
 
 
 def _kill_pids(pids: list[int]) -> int:

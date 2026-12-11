@@ -1085,3 +1085,28 @@ EN.update({    # the problem report on error boxes (diagnostics)
     'أُرسل التقرير، شكراً': 'Report sent, thank you',
     'تعذر الإرسال، انسخ التقرير وأرسله': 'Could not send; copy the report and send it',
 })
+
+EN.update({    # automatic reports, the move check, the running-windows check
+    'تعذر التحقق من نوافذ {0} المفتوحة. حاول مرة أخرى.': 'Could not check which {0} windows are open. Try again.',
+    'أُرسل التقرير تلقائياً': 'Report sent automatically',
+    'أُغلق البرنامج فجأة آخر مرة': 'The app closed unexpectedly last time',
+    'نرسل تقرير العطل للمطوّر ليصلحه؟': 'Send the crash report to the developer so it can be fixed?',
+    'ساعدنا نصلّح الأعطال': 'Help us fix problems',
+    'إذا صار خطأ أو انغلق البرنامج فجأة، يرسل البرنامج تقريراً للمطوّر بنفسه.': 'When an error happens or the app closes unexpectedly, the app sends a report to the developer by itself.',
+    'التقرير فيه إصدار البرنامج وويندوز وClaude، ونص الخطأ ومكانه في الكود. لا بريد ولا أسماء حسابات ولا محادثات ولا توكنز. تقدر تغيّر هذا من الإعدادات متى شئت.': 'A report holds the app, Windows and Claude versions, the error and where in the code it happened. No e-mail, account names, conversations or tokens. You can change this in Settings at any time.',
+    'إرسال تلقائي': 'Send automatically',
+    'لا، شكراً': 'No, thanks',
+    'أرسل هذه المرة فقط': 'Send this time only',
+    'فحص بعد النقل: {0} من {1} موجودة الآن في قائمة {2} بموديلها وجهدها، ومحادثاتها كاملة على الجهاز.': "Checked after the move: {0} of {1} are now in {2}'s list with their model and effort, and their conversations are complete on this PC.",
+    'لم تكتمل: «{0}»: {1}': 'Not complete: “{0}”: {1}',
+    '«تراجع عن الكل» يعيدها كما كانت.': '“Undo all” puts them back as they were.',
+    'تم النقل مع مشكلة': 'Moved, with a problem',
+    'و{0} غيرها': 'and {0} more',
+    'أرسل تقارير الأعطال للمطوّر تلقائياً': 'Send error reports to the developer automatically',
+    'عند خطأ أو إغلاق مفاجئ: إصدار البرنامج وويندوز وClaude، ونص الخطأ ومكانه في الكود. لا بريد ولا أسماء حسابات ولا محادثات ولا توكنز. ثمانية تقارير في اليوم على الأكثر.': 'On an error or an unexpected close: the app, Windows and Claude versions, the error and where in the code it happened. No e-mail, account names, conversations or tokens. Eight reports a day at most.',
+    'لا توجد في قائمة الحساب الهدف': "not in the target account's list",
+    'ملفها في الحساب الهدف لا يُقرأ': 'its file in the target account cannot be read',
+    'مؤرشفة في الحساب الهدف': 'archived in the target account',
+    'الموديل أو الجهد لم يُحفظ': 'the model or effort was not saved',
+    'ملف المحادثة غير موجود على الجهاز': 'the conversation file is not on this PC',
+})

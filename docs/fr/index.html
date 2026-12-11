@@ -53,7 +53,7 @@
       "description": "Application Windows gratuite et open source qui ouvre plusieurs comptes Claude Desktop côte à côte, chacun dans son propre profil isolé, affiche les limites de 5 heures et hebdomadaire de chaque compte avec leurs heures de réinitialisation, et déplace les sessions Claude Code vers un autre compte quand l’un atteint sa limite.",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "1.0.12",
+      "softwareVersion": "1.0.13",
       "dateModified": "2026-12-07",
       "inLanguage": [
         "en",
@@ -145,7 +145,7 @@
           "name": "Est-ce sûr ? Envoie-t-il mes données quelque part ?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Tout tourne sur votre PC. Il n’y a ni télémétrie ni serveur à nous ; chaque compte ne parle qu’à claude.ai, pour lui-même. Les données de connexion ne sont jamais journalisées ni exportées, et le code source est ouvert."
+            "text": "Tout tourne sur votre PC. Il n’y a ni télémétrie ni serveur à nous ; chaque compte ne parle qu’à claude.ai, pour lui-même. Les rapports d'erreur ne parviennent au développeur que si tu les actives. Les données de connexion ne sont jamais journalisées ni exportées, et le code source est ouvert."
           }
         },
         {
@@ -314,7 +314,7 @@
         <p>Aucun droit d’administrateur nécessaire.</p>
       </div>
       <ol class="steps">
-        <li><h3>Installer</h3><p>Téléchargez <code translate="no">CladxSwitcher-Setup-1.0.12.exe</code> depuis la dernière version et lancez-le. Il s’installe pour vous seul et ajoute un raccourci dans le menu Démarrer.</p></li>
+        <li><h3>Installer</h3><p>Téléchargez <code translate="no">CladxSwitcher-Setup-1.0.13.exe</code> depuis la dernière version et lancez-le. Il s’installe pour vous seul et ajoute un raccourci dans le menu Démarrer.</p></li>
         <li><h3>Ajouter des comptes</h3><p>Cliquez sur <strong>Ajouter un compte</strong> et connectez-vous une fois dans sa fenêtre. Il reste connecté, dans son propre profil Claude Desktop isolé.</p></li>
         <li><h3>Suivre vos limites</h3><p>Chaque compte affiche son utilisation sur 5 heures et sur la semaine, avec les heures de réinitialisation. Celui qui a le plus de marge est indiqué.</p></li>
         <li><h3>Continuer</h3><p>Quand un compte est épuisé, déplacez votre session Claude Code vers un autre, ou laissez le pilote automatique s’en charger.</p></li>
@@ -377,7 +377,7 @@
       <div class="privacy">
         <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="Cartes de comptes à l’abri sous un dôme de verre, un bouclier devant ; rien n’en sort">
         <dl class="promises">
-          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">Uniquement en local</dt><dd>Aucune télémétrie et aucun serveur à nous. Chaque compte ne parle qu’à claude.ai, pour lui-même.</dd></div>
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">Uniquement en local</dt><dd>Aucune télémétrie et aucun serveur à nous. Chaque compte ne parle qu’à claude.ai, pour lui-même. Les rapports d'erreur ne parviennent au développeur que si tu les actives.</dd></div>
           <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">Les identifiants restent en place</dt><dd>Les données de connexion ne sont jamais affichées, journalisées ni exportées.</dd></div>
           <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main est protégé</dt><dd>Votre profil Claude Desktop d’origine est seulement lu, jamais modifié.</dd></div>
           <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">Open source</dt><dd>Chaque ligne est sur <a href="https://github.com/7jrb/cladx-switcher">GitHub</a>, avec des sommes SHA-256 pour chaque téléchargement.</dd></div>
@@ -401,7 +401,7 @@
         <details><summary><h3>Est-ce que ça marche avec Claude Code ?</h3></summary>
           <div><p>Oui. Il liste vos sessions Claude Code, les déplace entre comptes, compte leurs tokens et ajoute la commande <code translate="no">cladx statusline</code> pour la barre d’état de Claude Code.</p></div></details>
         <details><summary><h3>Est-ce sûr ? Envoie-t-il mes données quelque part ?</h3></summary>
-          <div><p>Tout tourne sur votre PC. Il n’y a ni télémétrie ni serveur à nous ; chaque compte ne parle qu’à claude.ai, pour lui-même. Les données de connexion ne sont jamais journalisées ni exportées, et le code source est ouvert.</p></div></details>
+          <div><p>Tout tourne sur votre PC. Il n’y a ni télémétrie ni serveur à nous ; chaque compte ne parle qu’à claude.ai, pour lui-même. Les rapports d'erreur ne parviennent au développeur que si tu les actives. Les données de connexion ne sont jamais journalisées ni exportées, et le code source est ouvert.</p></div></details>
         <details><summary><h3>Pourquoi Windows affiche-t-il « Windows a protégé votre ordinateur » ?</h3></summary>
           <div><p>Le programme d’installation est récent et pas encore signé, donc Windows SmartScreen ne le connaît pas. Choisissez <strong>Informations complémentaires</strong>, puis <strong>Exécuter quand même</strong>. Le code source et les sommes SHA-256 de chaque téléchargement sont publiés sur GitHub.</p></div></details>
         <details><summary><h3>Est-ce gratuit ? Est-ce que ça marche sur macOS ou Linux ?</h3></summary>
@@ -422,7 +422,7 @@
             <a class="btn btn-primary" href="https://github.com/7jrb/cladx-switcher/releases/latest">Télécharger pour Windows</a>
             <a class="btn btn-quiet" href="https://github.com/7jrb/cladx-switcher">Code source</a>
           </div>
-          <p>Version 1.0.12, mise à jour le <time datetime="2026-12-12">12 décembre 2026</time>. Nécessite Windows 10 ou 11 (64 bits) et l’application Claude Desktop, plus Claude Code pour les fonctions de session.</p>
+          <p>Version 1.0.13, mise à jour le <time datetime="2026-12-12">12 décembre 2026</time>. Nécessite Windows 10 ou 11 (64 bits) et l’application Claude Desktop, plus Claude Code pour les fonctions de session.</p>
         </div>
       </div>
     </div>

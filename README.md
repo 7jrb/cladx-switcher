@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.12-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.13-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -96,16 +96,16 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.12:** with **Interface motion and effects** turned off, the window's header and the best-account bar show again (they stayed hidden on every launch).
+**New in 1.0.13:** the app no longer closes by itself now and then (the account read ran on a thread Qt made and tore down every 8 seconds, which crashed about once in a few thousand reads, adding an account included) · moving every session of an account checks the other account afterwards and says how many arrived with their model and effort, and what did not · the check of open Claude windows no longer needs PowerShell (it failed with "Could not check which Claude instances are running") · optional automatic error reports, off until you say yes.
 
-**In 1.0.11:** when Windows refuses to start Claude 19 by its file ("Access is denied"), the app starts it through Claude's own command-line name, the way Windows wants packaged apps started · error boxes have **Send report to the developer** (only when you press it; no e-mail or account names) and **Copy problem report**.
+**In 1.0.12:** with **Interface motion and effects** turned off, the window's header and the best-account bar show again (they stayed hidden on every launch).
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.12.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.13.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -148,7 +148,7 @@ guide for agents working on the code, and [llms.txt](llms.txt) is the one-page s
 
 ## Privacy and safety
 
-- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself. When an error box appears, **Send report to the developer** sends a report (versions, the error, the end of the log; no e-mail or account names) only if you press it.
+- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself. Error reports (versions, the error and where in the code it happened, the end of the log; no e-mail, account names, conversations or tokens) reach the developer only when you press **Send report to the developer** on an error box, or after you switch on **Send error reports to the developer automatically** (the app asks once; off until you say yes).
 - **Credentials stay put.** Sign-in data is never printed, logged or exported.
 - **Plain, sparing requests.** Usage is read every 10 minutes by default (20 in the tray, 30 for a
   closed account), and each request names the app (`CladxSwitcher/<version>`) instead of posing as a browser.
@@ -201,7 +201,8 @@ adds a <code>cladx statusline</code> command for Claude Code's status line.
 <summary><b>Is it safe? Does it send my data anywhere?</b></summary>
 
 Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to
-claude.ai for itself. Sign-in data is never logged or exported, and the source code is open.
+claude.ai for itself. Error reports reach the developer only if you switch them on. Sign-in data is
+never logged or exported, and the source code is open.
 </details>
 
 <details>

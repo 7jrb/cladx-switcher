@@ -54,7 +54,7 @@
       "applicationCategory": "UtilitiesApplication",
       "applicationSubCategory": "Account switcher and usage tracker for Claude",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "1.0.12",
+      "softwareVersion": "1.0.13",
       "dateModified": "2026-12-07",
       "inLanguage": ["en", "ar", "de", "es", "fr", "ja", "ko", "pt", "ru", "zh"],
       "isAccessibleForFree": true,
@@ -130,7 +130,7 @@
         {"@type": "Question", "name": "Does it work with Claude Code?",
          "acceptedAnswer": {"@type": "Answer", "text": "Yes. It lists your Claude Code sessions, moves them between accounts, counts their tokens, and adds a cladx statusline command for Claude Code’s status line."}},
         {"@type": "Question", "name": "Is it safe? Does it send my data anywhere?",
-         "acceptedAnswer": {"@type": "Answer", "text": "Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to claude.ai for itself. Sign-in data is never logged or exported, and the source code is open."}},
+         "acceptedAnswer": {"@type": "Answer", "text": "Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to claude.ai for itself. Error reports reach the developer only if you switch them on. Sign-in data is never logged or exported, and the source code is open."}},
         {"@type": "Question", "name": "Why does Windows say “Windows protected your PC”?",
          "acceptedAnswer": {"@type": "Answer", "text": "The installer is new and not yet code-signed, so Windows SmartScreen does not know it. Choose More info, then Run anyway. The source code and SHA-256 sums of every download are published on GitHub."}},
         {"@type": "Question", "name": "Is it free? Does it work on macOS or Linux?",
@@ -285,7 +285,7 @@
         <p>No administrator rights needed.</p>
       </div>
       <ol class="steps">
-        <li><h3>Install</h3><p>Download <code translate="no">CladxSwitcher-Setup-1.0.12.exe</code> from the latest release and run it. It installs for you only and adds a Start-menu shortcut.</p></li>
+        <li><h3>Install</h3><p>Download <code translate="no">CladxSwitcher-Setup-1.0.13.exe</code> from the latest release and run it. It installs for you only and adds a Start-menu shortcut.</p></li>
         <li><h3>Add accounts</h3><p>Press <strong>Add account</strong> and sign in once in its window. It stays signed in, in its own isolated Claude Desktop profile.</p></li>
         <li><h3>Watch your limits</h3><p>Every account shows its 5-hour and weekly usage and reset times. The one with the most room is named.</p></li>
         <li><h3>Keep going</h3><p>When an account runs out, move your Claude Code session to another one, or let Autopilot do it.</p></li>
@@ -348,7 +348,7 @@
       <div class="privacy">
         <img src="img/privacy.webp" width="1200" height="675" loading="lazy" alt="Account cards safe under a glass dome with a shield in front; nothing leaves it">
         <dl class="promises">
-          <div><dt><img class="i" src="img/icons/pc.webp" width="32" height="32" alt="">Local only</dt><dd>No telemetry and no server of ours. Each account only talks to claude.ai for itself.</dd></div>
+          <div><dt><img class="i" src="img/icons/pc.webp" width="32" height="32" alt="">Local only</dt><dd>No telemetry and no server of ours. Each account only talks to claude.ai for itself. Error reports reach the developer only if you switch them on.</dd></div>
           <div><dt><img class="i" src="img/icons/key.webp" width="32" height="32" alt="">Credentials stay put</dt><dd>Sign-in data is never printed, logged or exported.</dd></div>
           <div><dt><img class="i" src="img/icons/shield.webp" width="32" height="32" alt="">Main is protected</dt><dd>Your original Claude Desktop profile is only read, never written.</dd></div>
           <div><dt><img class="i" src="img/icons/code.webp" width="32" height="32" alt="">Open source</dt><dd>Every line is on <a href="https://github.com/7jrb/cladx-switcher">GitHub</a>, with SHA-256 sums for every download.</dd></div>
@@ -372,7 +372,7 @@
         <details><summary><h3>Does it work with Claude Code?</h3></summary>
           <div><p>Yes. It lists your Claude Code sessions, moves them between accounts, counts their tokens, and adds a <code translate="no">cladx statusline</code> command for Claude Code’s status line.</p></div></details>
         <details><summary><h3>Is it safe? Does it send my data anywhere?</h3></summary>
-          <div><p>Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to claude.ai for itself. Sign-in data is never logged or exported, and the source code is open.</p></div></details>
+          <div><p>Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to claude.ai for itself. Error reports reach the developer only if you switch them on. Sign-in data is never logged or exported, and the source code is open.</p></div></details>
         <details><summary><h3>Why does Windows say “Windows protected your PC”?</h3></summary>
           <div><p>The installer is new and not yet code-signed, so Windows SmartScreen does not know it. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. The source code and SHA-256 sums of every download are published on GitHub.</p></div></details>
         <details><summary><h3>Is it free? Does it work on macOS or Linux?</h3></summary>
@@ -393,7 +393,7 @@
             <a class="btn btn-primary" href="https://github.com/7jrb/cladx-switcher/releases/latest">Download for Windows</a>
             <a class="btn btn-quiet" href="https://github.com/7jrb/cladx-switcher">Source code</a>
           </div>
-          <p>Version 1.0.12, updated <time datetime="2026-12-12">12 December 2026</time>. Needs Windows 10 or 11 (64-bit) and the Claude Desktop app, plus Claude Code for the session features.</p>
+          <p>Version 1.0.13, updated <time datetime="2026-12-12">12 December 2026</time>. Needs Windows 10 or 11 (64-bit) and the Claude Desktop app, plus Claude Code for the session features.</p>
         </div>
       </div>
     </div>

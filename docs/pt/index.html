@@ -53,7 +53,7 @@
       "description": "App gratuito e de código aberto para Windows que abre várias contas do Claude Desktop lado a lado, cada uma em seu próprio perfil isolado, mostra os limites de 5 horas e semanal de cada conta com os horários de renovação e move as sessões do Claude Code para outra conta quando uma atinge o limite.",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "1.0.12",
+      "softwareVersion": "1.0.13",
       "dateModified": "2026-12-07",
       "inLanguage": [
         "en",
@@ -145,7 +145,7 @@
           "name": "É seguro? Ele envia meus dados para algum lugar?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Tudo roda no seu PC. Não há telemetria nem servidor nosso; cada conta só conversa com o claude.ai, por si mesma. Os dados de login nunca são registrados nem exportados, e o código-fonte é aberto."
+            "text": "Tudo roda no seu PC. Não há telemetria nem servidor nosso; cada conta só conversa com o claude.ai, por si mesma. Os relatórios de erro só chegam ao desenvolvedor se você os ativar. Os dados de login nunca são registrados nem exportados, e o código-fonte é aberto."
           }
         },
         {
@@ -314,7 +314,7 @@
         <p>Não precisa de permissão de administrador.</p>
       </div>
       <ol class="steps">
-        <li><h3>Instale</h3><p>Baixe <code translate="no">CladxSwitcher-Setup-1.0.12.exe</code> da versão mais recente e execute. Ele instala só para você e adiciona um atalho no menu Iniciar.</p></li>
+        <li><h3>Instale</h3><p>Baixe <code translate="no">CladxSwitcher-Setup-1.0.13.exe</code> da versão mais recente e execute. Ele instala só para você e adiciona um atalho no menu Iniciar.</p></li>
         <li><h3>Adicione contas</h3><p>Clique em <strong>Adicionar conta</strong> e faça login uma vez na janela dela. Ela fica conectada, no seu próprio perfil isolado do Claude Desktop.</p></li>
         <li><h3>Acompanhe seus limites</h3><p>Cada conta mostra seu uso de 5 horas e semanal e os horários de renovação. A que tem mais folga é indicada.</p></li>
         <li><h3>Siga em frente</h3><p>Quando uma conta se esgota, mova sua sessão do Claude Code para outra, ou deixe o piloto automático fazer isso.</p></li>
@@ -377,7 +377,7 @@
       <div class="privacy">
         <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="Cartões de contas protegidos sob uma cúpula de vidro com um escudo na frente; nada sai dela">
         <dl class="promises">
-          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">Só local</dt><dd>Sem telemetria e sem servidor nosso. Cada conta só conversa com o claude.ai, por si mesma.</dd></div>
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">Só local</dt><dd>Sem telemetria e sem servidor nosso. Cada conta só conversa com o claude.ai, por si mesma. Os relatórios de erro só chegam ao desenvolvedor se você os ativar.</dd></div>
           <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">As credenciais ficam onde estão</dt><dd>Os dados de login nunca são impressos, registrados ou exportados.</dd></div>
           <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">A Main está protegida</dt><dd>Seu perfil original do Claude Desktop só é lido, nunca alterado.</dd></div>
           <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">Código aberto</dt><dd>Cada linha está no <a href="https://github.com/7jrb/cladx-switcher">GitHub</a>, com somas SHA-256 de cada download.</dd></div>
@@ -401,7 +401,7 @@
         <details><summary><h3>Funciona com o Claude Code?</h3></summary>
           <div><p>Sim. Ele lista suas sessões do Claude Code, move entre contas, conta os tokens e adiciona o comando <code translate="no">cladx statusline</code> para a barra de status do Claude Code.</p></div></details>
         <details><summary><h3>É seguro? Ele envia meus dados para algum lugar?</h3></summary>
-          <div><p>Tudo roda no seu PC. Não há telemetria nem servidor nosso; cada conta só conversa com o claude.ai, por si mesma. Os dados de login nunca são registrados nem exportados, e o código-fonte é aberto.</p></div></details>
+          <div><p>Tudo roda no seu PC. Não há telemetria nem servidor nosso; cada conta só conversa com o claude.ai, por si mesma. Os relatórios de erro só chegam ao desenvolvedor se você os ativar. Os dados de login nunca são registrados nem exportados, e o código-fonte é aberto.</p></div></details>
         <details><summary><h3>Por que o Windows diz “O Windows protegeu o computador”?</h3></summary>
           <div><p>O instalador é novo e ainda não tem assinatura de código, então o Windows SmartScreen não o reconhece. Escolha <strong>Mais informações</strong> e depois <strong>Executar assim mesmo</strong>. O código-fonte e as somas SHA-256 de cada download estão publicados no GitHub.</p></div></details>
         <details><summary><h3>É gratuito? Funciona no macOS ou no Linux?</h3></summary>
@@ -422,7 +422,7 @@
             <a class="btn btn-primary" href="https://github.com/7jrb/cladx-switcher/releases/latest">Baixar para Windows</a>
             <a class="btn btn-quiet" href="https://github.com/7jrb/cladx-switcher">Código-fonte</a>
           </div>
-          <p>Versão 1.0.12, atualizada em <time datetime="2026-12-12">12 de dezembro de 2026</time>. Requer Windows 10 ou 11 (64 bits) e o app Claude Desktop, além do Claude Code para os recursos de sessão.</p>
+          <p>Versão 1.0.13, atualizada em <time datetime="2026-12-12">12 de dezembro de 2026</time>. Requer Windows 10 ou 11 (64 bits) e o app Claude Desktop, além do Claude Code para os recursos de sessão.</p>
         </div>
       </div>
     </div>

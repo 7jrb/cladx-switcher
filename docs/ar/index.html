@@ -62,7 +62,7 @@
       "description": "برنامج مجاني ومفتوح المصدر لويندوز يشغّل أكثر من حساب Claude Desktop معاً، كل حساب في ملف مستقل، ويعرض حد الـ 5 ساعات والحد الأسبوعي وأوقات إعادة الضبط لكل حساب، وينقل جلسات Claude Code لحساب آخر لما يصل حساب إلى حده.",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "1.0.12",
+      "softwareVersion": "1.0.13",
       "isAccessibleForFree": true,
       "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
       "license": "https://www.gnu.org/licenses/gpl-3.0.html",
@@ -85,7 +85,7 @@
         {"@type": "Question", "name": "هل يعمل مع Claude Code؟",
          "acceptedAnswer": {"@type": "Answer", "text": "نعم. يعرض جلسات Claude Code، وينقلها بين الحسابات، ويحسب توكنزها، ويضيف الأمر cladx statusline لشريط الحالة في Claude Code."}},
         {"@type": "Question", "name": "هل هو آمن؟ هل يرسل بياناتي لأي مكان؟",
-         "acceptedAnswer": {"@type": "Answer", "text": "كل شيء يعمل على جهازك. لا تتبع ولا خادم خاص بنا، وكل حساب يتصل بـ claude.ai لنفسه فقط. بيانات الدخول لا تُسجّل ولا تُصدّر، والكود المصدري مفتوح."}},
+         "acceptedAnswer": {"@type": "Answer", "text": "كل شيء يعمل على جهازك. لا تتبع ولا خادم خاص بنا، وكل حساب يتصل بـ claude.ai لنفسه فقط. تقارير الأعطال لا تصل للمطوّر إلا إذا شغّلتها بنفسك. بيانات الدخول لا تُسجّل ولا تُصدّر، والكود المصدري مفتوح."}},
         {"@type": "Question", "name": "ليش يقول ويندوز «Windows protected your PC»؟",
          "acceptedAnswer": {"@type": "Answer", "text": "لأن ملف التثبيت جديد وغير موقّع رقمياً بعد، فلا يعرفه SmartScreen. اختر More info ثم Run anyway. الكود المصدري وبصمات SHA-256 لكل ملف منشورة على GitHub."}},
         {"@type": "Question", "name": "هل هو مجاني؟ هل يعمل على ماك أو لينكس؟",
@@ -240,7 +240,7 @@
         <p>بدون صلاحيات مدير.</p>
       </div>
       <ol class="steps">
-        <li><h3>ثبّت البرنامج</h3><p>حمّل <code translate="no">CladxSwitcher-Setup-1.0.12.exe</code> من آخر إصدار وشغّله. يثبّت لحسابك فقط ويضيف اختصاراً في قائمة ابدأ.</p></li>
+        <li><h3>ثبّت البرنامج</h3><p>حمّل <code translate="no">CladxSwitcher-Setup-1.0.13.exe</code> من آخر إصدار وشغّله. يثبّت لحسابك فقط ويضيف اختصاراً في قائمة ابدأ.</p></li>
         <li><h3>أضف حساباتك</h3><p>اضغط <strong><bdi>Add&nbsp;account</bdi></strong> وسجّل الدخول مرة واحدة في نافذته، ويبقى مسجّلاً في ملف Claude&nbsp;Desktop مستقل.</p></li>
         <li><h3>راقب حدودك</h3><p>كل حساب يعرض استخدامه في الـ 5 ساعات وفي الأسبوع وأوقات إعادة الضبط، مع اسم الحساب الأوسع.</p></li>
         <li><h3>كمّل شغلك</h3><p>لما ينتهي حد حساب، انقل جلسة Claude&nbsp;Code لحساب آخر، أو خلّ الطيار الآلي يسويها.</p></li>
@@ -303,7 +303,7 @@
       <div class="privacy">
         <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="بطاقات الحسابات آمنة تحت قبة زجاجية أمامها درع، ولا يخرج منها شيء">
         <dl class="promises">
-        <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">محلي بالكامل</dt><dd>لا تتبع ولا خادم خاص بنا. كل حساب يتصل بـ claude.ai لنفسه فقط.</dd></div>
+        <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">محلي بالكامل</dt><dd>لا تتبع ولا خادم خاص بنا. كل حساب يتصل بـ claude.ai لنفسه فقط. تقارير الأعطال لا تصل للمطوّر إلا إذا شغّلتها بنفسك.</dd></div>
         <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">بيانات الدخول في مكانها</dt><dd>لا تُطبع ولا تُسجّل ولا تُصدّر.</dd></div>
         <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">الحساب الرئيسي محمي</dt><dd>ملف Claude&nbsp;Desktop الأصلي يُقرأ فقط ولا يُكتب فيه.</dd></div>
         <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">مفتوح المصدر</dt><dd>كل سطر على <a href="https://github.com/7jrb/cladx-switcher">GitHub</a>، مع بصمات SHA-256 لكل ملف تحميل.</dd></div>
@@ -327,7 +327,7 @@
         <details><summary><h3>هل يعمل مع Claude Code؟</h3></summary>
           <div><p>نعم. يعرض جلسات Claude&nbsp;Code، وينقلها بين الحسابات، ويحسب توكنزها، ويضيف الأمر <code translate="no">cladx statusline</code> لشريط الحالة في Claude&nbsp;Code.</p></div></details>
         <details><summary><h3>هل هو آمن؟ هل يرسل بياناتي لأي مكان؟</h3></summary>
-          <div><p>كل شيء يعمل على جهازك. لا تتبع ولا خادم خاص بنا، وكل حساب يتصل بـ claude.ai لنفسه فقط. بيانات الدخول لا تُسجّل ولا تُصدّر، والكود المصدري مفتوح.</p></div></details>
+          <div><p>كل شيء يعمل على جهازك. لا تتبع ولا خادم خاص بنا، وكل حساب يتصل بـ claude.ai لنفسه فقط. تقارير الأعطال لا تصل للمطوّر إلا إذا شغّلتها بنفسك. بيانات الدخول لا تُسجّل ولا تُصدّر، والكود المصدري مفتوح.</p></div></details>
         <details><summary><h3>ليش يقول ويندوز «<bdi>Windows protected your PC</bdi>»؟</h3></summary>
           <div><p>لأن ملف التثبيت جديد وغير موقّع رقمياً بعد، فلا يعرفه SmartScreen. اختر <strong><bdi>More&nbsp;info</bdi></strong> ثم <strong><bdi>Run&nbsp;anyway</bdi></strong>. الكود المصدري وبصمات SHA-256 لكل ملف منشورة على GitHub.</p></div></details>
         <details><summary><h3>هل هو مجاني؟ هل يعمل على ماك أو لينكس؟</h3></summary>
@@ -348,7 +348,7 @@
             <a class="btn btn-primary" href="https://github.com/7jrb/cladx-switcher/releases/latest">تحميل لويندوز</a>
             <a class="btn btn-quiet" href="https://github.com/7jrb/cladx-switcher">الكود المصدري</a>
           </div>
-          <p>الإصدار 1.0.12، آخر تحديث <time datetime="2026-12-12">12 ديسمبر 2026</time>. يحتاج ويندوز 10 أو 11 (64-بت) وتطبيق Claude&nbsp;Desktop مثبّتاً، ومزايا الجلسات تحتاج Claude&nbsp;Code أيضاً.</p>
+          <p>الإصدار 1.0.13، آخر تحديث <time datetime="2026-12-12">12 ديسمبر 2026</time>. يحتاج ويندوز 10 أو 11 (64-بت) وتطبيق Claude&nbsp;Desktop مثبّتاً، ومزايا الجلسات تحتاج Claude&nbsp;Code أيضاً.</p>
         </div>
       </div>
     </div>
