@@ -842,6 +842,18 @@ EN.update({
     'الاشتراك ينتهي اليوم': 'Plan ends today',
     'التجربة تنتهي بعد {0} يوم ({1})': 'Trial ends in {0} days ({1})',
     'الاشتراك ينتهي بعد {0} يوم ({1})': 'Plan ends in {0} days ({1})',
+    'الاشتراك': 'Plan',
+    'التجربة': 'Trial',
+    'انتهى': 'Ended',
+    'ينتهي': 'ends',
+    'يتجدد': 'renews',
+    'يوم للتجربة': 'days of trial',
+    'يوم للاشتراك': 'days of plan',
+    'يوم للتجديد': 'days to renewal',
+    'تاريخ الاشتراك يُقرأ عند إغلاق نافذة هذا الحساب':
+        "The plan date is read once this account's window is closed",
+    'اختر في نافذته: {0} (الموديل والجهد الذي كانت تعمل به).':
+        'Pick this in its window: {0} (the model and effort it was running on).',
 })
 
 EN.update({
@@ -916,8 +928,15 @@ EN.update({    # the account's letters on its taskbar icon
 })
 
 EN.update({    # card order: the account to use first on top
-    'رتّب البطاقات: الأولى بالاستخدام أولاً': 'Order the cards: the one to use first on top',
-    'في الأعلى الحساب الذي فيه رصيد يتجدد قريباً (يضيع إن لم تستخدمه)، والممتلئة في الأسفل. يتغيّر الترتيب مع تحديث الاستهلاك فقط، واختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.': 'On top, the account with quota that renews soon (lost if you do not use it); full ones at the bottom. The order changes only when usage refreshes, and Ctrl+Alt+1…9 keep the fixed order.',
+    'ترتيب ذكي: ما سيضيع أولاً في الأعلى': 'Smart order: what is about to be lost on top',
+    'أولاً حساب ينتهي اشتراكه خلال أسبوع وفيه رصيد كبير، ثم حساب يتجدد أسبوعيّه خلال يومين '
+    'وفيه رصيد غير مستخدم، ثم البقية حسب أقرب تجديد. حساب قارب على الانتهاء وباقيه ضئيل '
+    '(أقل من 10%) لا يأخذ أولوية. اختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.':
+        'First an account whose plan ends within a week with plenty left, then one whose weekly window '
+        'renews within two days with quota unused, then the rest by the nearest renewal. An account about '
+        'to end with almost nothing left (under 10%) gets no priority. Ctrl+Alt+1…9 keep the fixed order.',
+    'استخدمه قبل انتهاء الاشتراك: باقٍ {0:.0f}%': 'Use it before the plan ends: {0:.0f}% left',
+    'الأسبوعي يتجدد قريباً: باقٍ {0:.0f}% غير مستخدم': 'Weekly renews soon: {0:.0f}% unused',
 })
 
 EN.update({    # the "move" button on each Claude window
@@ -939,7 +958,11 @@ EN.update({    # the "move" button on each Claude window
 
 EN.update({    # recent activity: what you worked on last, and where
     'الجلسات التي اشتغلت عليها مؤخراً، واضغط واحدة لتفتحها في حسابها': 'The sessions you worked on lately; click one to open it in its account',
-    'اضغط لتفتحها في حسابها': 'Click to open it in its account',
+    'كل مجلد وآخر جلسة فيه: اضغط لتكمل في حسابها': 'Each folder and its last session: click to go on in its account',
+    'كل الجلسات الأخيرة ({0})': 'All recent sessions ({0})',
+    'آخر جلسة: {0}': 'Last session: {0}',
+    'في {0}': 'In {0}',
+    '{0} جلسات في هذا المجلد': '{0} sessions in this folder',
     'قبل {0} د': '{0} min ago',
     'قبل {0} س': '{0} h ago',
     'أمس': 'yesterday',
@@ -972,9 +995,25 @@ EN.update({    # a Code session finished its answer: the studio's own notice, wi
     'جلسة تنتظرك': 'A session is waiting for you',
     'في {0}. اضغط هنا لفتحها.': 'In {0}. Click here to open it.',
     'أشعرني حين تنتهي جلسة Code من ردّها أو تنتظرني': 'Notify me when a Code session finishes its answer or waits for me',
-    'باسم الحساب وأيقونته. ليختفي إشعار Claude المكرر: إعدادات Windows، ثم الإشعارات، ثم Claude.':
-        "With the account's name and icon. To hide Claude's own duplicate notice: Windows Settings, then Notifications, then Claude.",
+    'باسم الحساب وأيقونته، وضغطة عليه تفتح الجلسة نفسها في حسابها.':
+        "With the account's name and icon, and a click opens that very session in its own account.",
+    'أطفئ إشعار Claude المكرر («Claude» بلا اسم حساب)':
+        "Turn off Claude's duplicate notice (just “Claude”, no account name)",
+    'نفس مفتاح Windows: الإعدادات، ثم الإشعارات، ثم Claude. يعمل والإشعار أعلاه مشتغل، '
+    'ويرجع كما كان إن أطفأت أحدهما أو أغلقت البرنامج.':
+        'The same switch as Windows Settings, then Notifications, then Claude. It applies while the notice '
+        'above is on, and goes back as it was when you turn either off or quit the app.',
     'إعدادات الإشعارات في Windows': 'Windows notification settings',
+    'قائمة Windows نفسها، لو أردت ضبط إشعارات أي برنامج بيدك.':
+        "Windows' own list, to set any app's notifications by hand.",
+})
+
+EN.update({    # the account's name as its Claude window title (window_titles)
+    'اسم الحساب عنوان نافذته بدل «Claude»': "The account's name as its window title, instead of “Claude”",
+    'شريط المهام وAlt+Tab ومُبدِّل النوافذ تعرض اسم الحساب بدل «Claude» المكرر. '
+    'يرجع عنوان Claude إن أطفأته أو أغلقت البرنامج.':
+        "The taskbar, Alt+Tab and the window switcher show the account's name instead of the same "
+        "“Claude” everywhere. Claude's own title comes back when you turn this off or quit the app.",
 })
 
 EN.update({    # one-click update (self_update): the Update button, its notice and its errors

@@ -100,11 +100,12 @@ class RenewalNoticeTests(unittest.TestCase):
 
 
 class NoticeClickTests(unittest.TestCase):
-    def _clear(self, ages: list[float], **kw) -> bool:
+    def _clear(self, ages: list[float], actions: list | None = None, **kw) -> bool:
         import studio_ui
 
         now = time.monotonic()
-        win = SimpleNamespace(_tray_shown=[now - a for a in ages])
+        actions = actions if actions is not None else [None] * len(ages)
+        win = SimpleNamespace(_tray_shown=[(now - a, c) for a, c in zip(ages, actions)])
         return studio_ui.StudioWindow._click_is_clear(win, **kw)
 
     def test_the_only_notice_since_the_last_click_is_clear_even_hours_later(self):
@@ -119,6 +120,15 @@ class NoticeClickTests(unittest.TestCase):
     def test_two_toasts_side_by_side_are_not_clear(self):
         self.assertFalse(self._clear([4, 3]))
 
+    def test_notices_that_all_ask_for_the_same_thing_are_clear(self):
+        one = ("session", "mee6", "7f1c")                   # it waited for you, then it finished
+        self.assertTrue(self._clear([4, 3], [one, one]))
+        self.assertTrue(self._clear([3000, 600], [one, one]))
+
+    def test_notices_about_different_sessions_are_not_clear(self):
+        self.assertFalse(self._clear([4, 3], [("session", "mee6", "7f1c"), ("session", "work", "9a2b")]))
+        self.assertFalse(self._clear([4, 3], [None, ("session", "mee6", "7f1c")]))
+
     def test_update_runs_only_from_its_own_toast_on_screen(self):
         self.assertTrue(self._clear([2], on_screen_only=True))
         self.assertFalse(self._clear([600], on_screen_only=True))      # alone, but in the list now
@@ -130,7 +140,8 @@ class NoticeClickTests(unittest.TestCase):
 
         now = time.monotonic()
         acted = []
-        win = SimpleNamespace(_tray_shown=[now - 3600, now - 2], _tray_click=("open", "b"),
+        win = SimpleNamespace(_tray_shown=[(now - 3600, ("open", "a")), (now - 2, ("open", "b"))],
+                              _tray_click=("open", "b"),
                               _bring_studio_front=lambda: acted.append("front"),
                               _on_focus_or_launch=lambda k: acted.append(k))
         win._click_is_clear = lambda **kw: studio_ui.StudioWindow._click_is_clear(win, **kw)
@@ -146,7 +157,7 @@ class NoticeClickTests(unittest.TestCase):
 
         now = time.monotonic()
         acted = []
-        win = SimpleNamespace(_tray_shown=[now - 7200], _tray_click=None,
+        win = SimpleNamespace(_tray_shown=[(now - 7200, None)], _tray_click=None,
                               _bring_studio_front=lambda: acted.append("front"))
         win._click_is_clear = lambda **kw: studio_ui.StudioWindow._click_is_clear(win, **kw)
         studio_ui.StudioWindow._on_tray_message_clicked(win)          # the close-to-tray balloon, say

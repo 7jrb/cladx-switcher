@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QWidget
 import paths
 import qml_icons
 import studio_core
+import studio_features
 import studio_ui
 import studio_widgets
 import svg_icons
@@ -85,6 +86,31 @@ def login_status(expires: float, now: float | None = None) -> tuple[str, bool]:
 SUB_WARN_DAYS = 5
 
 
+def subscription_countdown(snap: studio_core.AccountSnapshot, now: float | None = None) -> tuple[str, str, bool]:
+    """(big, caption, warn) for the countdown in the card's corner: the days left of the plan, and
+    what happens then. ("—", "plan", False) when no date is known yet (the line under it says why)."""
+    if not snap.sub_ends:
+        return "—", tr('الاشتراك'), False
+    now = time.time() if now is None else now
+    days = studio_core.days_until(snap.sub_ends, now)
+    ending = not snap.sub_renews
+    trial = (snap.sub_status or "").lower() == "trialing" and not snap.sub_manual
+    if ending and (days < 0 or (days == 0 and snap.sub_ends <= now)):
+        return tr('انتهى'), tr('التجربة') if trial else tr('الاشتراك'), True
+    if days <= 0:
+        return tr('اليوم'), tr('ينتهي') if ending else tr('يتجدد'), ending
+    if ending:
+        return str(days), tr('يوم للتجربة') if trial else tr('يوم للاشتراك'), days <= SUB_WARN_DAYS
+    return str(days), tr('يوم للتجديد'), False
+
+
+def subscription_days(snap: studio_core.AccountSnapshot, now: float | None = None) -> int:
+    """Days until the plan renews or stops; -1 when no date is known."""
+    if not snap.sub_ends:
+        return -1
+    return max(0, studio_core.days_until(snap.sub_ends, now))
+
+
 def _payment_problem(state: str) -> str:
     if state == "past_due":
         return tr('الدفع متأخر — الاشتراك معلّق')
@@ -104,6 +130,10 @@ def subscription_status(snap: studio_core.AccountSnapshot, now: float | None = N
     if problem:
         return problem, True
     if not snap.sub_ends:
+        # A Claude that is open holds its cookie store shut, so the date cannot be read while the
+        # account runs. Say so instead of leaving the line blank on every newly added account.
+        if snap.signed_in and snap.sub_wait == "locked":
+            return tr('تاريخ الاشتراك يُقرأ عند إغلاق نافذة هذا الحساب'), False
         return "", False
     days = studio_core.days_until(snap.sub_ends, now)
     # Slashes, not hyphens: in an Arabic line "/" keeps 2026/12/17 in order on its own, while
@@ -173,6 +203,13 @@ def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) ->
         "loginWarn": login_status(snap.login_expires)[1],
         "subText": subscription_status(snap)[0],
         "subWarn": subscription_status(snap)[1],
+        "subDays": subscription_days(snap),           # -1 = no date yet
+        "priority": studio_features.priority_reason(snap),   # why it is near the top, or ""
+        "subBig": subscription_countdown(snap)[0],
+        "subCaption": subscription_countdown(snap)[1],
+        "subCountWarn": subscription_countdown(snap)[2],
+        "bestTag": tr("الأنسب الآن") if snap.key == best_key else "",
+        "subEnding": bool(snap.sub_ends) and not snap.sub_renews,
         # labels the card shows (already in the active language)
         "openLabel": tr("الانتقال للنافذة") if snap.running else tr("فتح الحساب"),
         "signInLabel": tr("تسجيل الدخول"),

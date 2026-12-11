@@ -301,6 +301,12 @@ def uninstall(target: Path, *, keep_accounts: bool, shortcuts_dir: Path | None =
         shutil.rmtree(apps_folder, ignore_errors=True)
     if unregister:
         try:
+            import claude_notices                   # before the files go: it reads data\studio_meta.json
+
+            claude_notices.restore()                # Claude Desktop's own notifications back on
+        except Exception:  # noqa: BLE001 - nothing here may stop an uninstall
+            pass
+        try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
                 winreg.DeleteValue(key, RUN_VALUE)
         except OSError:

@@ -194,6 +194,55 @@ class UseFirstOrderTest(unittest.TestCase):
         self.assertEqual(got, [s.key for s in self._snaps()])
 
 
+class SmartOrderTest(unittest.TestCase):
+    """Quota about to be lost comes first, weighed by how much of it is left."""
+
+    @staticmethod
+    def _ending(key, seven, days, *, five=10, renews=False):
+        s = snap(key, five, seven, reset5=iso_in(3), reset7=iso_in(150))
+        s.sub_ends, s.sub_renews = NOW + days * 86400, renews
+        return s
+
+    def _order(self, snaps):
+        return [s.key for s in studio_features.use_first_order(snaps, now=NOW)]
+
+    def test_a_plan_about_to_stop_with_much_left_goes_first(self):
+        snaps = [snap("plain", 30, 20, reset5=iso_in(1), reset7=iso_in(100)),
+                 self._ending("trial", 15, days=2)]
+        self.assertEqual(self._order(snaps), ["trial", "plain"])
+
+    def test_a_plan_about_to_stop_with_1_percent_left_gets_no_priority(self):
+        snaps = [snap("plain", 30, 20, reset5=iso_in(1), reset7=iso_in(100)),
+                 self._ending("empty", 99, days=1)]
+        self.assertEqual(self._order(snaps), ["plain", "empty"])
+        self.assertEqual(studio_features.loss_risk(snaps[1], NOW)[0], 2)
+
+    def test_more_left_and_a_closer_end_weigh_more(self):
+        snaps = [self._ending("far_little", 80, days=6), self._ending("near_much", 10, days=1),
+                 self._ending("near_little", 70, days=1)]
+        self.assertEqual(self._order(snaps), ["near_much", "near_little", "far_little"])
+
+    def test_a_plan_that_renews_is_not_about_to_be_lost(self):
+        snaps = [snap("plain", 30, 20, reset5=iso_in(1), reset7=iso_in(100)),
+                 self._ending("renews", 10, days=1, renews=True)]
+        self.assertEqual(self._order(snaps), ["plain", "renews"])
+
+    def test_a_week_that_renews_soon_with_much_unused_comes_next(self):
+        snaps = [snap("plain", 30, 20, reset5=iso_in(1), reset7=iso_in(100)),
+                 snap("week", 5, 30, reset5=iso_in(4), reset7=iso_in(10)),
+                 self._ending("trial", 40, days=3)]
+        self.assertEqual(self._order(snaps), ["trial", "week", "plain"])
+
+    def test_a_full_5_hours_waits_even_when_the_plan_ends(self):
+        snaps = [snap("plain", 30, 20, reset5=iso_in(1), reset7=iso_in(100)),
+                 self._ending("blocked", 20, days=1, five=100)]
+        self.assertEqual(self._order(snaps), ["plain", "blocked"])
+
+    def test_the_card_says_why_it_is_on_top(self):
+        self.assertIn("80", studio_features.priority_reason(self._ending("t", 20, days=2), NOW))
+        self.assertEqual(studio_features.priority_reason(self._ending("e", 99, days=2), NOW), "")
+
+
 class PaletteTest(unittest.TestCase):
     def test_matching_is_any_order_and_case(self):
         cmd = command_palette.Command("Open Work", lambda: None, hint="34% 5h")

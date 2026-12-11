@@ -105,7 +105,7 @@ class ResumeTests(unittest.TestCase):
             res = studio_core.resume_in_account(self._session(), "Dev")
         self.assertEqual(deliver.call_args.args[:2], ("Dev", CLI))
         copy.assert_not_called()                 # the fallback only runs when the link is not taken
-        self.assertEqual(res, {"status": "opened", "source_open": True})
+        self.assertEqual((res["status"], res["source_open"]), ("opened", True))
         hist = studio_core.relay_history()
         self.assertEqual([(h["mode"], h["target_key"], h["exists"], h["undoable"]) for h in hist],
                          [("resume", "Dev", True, False)])
@@ -120,7 +120,7 @@ class ResumeTests(unittest.TestCase):
                 mock.patch.object(studio_core, "relay_code_session", return_value="copied") as copy:
             res = studio_core.resume_in_account(self._session(), "Dev")
         copy.assert_called_once()
-        self.assertEqual(res, {"status": "written", "source_open": False})
+        self.assertEqual((res["status"], res["source_open"]), ("written", False))
         self.assertEqual(studio_core.relay_history(), [])       # the old copy logs itself ("raw")
 
     def test_same_account_and_missing_transcript_are_refused(self) -> None:
@@ -143,11 +143,9 @@ class ResumeTests(unittest.TestCase):
     def test_the_link_reaches_main_without_a_profile_folder(self) -> None:
         exe = self.root / "claude.exe"
         with mock.patch.object(engine, "find_app_exe", return_value=exe), \
-                mock.patch.object(studio_core.subprocess, "Popen") as popen:
+                mock.patch.object(studio_core.detached, "spawn") as spawn:
             studio_core.open_link_in_account(studio_core.MAIN_KEY, f"claude://resume?session={CLI}")
-        args = popen.call_args.args[0]
-        self.assertEqual(args, [str(exe), "--", f"claude://resume?session={CLI}"])
-        self.assertNotIn("env", popen.call_args.kwargs)
+        self.assertEqual(spawn.call_args.args, ([str(exe), "--", f"claude://resume?session={CLI}"],))
 
     def test_the_link_reaches_an_isolated_account_through_its_profile(self) -> None:
         with mock.patch.object(studio_core, "find_profile_windows", return_value={"Dev": [1]}), \
@@ -323,12 +321,24 @@ class ArchiveTests(unittest.TestCase):
             self.assertFalse(studio_core.front_again("Work", "Dev", timeout=0))
         focus.assert_not_called()
 
+    def test_archiving_on_move_is_on_by_default_and_an_off_stays_off(self) -> None:
+        self.assertIs(studio_core.archive_on_move(), True)                      # a fresh install
+        studio_core.set_studio_pref("relay_archive_source", False)
+        self.assertIs(studio_core.archive_on_move(), False)                     # the owner's "off" wins
+
+    def test_an_install_that_had_it_off_by_the_old_default_gets_it_on_once(self) -> None:
+        studio_core.set_studio_pref("relay_archive_source", False)              # saved before 1.0.8
+        self.assertIs(studio_core.archive_on_move(), True)
+        self.assertIs(studio_core.get_studio_pref("relay_archive_source"), True)
+
     def test_the_ui_archives_only_when_asked_and_once_the_target_has_it(self) -> None:
         import studio_ui
 
         with mock.patch.object(studio_core, "archive_left_session", return_value="restart") as archive:
             res: dict = {}
-            studio_ui.archive_old_session(self._session(), res, "opened")       # switched off
+            studio_core.archive_on_move()                                       # on by default, once
+            studio_core.set_studio_pref("relay_archive_source", False)          # the owner turned it off
+            studio_ui.archive_old_session(self._session(), res, "opened")
             self.assertEqual(res, {})
             studio_core.set_studio_pref("relay_archive_source", True)
             studio_ui.archive_old_session(self._session(), res, "not_opened")   # the target does not have it

@@ -181,6 +181,7 @@ def cmd_relay(args) -> None:
         if len(found) != 1:
             sys.exit(f"{len(found)} sessions match '{args.session}'. Use its number from: cladx sessions")
         sess = found[0]
+    archive = studio_core.archive_on_move() if args.archive is None else args.archive
     to = args.to.lower()
     snaps = _accounts(fetch=to in ("best", "auto"))
     if to == "auto":
@@ -205,13 +206,19 @@ def cmd_relay(args) -> None:
             print(f"Opened '{sess.title}' in {name}: the same conversation, nothing copied.")
         else:
             print(after_delivery[str(res["status"])])
-        archived = _archive_left(sess, target.key, str(res["status"])) if args.archive else ""
+        _print_settings(res.get("model"), res.get("effort"), res.get("settings"))
+        archived = _archive_left(sess, target.key, str(res["status"])) if archive else ""
         if res.get("source_open") and res["status"] != "not_opened" and archived not in ("done", "restart"):
             print(f"It is still open in {sess.source_name} too: carry on in {name} only.")
         return
     res = studio_core.compact_relay_code_session(sess, target.key, detail=args.detail, write_entry=False)
-    delivery = studio_core.deliver_session(target.key, str(res["cli"]), lambda: studio_core.write_relay_entry(res)) \
-        if res.get("cli") else "not_opened"
+    kept = ""
+    if res.get("cli") and res["status"] == "copied":            # on the model and effort it ran on
+        delivery, kept = studio_core.deliver_compact(res, target.key)
+    elif res.get("cli"):
+        delivery = studio_core.deliver_session(target.key, str(res["cli"]), lambda: studio_core.write_relay_entry(res))
+    else:
+        delivery = "not_opened"
     if res["status"] == "already_exists":
         print(f"It is already there: opened it in {name}." if delivery == "opened" else after_delivery[delivery])
         return
@@ -220,8 +227,22 @@ def cmd_relay(args) -> None:
     print(f"Moved '{sess.title}' to {name}{saved}" + (" and opened it there." if delivery == "opened" else "."))
     if delivery != "opened":
         print(after_delivery[delivery])
-    if args.archive:
+    _print_settings(res.get("model"), res.get("effort"), kept)
+    if archive:
         _archive_left(sess, target.key, delivery)
+
+
+def _print_settings(model, effort, kept) -> None:
+    """The model and effort the session goes on with there: the ones it was running on."""
+    pick = " / ".join(x for x in (model, effort) if x)
+    if not pick:
+        return
+    if kept == "kept":
+        print(f"Same model and effort there: {pick}.")
+    elif kept == "later":
+        print(f"Pick {pick} in that window: a session there is answering, so it could not be set now.")
+    elif kept == "main":
+        print(f"Pick {pick} in that window: cladx never writes to the main account.")
 
 
 def _archive_left(sess, target_key: str, delivery: str) -> str:
@@ -678,7 +699,10 @@ def _run(argv: list[str] | None) -> int:
     p.add_argument("--to", required=True, help="number, name, 'best', or 'auto' (project binding first)")
     p.add_argument("--detail", choices=studio_core.RELAY_DETAILS, default=studio_core.DEFAULT_RELAY_DETAIL)
     p.add_argument("--full-copy", action="store_true", help="continue the same conversation there, nothing copied (its first message re-reads all of it)")
-    p.add_argument("--archive", action="store_true", help="archive the old session in the account it left (restarts that window if nothing there is answering)")
+    p.add_argument("--archive", dest="archive", action="store_true", default=None,
+                   help="archive the old session in the account it left (restarts that window if nothing "
+                        "there is answering); the default follows the app's setting, which is on")
+    p.add_argument("--no-archive", dest="archive", action="store_false", help="keep the old session listed")
     p.set_defaults(fn=cmd_relay)
     _add_warmup_parser(sub)
     p = sub.add_parser("share", help="shared session library: every Claude Code session in every account")

@@ -35,15 +35,22 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } }
     }
     Frame { anchors.fill: parent; fit: "unit"; name: "card" }
+    // compact like the account cards: the picture on the side, the words and the button beside it
+    Image {
+        id: pic
+        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+        source: e.art; height: parent.height - 36; width: Math.min(height * 1.5, parent.width * 0.38)
+        fillMode: Image.PreserveAspectFit; sourceSize.width: 360; smooth: true; mipmap: true
+    }
     Column {
-        anchors.centerIn: parent; width: parent.width - 48; spacing: 12
-        Image { anchors.horizontalCenter: parent.horizontalCenter; source: e.art; width: Math.min(parent.width, 260); height: width * 2 / 3
-                fillMode: Image.PreserveAspectFit; sourceSize.width: 520; smooth: true; mipmap: true }
-        Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: e.title
-               color: Theme.ink; font.pixelSize: 17; font.weight: Font.DemiBold; font.family: Theme.display }
-        Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+        anchors { right: parent.right; rightMargin: 18; left: pic.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
+        spacing: 8
+        Text { width: parent.width; horizontalAlignment: Text.AlignRight; text: e.title; elide: Text.ElideRight
+               color: Theme.ink; font.pixelSize: 15; font.weight: Font.DemiBold; font.family: Theme.display }
+        Text { width: parent.width; horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap
+               maximumLineCount: 3; elide: Text.ElideRight
                text: e.body
-               color: Theme.inkMuted; font.pixelSize: 13 }
-        GlassButton { anchors.horizontalCenter: parent.horizontalCenter; kind: "primary"; icon: "plus"; text: e.button; height: 46; onClicked: e.addClicked() }
+               color: Theme.inkMuted; font.pixelSize: 12 }
+        GlassButton { anchors.right: parent.right; kind: "primary"; icon: "plus"; text: e.button; height: 36; onClicked: e.addClicked() }
     }
 }

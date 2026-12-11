@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+import detached
 import engine
 import paths
 import shell_link
@@ -88,6 +89,7 @@ class AccountSnapshot:
     sub_ends: float = 0.0               # epoch s of the next renewal, or of the end of paid access; 0 = unknown
     sub_renews: bool = False            # True: sub_ends is a renewal; False: the plan stops then
     sub_manual: bool = False            # sub_ends is the owner's own date (account menu), not claude.ai's
+    sub_wait: str = ""                  # no date yet and why: "locked" (its Claude is open), "absent"...
 
 
 @dataclass
@@ -1216,6 +1218,19 @@ def _remember_plans(snapshots: list[AccountSnapshot]) -> None:
 _SUB_TTL_SECONDS = 12 * 3600
 _SUB_RETRY_SECONDS = 3 * 3600
 _SUB_LOCAL_RETRY_SECONDS = 600
+# An account that has never given a date at all is almost always one just added: its Claude has
+# been open since sign-in, and a running Claude holds its cookie store shut, so every look costs
+# nothing and fails locally. Look again every minute and a half, and the date is there within
+# moments of that window closing instead of hours later.
+_SUB_MISSING_RETRY_SECONDS = 90
+
+
+def _subscription_never_read(entry: object) -> bool:
+    """True when claude.ai has never answered for this account: no date was ever saved."""
+    if not isinstance(entry, dict):
+        return True
+    at = entry.get("at")
+    return not (isinstance(at, (int, float)) and at > 0)
 
 
 def _subscription_due(entry: object, now: float) -> bool:
@@ -1226,7 +1241,10 @@ def _subscription_due(entry: object, now: float) -> bool:
     ends = entry.get("ends") if isinstance(entry.get("ends"), (int, float)) else 0.0
     # a store that was locked or empty cost no request: look again soon (e.g. once Claude closes)
     local = entry.get("error") in ("locked", "absent", "unreadable")
-    if now - tried < (_SUB_LOCAL_RETRY_SECONDS if local else _SUB_RETRY_SECONDS):
+    wait = _SUB_LOCAL_RETRY_SECONDS if local else _SUB_RETRY_SECONDS
+    if local and _subscription_never_read(entry):
+        wait = _SUB_MISSING_RETRY_SECONDS
+    if now - tried < wait:
         return False
     if ends and ends < now and now - at > 3600:          # the date just passed: read the next one
         return True
@@ -1287,24 +1305,30 @@ def _apply_subscriptions(snapshots: list[AccountSnapshot], meta: dict) -> None:
         own = manual.get(store)
         own_end = manual_end_epoch(own) if isinstance(own, str) else 0.0
         if own_end:
-            snap.sub_ends, snap.sub_renews, snap.sub_manual = own_end, False, True
+            snap.sub_ends, snap.sub_renews, snap.sub_manual, snap.sub_wait = own_end, False, True, ""
             continue
         ends = entry.get("ends")
         snap.sub_ends = float(ends) if isinstance(ends, (int, float)) and ends > 0 else 0.0
         snap.sub_renews = bool(entry.get("renews")) and snap.sub_ends > 0
         snap.sub_manual = False
+        snap.sub_wait = "" if snap.sub_ends else str(entry.get("error") or "")
 
 
 def refresh_subscriptions(snapshots: list[AccountSnapshot], *, now: float | None = None,
-                          fetch=None) -> int:
+                          fetch=None, missing_only: bool = False) -> int:
     """Ask claude.ai for the dates of every signed-in account whose saved ones are stale, then put
-    the (new or saved) dates on the snapshots. Returns how many accounts were asked."""
+    the (new or saved) dates on the snapshots. Returns how many accounts were asked.
+
+    `missing_only`: just the accounts that have no date at all (a newly added one). Each look at
+    those costs nothing while their Claude is open — the cookie store is shut, so no request even
+    leaves — which is why the fast poll may call it."""
     now = time.time() if now is None else now
     fetch = fetch or usage.fetch_subscription
     meta = load_studio_meta()
     subs = meta.get("subs") if isinstance(meta.get("subs"), dict) else {}
     due = [s for s in snapshots
            if s.signed_in and s.userdata_dir is not None and s.userdata_dir.is_dir()
+           and (not missing_only or _subscription_never_read(subs.get(MAIN_KEY if s.is_main else s.key)))
            and _subscription_due(subs.get(MAIN_KEY if s.is_main else s.key), now)]
     if not due:
         _apply_subscriptions(snapshots, meta)
@@ -1378,6 +1402,17 @@ def stamp_open_account_windows(key: str) -> None:
     """Re-stamp visible taskbar icon & identity for an already-open profile window."""
     if key != MAIN_KEY:
         threading.Thread(target=_stamp_open_windows, args=(key,), daemon=True).start()
+
+
+def raise_account_window(key: str) -> bool:
+    """Bring this account's own Claude window to the front, starting nothing.
+
+    Used when a notice about one account is clicked: the window that notice is about comes forward,
+    not whichever Claude window happened to be in front."""
+    for hwnd in find_profile_windows().get(key) or []:
+        if hwnd and focus_hwnd(hwnd):
+            return True
+    return False
 
 
 def minimize_other_accounts(active_key: str, windows: dict[str, list[int]] | None = None) -> int:
@@ -1664,7 +1699,30 @@ def create_safe_profile(name: str, color_hex: str | None = None) -> Path:
         raise ValueError(tr('اسم محجوز.'))
     path = engine.create_profile(clean)
     set_profile_color(clean, color_hex or theme_color_for_number(get_profile_badge(clean)))
+    join_warmup(clean)
     return path
+
+
+def join_warmup(key: str) -> bool:
+    """A new account joins the warm-up the moment it exists. "All isolated accounts" ("*") covers it
+    already; a list of picked accounts does not, so the new one is added to it. A fresh per-account
+    state means auto mode tries it on its very next minute. Returns True when the list changed."""
+    changed = False
+
+    def _apply(meta: dict) -> None:
+        nonlocal changed
+        warm = _warmup_prefs(meta)
+        if warm is not None:
+            picked = [a for a in warm.get("accounts") or [] if isinstance(a, str)]
+            if "*" not in picked and "all" not in picked and key not in picked:
+                warm["accounts"] = picked + [key]
+                changed = True
+        auto = _warmup_auto_state(meta)
+        if auto is not None:
+            auto.pop(key, None)              # a name used before must not inherit an old hold
+
+    _mutate_studio_meta(_apply)
+    return changed
 
 
 def normalize_callback_url(raw_url: str) -> str:
@@ -1695,15 +1753,7 @@ def launch_with_callback(name: str, callback_url: str) -> None:
     data_dir = engine._profile_path(name)
     data_dir.mkdir(parents=True, exist_ok=True)
     env = engine.profile_env(name)
-    subprocess.Popen(
-        [str(exe), f"--user-data-dir={data_dir}", "--", url],
-        env=env,
-        creationflags=engine.DETACHED_FLAGS,
-        close_fds=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    detached.spawn([str(exe), f"--user-data-dir={data_dir}", "--", url], env)   # its own program, not our child
 
 
 def _pid_alive(pid: int) -> bool:
@@ -2585,8 +2635,9 @@ def compact_relay_code_session(
 
     orig_title = str(src_meta.get("title") or session.title or "Session")
     new_title = orig_title if orig_title.endswith(title_suffix) else f"{orig_title}{title_suffix}"
-    chosen_model = model_override or str(src_meta.get("model") or "claude-sonnet-5-5")
-    chosen_effort = effort_override or str(src_meta.get("effort") or "medium")
+    own_model, own_effort = session_settings(session)          # its picker, else its last reply
+    chosen_model = model_override or own_model or "claude-sonnet-5-5"
+    chosen_effort = effort_override or own_effort or "medium"
     cwd = str(distilled["cwd"] or src_meta.get("cwd") or session.cwd)
     version = str(distilled["version"] or "2.1.334")
     git_branch = str(distilled["git_branch"] or "HEAD")
@@ -2936,9 +2987,7 @@ def open_link_in_account(key: str, url: str) -> None:
     exe = engine.find_app_exe(app=engine.CLAUDE)
     if exe is None:
         raise engine.AppNotFound(engine.CLAUDE)
-    subprocess.Popen([str(exe), "--", normalize_callback_url(url)], creationflags=engine.DETACHED_FLAGS,
-                     close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+    detached.spawn([str(exe), "--", normalize_callback_url(url)])            # its own program, not our child
 
 
 def open_session_in_account(key: str, cli_session_id: str) -> None:
@@ -3003,6 +3052,198 @@ def deliver_session(key: str, cli_session_id: str, fallback: Callable[[], bool] 
     return "written"
 
 
+# --- The model and effort a session goes on with ------------------------------ #
+# Each session's entry keeps the model and effort its window's picker shows ("model", "effort").
+# When Claude Desktop opens a session from a link it builds a new entry itself: the model comes from
+# the transcript's last reply and the effort is not carried at all, so a moved session used to go on
+# at that account's default effort (and an older model when the picker had changed since the last
+# reply). Desktop reads entries only when it starts (no file watcher), so the values are written into
+# the entry while that window is closed: before it opens for a closed account, or during a short
+# restart of an open, idle one. Main is never written to.
+_STALE_ENTRY_KEYS = ("remoteMcpServersConfig", "promptAppendSnapshot", "toolSurfaceSnapshot",
+                     "cliMcpAppServerNames", "connectorKeyHolders", "bridgeSessionId", "bridgeSessionUrl",
+                     "bridgeEpoch", "spawnSeed", "queryCrashes", "surfaceNoticeUuid")
+_SETTING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,63}$")
+
+
+def _last_reply_settings(cli_session_id: str, cwd: str) -> tuple[str, str]:
+    """(model, effort) of the transcript's last reply, read from its end only."""
+    path = find_cli_jsonl_path(cli_session_id, cwd)
+    if path is None:
+        return "", ""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 512 * 1024))
+            tail = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return "", ""
+    for line in reversed(tail):
+        if '"assistant"' not in line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if rec.get("type") != "assistant":
+            continue
+        msg = rec.get("message") if isinstance(rec.get("message"), dict) else {}
+        model = str(rec.get("requestedModel") or msg.get("model") or "")
+        return (model if model != "<synthetic>" else ""), str(rec.get("effort") or "")
+    return "", ""
+
+
+def session_settings(session: CodeSessionEntry) -> tuple[str, str]:
+    """(model, effort) the session was being used with: what its window's picker shows, else what
+    its last reply ran on. "" for a value nobody chose (that account's default then)."""
+    try:
+        data = json.loads(session.file_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    model, effort = str(data.get("model") or ""), str(data.get("effort") or "")
+    if not model or not effort:
+        last_model, last_effort = _last_reply_settings(session.cli_session_id, session.cwd)
+        model, effort = model or last_model, effort or last_effort
+    clean = lambda v: v if _SETTING_RE.match(v) else ""          # noqa: E731
+    return clean(model), clean(effort)
+
+
+def _entry_for(key: str, cli_session_id: str) -> Path | None:
+    for folder in _account_session_dirs(key):
+        direct = folder / f"local_{cli_session_id}.json"
+        if direct.is_file():
+            return direct
+        for f in folder.glob("local_*.json"):
+            try:
+                if json.loads(f.read_text(encoding="utf-8")).get("cliSessionId") == cli_session_id:
+                    return f
+            except (OSError, ValueError, AttributeError):
+                continue
+    return None
+
+
+def entry_settings(key: str, cli_session_id: str) -> tuple[str, str] | None:
+    """(model, effort) of this conversation's entry in `key`, or None when it has none."""
+    path = _entry_for(key, cli_session_id)
+    if path is None:
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return (str(data.get("model") or ""), str(data.get("effort") or "")) if isinstance(data, dict) else None
+
+
+def settings_match(key: str, cli_session_id: str, model: str, effort: str) -> bool:
+    have = entry_settings(key, cli_session_id)
+    return have is not None and (not model or have[0] == model) and (not effort or have[1] == effort)
+
+
+def set_entry_settings(key: str, cli_session_id: str, model: str, effort: str) -> bool:
+    """Write the model and effort into this conversation's entry in `key`. Only while that window is
+    closed (it would write its own copy over this one). Never Main."""
+    if key == MAIN_KEY or not (model or effort):
+        return False
+    path = _entry_for(key, cli_session_id)
+    if path is None:
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    if model:
+        data["model"] = model
+    if effort:
+        data["effort"] = effort
+    engine._write_atomic(path, json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+    return True
+
+
+def prewrite_entry(session: CodeSessionEntry, target_key: str, model: str, effort: str) -> bool:
+    """Before a closed account opens a moved conversation: give it the entry Desktop would make,
+    named and keyed as Desktop names it (local_<conversation>), with the session's model and effort.
+    Desktop then finds it as it starts and the link only opens it. Add-only: an entry already there
+    is updated in place; one the owner deleted in that account is respected (returns False)."""
+    if target_key == MAIN_KEY or not session.cli_session_id:
+        return False
+    if _entry_for(target_key, session.cli_session_id) is not None:
+        return set_entry_settings(target_key, session.cli_session_id, model, effort)
+    try:
+        _, _, dest_org_dir = _resolve_target_session_dir(session, target_key)
+    except (OSError, ValueError, RuntimeError):
+        return False                         # no Code folder there yet: its Desktop imports it itself
+    cli = session.cli_session_id
+    if any(cli in item.name for item in dest_org_dir.glob("deleted_*")):
+        return False
+    try:
+        data = json.loads(session.file_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    for stale in _STALE_ENTRY_KEYS:
+        data.pop(stale, None)
+    now_ms = int(time.time() * 1000)
+    data.update({"sessionId": f"local_{cli}", "cliSessionId": cli, "isArchived": False,
+                 "lastFocusedAt": now_ms, "adoptedFromOtherSurface": True})
+    data.pop("archiveSetAtMs", None)
+    if model:
+        data["model"] = model
+    if effort:
+        data["effort"] = effort
+    engine._write_atomic(dest_org_dir / f"local_{cli}.json",
+                         json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+    return True
+
+
+def keep_session_settings(key: str, cli_session_id: str, model: str, effort: str) -> str:
+    """After a move that an open window took through the link, make its entry carry the session's
+    model and effort. "kept" (already right, or set during a short restart of that idle window),
+    "later" (a session there is answering: never cut short), "main" (never written to), or ""
+    when there is nothing to carry."""
+    if not (model or effort):
+        return ""
+    if settings_match(key, cli_session_id, model, effort):
+        return "kept"
+    if key == MAIN_KEY:
+        return "main"
+    plan = window_plan(key)
+    if plan == "later":
+        return "later"
+    if plan == "restart":
+        restart_account(key, between=lambda: set_entry_settings(key, cli_session_id, model, effort))
+        open_session_in_account(key, cli_session_id)           # back on the moved session
+        return "kept"
+    return "kept" if set_entry_settings(key, cli_session_id, model, effort) else ""
+
+
+def settings_note(model: str, effort: str, kept: str) -> str:
+    """One line for the move's result about the model and effort; "" when they came over."""
+    if kept not in ("later", "main") or not (model or effort):
+        return ""
+    pick = " · ".join(x for x in (model, effort) if x)
+    return tr('اختر في نافذته: {0} (الموديل والجهد الذي كانت تعمل به).', pick)
+
+
+def deliver_compact(res: dict, target_key: str, *, timeout: float = IMPORT_WAIT_SECONDS) -> tuple[str, str]:
+    """Open a compact copy (compact_relay_code_session with write_entry=False) in `target_key`, on the
+    model and effort it was made with. (delivery as deliver_session says it, keep_session_settings).
+    A closed account gets the entry first, so it opens the copy with them as it starts."""
+    cli = str(res.get("cli") or "")
+    model, effort = str(res.get("model") or ""), str(res.get("effort") or "")
+    if not cli:
+        return "not_opened", ""
+    if target_key != MAIN_KEY and not find_profile_windows().get(target_key) and write_relay_entry(res):
+        open_session_in_account(target_key, cli)
+        return "opened", "kept"
+    delivery = deliver_session(target_key, cli, lambda: write_relay_entry(res), timeout=timeout)
+    kept = keep_session_settings(target_key, cli, model, effort) if delivery == "opened" else ""
+    return delivery, kept
+
+
 def write_relay_entry(res: dict) -> bool:
     """Fallback for a compact relay made with write_entry=False: write the list entry it skipped."""
     entry, dest = res.get("entry"), res.get("dest_file")
@@ -3030,9 +3271,15 @@ def resume_in_account(session: CodeSessionEntry, target_key: str, *,
     where = busy_where(runs)
     if where:
         raise RuntimeError(busy_message(session.title, where))
-    status = deliver_session(
-        target_key, session.cli_session_id,
-        lambda: relay_code_session(session, target_key) in ("copied", "already_exists"), timeout=timeout)
+    model, effort = session_settings(session)
+    if target_key != MAIN_KEY and not find_profile_windows().get(target_key)             and prewrite_entry(session, target_key, model, effort):
+        open_session_in_account(target_key, session.cli_session_id)   # it starts with that entry
+        status, kept = "opened", "kept"
+    else:
+        status = deliver_session(
+            target_key, session.cli_session_id,
+            lambda: relay_code_session(session, target_key) in ("copied", "already_exists"), timeout=timeout)
+        kept = keep_session_settings(target_key, session.cli_session_id, model, effort) if status == "opened" else ""
 
     if status == "opened":                    # a fallback copy logs itself as "raw"
         def _log(meta: dict) -> None:
@@ -3046,7 +3293,8 @@ def resume_in_account(session: CodeSessionEntry, target_key: str, *,
             del log[:-100]
 
         _mutate_studio_meta(_log)
-    return {"status": status, "source_open": any(r.key == session.source_key for r in runs)}
+    return {"status": status, "source_open": any(r.key == session.source_key for r in runs),
+            "model": model, "effort": effort, "settings": kept}
 
 
 # --- Archive the session a move left behind ---------------------------------- #
@@ -3087,6 +3335,24 @@ def _account_running_turn(key: str) -> bool:
     """True while any Claude Code session of this account is answering."""
     busy = [d for d in _registry() if d.get("status") == "busy"]
     return any(run.key == key for _, run in _live_runs(busy))
+
+
+ARCHIVE_PREF = "relay_archive_source"
+_ARCHIVE_DEFAULT_MARK = "relay_archive_default_v2"
+
+
+def archive_on_move() -> bool:
+    """Archive the session a move leaves behind, so it never shows in two accounts at once.
+
+    On by default. An install from before 1.0.8 had it off by default, and the owner asked for it on
+    for every move: the first look switches it on once (the mark keeps a later "off" the owner chose)."""
+    prefs = load_studio_meta().get("prefs")
+    prefs = prefs if isinstance(prefs, dict) else {}
+    if not prefs.get(_ARCHIVE_DEFAULT_MARK):
+        set_studio_pref(ARCHIVE_PREF, True)
+        set_studio_pref(_ARCHIVE_DEFAULT_MARK, True)
+        return True
+    return bool(prefs.get(ARCHIVE_PREF, True))
 
 
 def archive_left_session(session: CodeSessionEntry) -> str:

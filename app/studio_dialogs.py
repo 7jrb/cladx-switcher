@@ -146,10 +146,11 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.auto_min.toggled.connect(self._on_auto_min)
         grid.addWidget(self.auto_min, row, 0, 1, 2); row += 1
         self.use_first = self._pref_check(
-            tr('رتّب البطاقات: الأولى بالاستخدام أولاً'), feats.ORDER_PREF, True,
+            tr('ترتيب ذكي: ما سيضيع أولاً في الأعلى'), feats.ORDER_PREF, True,
             after=lambda: getattr(self._win, "_snapshots", None) and getattr(self._win, "_render_cards", lambda: None)(),
-            tip=tr('في الأعلى الحساب الذي فيه رصيد يتجدد قريباً (يضيع إن لم تستخدمه)، والممتلئة في الأسفل. '
-                   'يتغيّر الترتيب مع تحديث الاستهلاك فقط، واختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.'))
+            tip=tr('أولاً حساب ينتهي اشتراكه خلال أسبوع وفيه رصيد كبير، ثم حساب يتجدد أسبوعيّه خلال يومين '
+                   'وفيه رصيد غير مستخدم، ثم البقية حسب أقرب تجديد. حساب قارب على الانتهاء وباقيه ضئيل '
+                   '(أقل من 10%) لا يأخذ أولوية. اختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.'))
         grid.addWidget(self.use_first, row, 0, 1, 2); row += 1
         self.taskbar_badges = self._pref_check(
             tr('اختصار اسم الحساب على أيقونته في شريط المهام'), studio_core.TASKBAR_BADGE_PREF, False,
@@ -169,6 +170,14 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
             tip=tr('ضغطة عليه تعرض الحسابات الأخرى باستهلاك الـ 5 ساعات والأسبوعي، '
                    'وتختار واحداً فتنتقل الجلسة كاملة كما هي وتكمل عليها هناك.'))
         grid.addWidget(self.move_button, row, 0, 1, 2); row += 1
+        import window_titles
+
+        self.title_names = self._pref_check(
+            tr('اسم الحساب عنوان نافذته بدل «Claude»'), window_titles.PREF, True,
+            after=lambda: getattr(self._win, "set_window_titles", lambda: None)(),
+            tip=tr('شريط المهام وAlt+Tab ومُبدِّل النوافذ تعرض اسم الحساب بدل «Claude» المكرر. '
+                   'يرجع عنوان Claude إن أطفأته أو أغلقت البرنامج.'))
+        grid.addWidget(self.title_names, row, 0, 1, 2); row += 1
 
         import updates
 
@@ -209,13 +218,25 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
                                     USAGE_HIDDEN_MIN, int(studio_core.CLOSED_ACCOUNT_REUSE_SECONDS // 60)))
         self.notifications = self._pref_check(tr('إشعارات الحد: قرب الحد، وتوقف جلسة، وعودة الرصيد'), "notifications", True)
         grid.addWidget(self.notifications, row, 0, 1, 2); row += 1
-        done_tip = tr('باسم الحساب وأيقونته. ليختفي إشعار Claude المكرر: إعدادات Windows، ثم الإشعارات، ثم Claude.')
+        import claude_notices
+
+        done_tip = tr('باسم الحساب وأيقونته، وضغطة عليه تفتح الجلسة نفسها في حسابها.')
+
+        def sync_notices() -> None:
+            getattr(self._win, "sync_claude_notices", lambda: None)()
+
         self.session_done = self._pref_check(tr('أشعرني حين تنتهي جلسة Code من ردّها أو تنتظرني'), "session_done_notice", True,
-                                             tip=done_tip)
+                                             after=sync_notices, tip=done_tip)
         grid.addWidget(self.session_done, row, 0, 1, 2); row += 1
+        self.mute_claude = self._pref_check(
+            tr('أطفئ إشعار Claude المكرر («Claude» بلا اسم حساب)'), claude_notices.PREF, True,
+            after=sync_notices,
+            tip=tr('نفس مفتاح Windows: الإعدادات، ثم الإشعارات، ثم Claude. يعمل والإشعار أعلاه مشتغل، '
+                   'ويرجع كما كان إن أطفأت أحدهما أو أغلقت البرنامج.'))
+        grid.addWidget(self.mute_claude, row, 0, 1, 2); row += 1
         windows_notices = QPushButton(tr('إعدادات الإشعارات في Windows'))
         windows_notices.setCursor(Qt.CursorShape.PointingHandCursor)
-        windows_notices.setToolTip(done_tip)
+        windows_notices.setToolTip(tr('قائمة Windows نفسها، لو أردت ضبط إشعارات أي برنامج بيدك.'))
         windows_notices.clicked.connect(_open_windows_notifications)
         grid.addWidget(windows_notices, row, 0, 1, 1); row += 1
         grid.addWidget(QLabel(tr('نبّهني عند')), row, 0)
@@ -263,7 +284,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.detail.currentIndexChanged.connect(lambda _i: studio_core.set_studio_pref("relay_detail", self.detail.currentData()))
         grid.addWidget(self.detail, row, 1); row += 1
         self.archive_old = self._pref_check(
-            tr('أرشفة الجلسة القديمة بعد النقل'), "relay_archive_source", False,
+            tr('أرشفة الجلسة القديمة بعد النقل'), studio_core.ARCHIVE_PREF, studio_core.archive_on_move(),
             tip=tr('تختفي القديمة من قائمة حسابها وتبقى في أرشيفه. يسري على نافذة النقل والطيار الآلي واختصار Ctrl+Alt+R.'))
         grid.addWidget(self.archive_old, row, 0, 1, 2); row += 1
 

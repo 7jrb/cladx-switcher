@@ -344,9 +344,9 @@ Rectangle {
         anchors { top: today.bottom; topMargin: 14; bottom: footer.top; bottomMargin: 8; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18 }
         clip: true
         layoutDirection: Qt.RightToLeft
-        readonly property int cols: Math.max(1, Math.min(3, Math.floor((width + 16) / (340 + 16))))
+        readonly property int cols: Math.max(1, Math.min(4, Math.floor((width + 16) / (Theme.cardMinW + 16))))
         cellWidth: Math.floor(width / cols)
-        cellHeight: 430 + 24
+        cellHeight: Theme.cardH + 18
         model: cardModel
         boundsBehavior: Flickable.StopAtBounds
         delegate: Item {
@@ -357,7 +357,7 @@ Rectangle {
             required property bool fresh
             width: grid.cellWidth; height: grid.cellHeight
             Loader {
-                x: 8; y: 10; width: parent.width - 16; height: 430      // room above for the hover lift and glow
+                x: 8; y: 8; width: parent.width - 16; height: Theme.cardH      // room above for the hover lift and glow
                 sourceComponent: cell.key === "__empty" ? emptyCard : accountCard
                 readonly property var acc: JSON.parse(cell.json)
                 readonly property int order: cell.index
@@ -371,14 +371,14 @@ Rectangle {
                 onDropped: drop => { drop.accept(); studio.dropSession(drop.source.cli, cell.key) }
             }
             Rectangle {
-                x: 8; y: 10; width: parent.width - 16; height: 430
+                x: 8; y: 8; width: parent.width - 16; height: Theme.cardH
                 radius: Theme.rCard; color: Qt.rgba(0.04, 0.03, 0.04, 0.55)
                 border.width: 3; border.color: Theme.emberRim
                 opacity: dropZone.containsDrag ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: Theme.fast } }
                 Rectangle {                          // below the middle: the dragged chip sits on the middle
-                    anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 120 }
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 14 }
                     width: dropRow.implicitWidth + 32; height: 44; radius: 22
                     color: Theme.glassTop; border.color: Theme.emberRim
                     Row {
@@ -392,7 +392,7 @@ Rectangle {
             }
             Rectangle {                              // a note about this card (a drop that moved nothing)
                 id: cardNote
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 96 }
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 58 }
                 width: Math.min(parent.width - 48, noteText.implicitWidth + 32); height: noteText.implicitHeight + 18
                 radius: 14; color: Theme.glassTop; border.color: Theme.rimBest
                 opacity: 0; visible: opacity > 0; z: 5

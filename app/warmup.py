@@ -88,7 +88,8 @@ AUTO_RETRY_SIGNIN = timedelta(hours=1)    # signed out / expired / no CLI: nothi
 AUTO_RETRY_LIMITED = timedelta(hours=1)   # a usage limit the meter did not show (a per-model weekly one)
 AUTO_RETRY_DENIED = timedelta(hours=24)   # the organization turned Claude Code off for its subscription
 AUTO_HOLD = timedelta(minutes=10)   # a send in progress: other runners leave the account alone this long
-AUTO_RETRY_SIGNED_IN = timedelta(minutes=5)  # it failed signed out, and the account is signed in now
+AUTO_RETRY_SIGNED_IN = timedelta(minutes=1)  # it failed for a new account's reason (not signed in yet,
+                                             # no Claude Code copy yet) and that is fixed now
 
 # result codes: the dialog turns them into translated text, the CLI prints `detail`
 OK, SIGNED_OUT, EXPIRED, NO_CLI, TIMEOUT, FAILED, SKIPPED, LIMITED, DENIED = (
@@ -697,6 +698,16 @@ def window_end(snap, state: dict | None = None) -> datetime | None:
     return sent + WINDOW if sent else None
 
 
+def _ready_now(snap, code: str | None) -> bool:
+    """The reason the last try failed for a new account is gone: it is signed in now, or its copy of
+    Claude Code is there now. Read locally (a config file, a folder): no request."""
+    if code in (SIGNED_OUT, EXPIRED):
+        return _token_state(snap)[0] is not None
+    if code == NO_CLI:
+        return _token_state(snap)[0] is not None and find_claude_cli(snap) is not None
+    return False
+
+
 def auto_next(snap, state: dict | None = None, now: datetime | None = None) -> datetime:
     """When auto mode sends from this account next; at or before `now` means it is due."""
     now = now or datetime.now()
@@ -705,10 +716,11 @@ def auto_next(snap, state: dict | None = None, now: datetime | None = None) -> d
     at = end + AUTO_WAIT if end else now
     hold = _local(state.get("next_try"))
     tried = _local(state.get("tried"))
-    if (hold is not None and tried is not None and hold > now and state.get("code") in (SIGNED_OUT, EXPIRED)
-            and _token_state(snap)[0] is not None):
-        # A new account is tried before its sign-in is done; once it is signed in, an hour's wait
-        # made auto warm-up look as if it skipped new accounts. Try again a few minutes after.
+    if hold is not None and tried is not None and hold > now and _ready_now(snap, state.get("code")):
+        # A new account is tried before it is ready: before its sign-in is done, or before its Code
+        # tab was ever opened (each account keeps its own copy of Claude Code, and a new profile has
+        # none yet). Both used to cost an hour's wait, so auto warm-up looked as if it skipped new
+        # accounts. The moment the cause is gone, it goes on the next minute.
         hold = min(hold, tried + AUTO_RETRY_SIGNED_IN)
     if hold is not None and hold > at:
         at = hold

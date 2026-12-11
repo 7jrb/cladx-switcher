@@ -83,7 +83,7 @@ def _frame(hwnd: int) -> tuple[int, int, int, int] | None:
     return rect.left, rect.top, rect.right, rect.bottom
 
 
-def _app_window(hwnd: int) -> bool:
+def app_window(hwnd: int) -> bool:
     """Claude's own window, with a title bar; not the invisible full-screen overlay it also opens
     (no caption, clicks pass through it), which would put a tag at the top of the screen."""
     user32, _ = _api()
@@ -293,7 +293,7 @@ class WindowBadges(QObject):
         for key, hwnds in found.items():
             if key in labels:
                 for hwnd in hwnds:
-                    if _app_window(int(hwnd)):
+                    if app_window(int(hwnd)):
                         wanted[int(hwnd)] = labels[key]
                         self._keys[int(hwnd)] = key
         for hwnd in [h for h in self._tags if h not in wanted]:

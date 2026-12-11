@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
 
+import detached
 import paths
 
 
@@ -795,12 +796,7 @@ def launch_profile(name: str, exe: Path | None = None) -> None:
         cli = exe.parent / "resources" / "codex.exe"
         if cli.is_file():
             env["CODEX_CLI_PATH"] = str(cli)
-    subprocess.Popen(
-        [str(exe), f"--user-data-dir={data_dir}"],
-        env=env,
-        creationflags=DETACHED_FLAGS, close_fds=True,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    detached.spawn([str(exe), f"--user-data-dir={data_dir}"], env)   # its own program, not our child
 
 
 # --- Codex account switching ---------------------------------------------- #
@@ -1380,12 +1376,7 @@ def launch_default_slot(exe: Path | None = None, *, codex_chat: str | None = Non
         args.append("--force-renderer-accessibility")
     if codex_chat:
         args.append(f"codex://threads/{codex_chat}")
-    subprocess.Popen(
-        args,
-        env=_codex_default_env() if app is CODEX else None,
-        creationflags=DETACHED_FLAGS, close_fds=True,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    detached.spawn(args, _codex_default_env() if app is CODEX else None)   # its own program, not our child
 
 
 def _move_retry(src: Path, dst: Path, timeout: float = 15.0) -> None:

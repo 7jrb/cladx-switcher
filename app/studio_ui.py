@@ -386,6 +386,11 @@ class RefreshWorker(QObject):
                     studio_core.refresh_subscriptions(snaps)
                 except Exception:
                     pass
+            else:
+                try:                        # a newly added account has no date yet: it costs a
+                    studio_core.refresh_subscriptions(snaps, missing_only=True)   # local look only
+                except Exception:
+                    pass
             self._watch_limits()
             self.finished.emit(snaps, self.fetch_usage)
         except Exception as exc:
@@ -696,7 +701,7 @@ def _restart_in_background(parent: QWidget, key: str, between=None, then=None) -
 def archive_old_session(sess, res: dict, delivery: str) -> None:
     """After a move (on a worker thread): archive the session it left behind when that is
     switched on, and only once the other account has the session, so it never vanishes from both."""
-    if not studio_core.get_studio_pref("relay_archive_source", False) or delivery not in ("opened", "written"):
+    if not studio_core.archive_on_move() or delivery not in ("opened", "written"):
         return
     try:
         res["archive"] = studio_core.archive_left_session(sess)
@@ -872,9 +877,9 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         self.archive_chk = QCheckBox(tr('أرشفة الجلسة القديمة بعد النقل'))
         self.archive_chk.setToolTip(tr('تختفي من قائمة الحساب الذي كانت فيه وتبقى في أرشيفه، فلا تكملها في المكان الخطأ.'))
         self.archive_chk.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.archive_chk.setChecked(bool(studio_core.get_studio_pref("relay_archive_source", False)))
+        self.archive_chk.setChecked(studio_core.archive_on_move())
         self.archive_chk.toggled.connect(
-            lambda val: (studio_core.set_studio_pref("relay_archive_source", bool(val)), self._update_hint()))
+            lambda val: (studio_core.set_studio_pref(studio_core.ARCHIVE_PREF, bool(val)), self._update_hint()))
         form.addWidget(self.archive_chk, 3, 1)
         form.setColumnStretch(1, 1)
         layout.addLayout(form)
@@ -1261,6 +1266,11 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             note = finish_archive(self, sess, target_key, res, source_name)
             return "\n" + note if note else ""
 
+        def settings_feedback(res: dict) -> str:       # only when the model/effort could not be set
+            note = studio_core.settings_note(str(res.get("model") or ""), str(res.get("effort") or ""),
+                                             str(res.get("settings") or ""))
+            return "\n" + note if note else ""
+
         def work(force: bool = False):
             # Either way the target's own Claude Desktop opens the conversation and lists it, with
             # no restart. Only if it does not take the link is the entry written the old way.
@@ -1268,9 +1278,8 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
                 res = studio_core.compact_relay_code_session(
                     sess, target_key, model_override=model_ov, effort_override=effort_ov,
                     distilled=distilled, detail=detail, force=force, write_entry=False)
-                if res["status"] == "copied":
-                    res["delivery"] = studio_core.deliver_session(
-                        target_key, str(res["cli"]), lambda: studio_core.write_relay_entry(res))
+                if res["status"] == "copied":                 # on the model and effort it ran on
+                    res["delivery"], res["settings"] = studio_core.deliver_compact(res, target_key)
                     archive_source(res, str(res["delivery"]))
                 return res["status"], int(res.get("raw_tokens") or 0), int(res.get("distilled_est_tokens") or 0), res
             res = studio_core.resume_in_account(sess, target_key)
@@ -1286,6 +1295,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
                 if res.get("source_open") and delivery != "not_opened" and res.get("archive") not in ("done", "restart"):
                     msg += "\n" + tr('ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.',
                                      source_name, target_name)
+                msg += settings_feedback(res)
                 msg += archive_feedback(res)
                 self._finish_relay_feedback(msg, target_key, delivery)
                 return
@@ -1321,6 +1331,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
                    else tr('نُقلت «{0}» إلى {1}.', sess.title, target_name))
             if before > after > 0:
                 msg += "\n" + tr('نحو {0:,} توكن بدل {1:,}', after, before)
+            msg += settings_feedback(res)
             msg += archive_feedback(res)
             self._stack.setCurrentIndex(0)
             self._distilled, self._preview_for = None, None
@@ -1830,7 +1841,7 @@ class StudioWindow(QMainWindow):
         self._full_keys: set[str] = set()        # accounts last seen at their limit
         self._quota_primed = False               # first usage reading only sets the baseline, silently
         self._tray_click: tuple | None = None    # what clicking the last notification does
-        self._tray_shown: list[float] = []       # when recent notifications were shown (monotonic)
+        self._tray_shown: list[tuple] = []       # (when shown, its action) for notices not answered yet
         self._reminded: set[tuple] = set()       # (key, day) sign-in reminders already shown
         self._autopilot_busy = False             # one automatic move at a time
         self._toast = None                       # the autopilot card on screen, if any
@@ -1861,11 +1872,16 @@ class StudioWindow(QMainWindow):
             self._init_tray()
 
         import window_badges                     # each account's name / "move" button on its own Claude window
+        import window_titles                     # and its name as the window's title (taskbar, Alt+Tab)
 
         self._badges = window_badges.WindowBadges(self, self._badge_labels, studio_core.find_profile_windows,
                                                   on_move=self._move_from_window)
+        self._titles = window_titles.WindowTitles(self, self._badge_labels, studio_core.find_profile_windows)
         self._window_menu_busy = False
         QTimer.singleShot(1500, self.set_window_badges)
+        QTimer.singleShot(1800, self.set_window_titles)
+        QTimer.singleShot(2200, self.sync_claude_notices)
+        QTimer.singleShot(2400, studio_core.archive_on_move)   # on by default from 1.0.8 (once)
 
         self.refresh_accounts(fetch_usage=False, use_disk_cache=True)
         # Auto-fetch live usage gently on startup + periodic local poll + gentle 3-min quota refresh
@@ -2211,34 +2227,44 @@ class StudioWindow(QMainWindow):
         pos = QCursor.pos()
         job = _Job(self)
 
-        def work() -> list:
-            return studio_features.recent_activity(studio_core.list_code_sessions(), studio_core.running_sessions(),
-                                                   studio_features.RECENT_ACTIVITY_MAX)
+        def work() -> tuple:
+            sessions, runs = studio_core.list_code_sessions(), studio_core.running_sessions()
+            return (studio_features.recent_activity(sessions, runs, studio_features.RECENT_ACTIVITY_MAX),
+                    studio_features.recent_by_folder(sessions, runs))
 
         def finish(found) -> None:
             self._activity_busy = False
-            self._recent_activity_menu(found if isinstance(found, list) else [], pos)
+            found, folders = found if isinstance(found, tuple) else ([], [])
+            self._recent_activity_menu(found, pos, folders)
             job.deleteLater()
 
         job.done.connect(finish)
-        job.failed.connect(lambda _msg: finish([]))
+        job.failed.connect(lambda _msg: finish(None))
         job.start(work)
 
-    def _recent_activity_menu(self, found: list, pos) -> None:
-        """The newest sessions first; older ones behind "Show more", a few at a time."""
+    def _recent_activity_menu(self, found: list, pos, folders: list | None = None) -> None:
+        """Where you were working: each project folder with the session you used last in it (one
+        click goes on in it, in its own account), then every recent session, newest first, with
+        older ones behind "Show more"."""
         import studio_features
 
         menu = glass.GlassMenu(self)
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self._activity_menu = menu
-        menu.header(tr('آخر نشاط'), tr('اضغط لتفتحها في حسابها'))
+        menu.header(tr('آخر نشاط'), tr('كل مجلد وآخر جلسة فيه: اضغط لتكمل في حسابها'))
         if not found:
             empty = menu.addAction(tr('لا جلسات Code حديثة'))
             empty.setEnabled(False)
         by_key = {s.key: s for s in self._snapshots}
+        if folders:
+            self._add_folder_items(menu, folders, by_key)
+            menu.addSeparator()
+            holder = menu.addMenu(svg_icons.svg_icon("clock", glass.INK, 14), tr('كل الجلسات الأخيرة ({0})', len(found)))
+            holder.setToolTipsVisible(True)
+        else:
+            holder = menu
         first, rest = found[:studio_features.RECENT_ACTIVITY], found[studio_features.RECENT_ACTIVITY:]
-        self._add_activity_items(menu, first, by_key, bold_first=True)
-        holder = menu
+        self._add_activity_items(holder, first, by_key, bold_first=True)
         while rest:                                      # each "more" opens the next few beside it
             chunk, rest = rest[:studio_features.RECENT_MORE], rest[studio_features.RECENT_MORE:]
             holder = holder.addMenu(svg_icons.svg_icon("more", glass.INK, 14), tr('عرض المزيد ({0})', len(chunk)))
@@ -2248,6 +2274,28 @@ class StudioWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('نقل الجلسات…'), lambda: self._on_open_relay())
         menu.popup(pos)
+
+    def _add_folder_items(self, menu, folders: list, by_key: dict) -> None:
+        """One row per project folder: its name, then its last session, the account it is in and when.
+        A click goes on in that session; every other one is in "All recent sessions" just below."""
+        import studio_features
+
+        for n, (name, path, items) in enumerate(folders):
+            sess, state = items[0]
+            snap = by_key.get(sess.source_key)
+            account = snap.display_name if snap else sess.source_name
+            when = tr('تعمل الآن') if state == "busy" else studio_features.since_text(sess.sort_ts)
+            label = "  ·  ".join(x for x in (_elide_text(name, 26), "«" + _elide_text(sess.title, 34) + "»",
+                                             account, when) if x)
+            act = menu.addAction(svg_icons.svg_icon("folder", "#E3C99E", 14), label)
+            act.setToolTip("\n".join(x for x in (path, tr('آخر جلسة: {0}', sess.title), tr('في {0}', account),
+                                                  tr('{0} جلسات في هذا المجلد', len(items)) if len(items) > 1 else "")
+                                       if x))
+            if n == 0:                                   # the folder you were in last
+                font = act.font()
+                font.setBold(True)
+                act.setFont(font)
+            act.triggered.connect(lambda _=False, k=sess.source_key, c=sess.cli_session_id: self._open_recent(k, c))
 
     def _add_activity_items(self, menu, items: list, by_key: dict, *, bold_first: bool = False) -> None:
         import studio_features
@@ -2307,7 +2355,7 @@ class StudioWindow(QMainWindow):
             return
         now = time.monotonic()
         self._tray_click = click
-        self._tray_shown = self._tray_shown[-50:] + [now]          # notices not clicked yet
+        self._tray_shown = self._tray_shown[-50:] + [(now, click)]     # notices not clicked yet
         shown = QIcon(icon) if icon and os.path.isfile(icon) else self._app_notice_icon()
         if shown is not None and not shown.isNull():
             self._tray.showMessage(title, text, shown, 8000)
@@ -2324,16 +2372,22 @@ class StudioWindow(QMainWindow):
         """Qt says only that "a notification" was clicked, not which. The last one's action is safe when
         it is the only notice not clicked yet (Windows keeps the others in its list for hours), or while
         it is on screen with no other notice shown just before it (two toasts side by side).
+        It is safe too when every notice still unanswered asks for the same thing (a session that
+        waited for you and then finished): whichever of them was clicked, the action is the same.
         `on_screen_only`: the action closes the app (Update): its own toast, on screen, and no other
         notice left that the click could have been on."""
         shown = self._tray_shown
         if not shown:
             return False
-        on_screen = time.monotonic() - shown[-1] <= NOTICE_ON_SCREEN_SECONDS
+        last, action = shown[-1]
+        on_screen = time.monotonic() - last <= NOTICE_ON_SCREEN_SECONDS
         if on_screen_only:
             return on_screen and len(shown) == 1
-        alone_on_screen = on_screen and (len(shown) == 1 or shown[-1] - shown[-2] > NOTICE_ON_SCREEN_SECONDS)
-        return len(shown) == 1 or alone_on_screen
+        if len(shown) == 1:
+            return True
+        if action is not None and all(other == action for _when, other in shown):
+            return True
+        return on_screen and last - shown[-2][0] > NOTICE_ON_SCREEN_SECONDS
 
     _update_found = Signal(object)
     _update_gone = Signal()                   # the saved newer release is not the latest any more
@@ -2484,8 +2538,9 @@ class StudioWindow(QMainWindow):
             self._on_open_relay(target_key=click[2], session_cli=click[1])
         elif click[0] == "open":
             self._on_focus_or_launch(click[1])
-        elif click[0] == "session":                  # the account renewed: go on in the stopped session
-            try:
+        elif click[0] == "session":                  # that session finished, waits for you, or its
+            try:                                     # account renewed: go to the account that has it
+                studio_core.raise_account_window(click[1])
                 studio_core.open_session_in_account(click[1], click[2])
             except (OSError, RuntimeError, ValueError):
                 self._on_focus_or_launch(click[1])
@@ -2752,15 +2807,19 @@ class StudioWindow(QMainWindow):
         def work() -> dict:
             if whole:
                 found = studio_core.resume_in_account(sess, target_key)
-                res = {"status": "same", "delivery": found.get("status"), "source_open": found.get("source_open")}
+                res = {"status": "same", "delivery": found.get("status"), "source_open": found.get("source_open"),
+                       "model": found.get("model"), "effort": found.get("effort"), "settings": found.get("settings")}
                 archive_old_session(sess, res, str(res["delivery"]))
                 return res
             res = studio_core.compact_relay_code_session(
                 sess, target_key, model_override=mode[1], effort_override=mode[2],
                 detail=studio_features.relay_detail(), write_entry=False)
             if res.get("status") in ("copied", "already_exists") and res.get("cli"):
-                res["delivery"] = studio_core.deliver_session(
-                    target_key, str(res["cli"]), lambda: studio_core.write_relay_entry(res))
+                if res.get("status") == "copied":             # on the model and effort it ran on
+                    res["delivery"], res["settings"] = studio_core.deliver_compact(res, target_key)
+                else:
+                    res["delivery"] = studio_core.deliver_session(
+                        target_key, str(res["cli"]), lambda: studio_core.write_relay_entry(res))
                 archive_old_session(sess, res, str(res["delivery"]))   # it carries on there now
             return res
 
@@ -2787,6 +2846,10 @@ class StudioWindow(QMainWindow):
             if whole and result.get("source_open") and delivery != "not_opened" \
                     and result.get("archive") not in ("done", "restart"):
                 body += "\n" + tr('ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.', src_name, name)
+            pick = studio_core.settings_note(str(result.get("model") or ""), str(result.get("effort") or ""),
+                                             str(result.get("settings") or ""))
+            if pick:                                     # the model and effort could not be set there
+                body += "\n" + pick
             note = finish_archive(self, sess, target_key, result, src_name)
             if note:
                 body += "\n" + note
@@ -3209,6 +3272,21 @@ class StudioWindow(QMainWindow):
             badges.configure(names=bool(studio_core.get_studio_pref(window_badges.PREF, False)),
                              move=bool(studio_core.get_studio_pref(window_badges.MOVE_PREF, True)))
 
+    def set_window_titles(self, *_on) -> None:
+        """Title each account's Claude window with the account's name, or give Claude's title back."""
+        import window_titles
+
+        titles = getattr(self, "_titles", None)
+        if titles is not None and not self._quitting:
+            titles.set_enabled(bool(studio_core.get_studio_pref(window_titles.PREF, True)))
+
+    def sync_claude_notices(self, *_on) -> None:
+        """Claude Desktop's own "Claude" toast: off while the studio sends its own notice with the
+        account's name, back on the moment either switch goes off."""
+        import claude_notices
+
+        claude_notices.sync()
+
     # --- the "move" button on a Claude window --- #
     def _move_from_window(self, window_key: str, pos) -> None:
         """The move button on an account's Claude window: find the session it is on (off the UI
@@ -3300,6 +3378,14 @@ class StudioWindow(QMainWindow):
         self._quitting = True
         if getattr(self, "_badges", None) is not None:
             self._badges.stop()
+        if getattr(self, "_titles", None) is not None:
+            self._titles.stop(wait=True)         # Claude's own window title back before we go
+        try:
+            import claude_notices
+
+            claude_notices.restore()             # the studio is not here to notify: Claude's toast back
+        except Exception:  # noqa: BLE001 - never hold up the quit
+            pass
         self._release_hotkeys()
         self.floating.close()
         if self._tray:
@@ -3323,7 +3409,7 @@ class StudioWindow(QMainWindow):
             if not self._tray_notified_once:
                 self._tray_notified_once = True
                 self._tray_click = None              # a click on this one must not run an older notice's action
-                self._tray_shown.append(time.monotonic())
+                self._tray_shown.append((time.monotonic(), None))
                 self._tray.showMessage(
                     studio_core.APP_NAME,
                     tr('ما زال البرنامج يعمل في الخلفية بجانب الساعة للتبديل السريع.'),

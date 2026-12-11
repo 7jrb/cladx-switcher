@@ -87,7 +87,7 @@ class StudioCoreTests(unittest.TestCase):
 
         with (
             mock.patch.object(engine, "find_app_exe", return_value=fake_exe),
-            mock.patch.object(studio_core.subprocess, "Popen") as popen,
+            mock.patch.object(studio_core.detached, "spawn") as popen,      # its own program, not our child
         ):
             studio_core.launch_with_callback("Work", "https://claude.ai/magic-link?client=desktop_app#tok123:dGVzdEBleGFtcGxlLmNvbQ==")
             self.assertEqual(popen.call_count, 1)
@@ -105,7 +105,7 @@ class StudioCoreTests(unittest.TestCase):
             self.assertTrue(cmd[1].startswith("--user-data-dir="))
             self.assertEqual(cmd[2], "--")
             self.assertEqual(cmd[3], "claude://oauth/callback?code=abc123")
-            self.assertIn("Work", kwargs["env"]["LOCALAPPDATA"])
+            self.assertIn("Work", args[1]["LOCALAPPDATA"])               # each account its own LOCALAPPDATA
 
     def test_detect_signed_in_hint_locked_without_oauth_is_false(self) -> None:
         prof = studio_core.create_safe_profile("EmptyRunning")
@@ -684,7 +684,7 @@ class StudioCoreTests(unittest.TestCase):
             win._on_refresh_done(win._snapshots, False)
             self.assertEqual(win._cards, before)
             relay_dlg = studio_ui.SessionRelayDialog(win._snapshots, win)
-            self.assertFalse(relay_dlg.archive_chk.isChecked())          # archiving the old one is opt-in
+            self.assertTrue(relay_dlg.archive_chk.isChecked())           # archiving the old one is on by default
             relay_dlg.archive_chk.setChecked(True)
             self.assertIs(studio_core.get_studio_pref("relay_archive_source"), True)
             for status in ("done", "restart", "later", "main", "running"):

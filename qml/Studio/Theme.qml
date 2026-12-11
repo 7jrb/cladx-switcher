@@ -42,6 +42,9 @@ QtObject {
     readonly property int rCard: 22
     readonly property int rButton: 14
     readonly property int rTile: 16
+    // the compact account card: everything one account says, in about a third of the old height
+    readonly property int cardH: 182
+    readonly property int cardMinW: 330
     // the app font (studio_ui.apply_brand_font): thmanyah sans when installed, else Segoe UI
     readonly property string display: Qt.application.font.family
     readonly property string text: Qt.application.font.family

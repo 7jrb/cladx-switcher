@@ -41,11 +41,14 @@ def sample(n: int):
     import studio_core as c
     base = [
         dict(key="Main", display_name="Main", is_main=True, color_hex="#D97757", running=True, window_count=1,
-             signed_in=True, account_label="main@example.com", rows=[("5h", 34.0, _in(2.6)), ("7d", 61.0, _in(70))], usage_fetched=True, login_expires=_days(26)),
+             signed_in=True, account_label="main@example.com", rows=[("5h", 34.0, _in(2.6)), ("7d", 61.0, _in(70))], usage_fetched=True, login_expires=_days(26),
+             plan="Max 5x", sub_status="active", sub_ends=_days(18), sub_renews=True),
         dict(key="Work", display_name="Work", is_main=False, color_hex="#DC2626", running=True, window_count=1,
-             signed_in=True, account_label="work@example.com", rows=[("5h", 88.0, _in(0.8)), ("7d", 92.0, _in(19))], usage_fetched=True, login_expires=_days(5)),
+             signed_in=True, account_label="work@example.com", rows=[("5h", 88.0, _in(0.8)), ("7d", 92.0, _in(19))], usage_fetched=True, login_expires=_days(5),
+             plan="Pro", sub_status="trialing", sub_ends=_days(1), sub_renews=False),       # ends, almost nothing left
         dict(key="Dev", display_name="Dev", is_main=False, color_hex="#2563EB", running=False,
-             signed_in=True, account_label="dev@example.com", rows=[("5h", 12.0, _in(4.3)), ("7d", 18.0, _in(130))], usage_fetched=True),
+             signed_in=True, account_label="dev@example.com", rows=[("5h", 12.0, _in(4.3)), ("7d", 18.0, _in(130))], usage_fetched=True,
+             plan="Pro", sub_status="trialing", sub_ends=_days(2), sub_renews=False),       # ends, much left: on top
         dict(key="Lab", display_name="Lab", is_main=False, color_hex="#10B981", running=True, window_count=0,
              signed_in=False),
         dict(key="Team", display_name="Team", is_main=False, color_hex="#E4E4E7", running=False,
@@ -76,7 +79,8 @@ def main() -> None:
         import engine
         engine.find_app_exe = lambda *a, **k: None
     with mock.patch.object(studio_core, "list_account_snapshots", side_effect=lambda **_: sample(n)), \
-         mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None: default),          mock.patch.object(studio_core, "set_studio_pref"),          mock.patch.object(studio_core, "list_code_sessions", side_effect=lambda **_: sample_sessions()),          mock.patch.object(usage_history, "record"):         # sample accounts never reach the real history
+         mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None: default),          mock.patch.object(studio_core, "set_studio_pref"),          mock.patch.object(studio_core, "list_code_sessions", side_effect=lambda **_: sample_sessions()),          mock.patch.object(usage_history, "record"), \
+         mock.patch.object(studio_core, "refresh_subscriptions", return_value=0):   # nor the real plan dates
         win = studio_quick.StudioQuickWindow(enable_tray=False)
         for t in (win._poll_timer, win._usage_timer):
             t.stop()

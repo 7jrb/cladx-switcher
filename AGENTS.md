@@ -43,6 +43,9 @@ window would not open on a user's PC.
 | `app/studio_features.py` | autopilot, project binding, work modes, setup sync |
 | `app/limit_watch.py` | notices a Claude Code session that stopped on a usage limit |
 | `app/window_badges.py` | on each account's Claude Desktop window: its name tag and the one-click "move" button |
+| `app/window_titles.py` | the account's name as its Claude window title, so the taskbar and Alt+Tab say which is which |
+| `app/detached.py` | starts each account's Claude through a relay that exits, so it is a program of its own (End task on one ends only it) |
+| `app/claude_notices.py` | Claude Desktop's own "Claude" toast, off while the studio sends its own (and back on when it is not) |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
 | `app/self_update.py` | the Update button: download the newest Setup, check its SHA-256, run it with `--update` |
 | `app/session_done.py` | notices a Code session that finished answering (the studio's own notice, per account) |
@@ -87,7 +90,22 @@ window would not open on a user's PC.
   pace, `studio_core.CLOSED_ACCOUNT_REUSE_SECONDS`) or the back-off.
 - **cladx prints no e-mail address.** `cladx.main()` filters every address to `name@…`, because profile
   folders are often named after one; keep new output going through `print`, and match accounts with
-  `studio_core.account_names()` so the printed form still works as input.
+  `studio_core.account_names()` so the printed form still works as input. A window title is readable by
+  every app on the PC and shows in screenshots, so `window_titles.shorten()` runs it through
+  `studio_core.hide_emails()` too.
+- **What the app changes outside itself, it puts back.** Two things of Claude Desktop's are touched, both
+  from a switch in Settings: its window title (`app/window_titles.py`) and its Windows notification
+  switch (`app/claude_notices.py`, the `Enabled` value under `Notifications\Settings\<AUMID>` in HKCU).
+  Each remembers what was there and restores it when the switch goes off, when the studio quits
+  (`_quit_app`) and on uninstall (`install_core.uninstall`). Keep that round trip for anything new of
+  this kind, and write nothing else of Windows or of Claude Desktop.
+- **Start Claude through `detached.spawn`, never with a bare `subprocess.Popen`.** A Claude the studio
+  starts directly hangs under the studio's process: Task Manager groups every account under it and
+  "End task" ends them all. `studio.pyw --spawn-detached` is the relay; keep that check above every
+  other import there.
+- **A move keeps the session's model and effort** (`studio_core.session_settings`, `prewrite_entry`,
+  `keep_session_settings`). Claude Desktop's own import drops the effort and reads entries only when it
+  starts, so the values are written while the target window is closed.
 - **Setup build:** `packaging/cladx_setup_spec.py` drops unused Qt files. Don't drop anything
   `Qt6Quick.dll` links to (for example `Qt6QmlModels.dll`).
 - **Python 3.10 compatible:** no syntax or standard-library calls newer than 3.10.

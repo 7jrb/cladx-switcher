@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import shutil
 import time
 from pathlib import Path
@@ -87,26 +88,91 @@ def _reset_secs(iso: str, now: float | None) -> float | None:
     return usage._reset_seconds(iso, now=now) if iso else None
 
 
+# What is about to be lost comes first, weighed by how much of it there is: a plan that stops in
+# two days with most of its week left is worth using now; the same plan with 1% left is not.
+SUB_SOON_HOURS = 7 * 24     # a plan that stops within a week (a trial, a cancelled plan, your own date)
+WEEK_SOON_HOURS = 48        # a weekly window that renews within two days
+WORTH_PCT = 10.0            # less left than this is not worth rushing for: no priority for it
+
+
+def _hours_until(when: float, now: float | None) -> float | None:
+    left = float(when) - (time.time() if now is None else now)
+    return left / 3600.0 if left > 0 else None
+
+
+def week_left(snap) -> float:
+    """How much of the week is still there (%): what a plan that stops soon can still give.
+    Without a weekly reading, the tighter of the windows it has."""
+    week = next((float(p) for lbl, p, _ in snap.rows if lbl == "7d"), None)
+    if week is None:
+        week = max((float(p) for _, p, _ in snap.rows), default=100.0)
+    return max(0.0, 100.0 - week)
+
+
+def loss_risk(snap, now: float | None = None) -> tuple[int, float]:
+    """(kind, weight) of quota about to be lost unused: kind 0 the plan stops soon, 1 the week renews
+    soon, 2 nothing urgent. weight = the % left × how close the deadline is (0..100, higher first).
+    An account with less than WORTH_PCT left, or one that cannot be used this minute, is never urgent."""
+    if not snap.signed_in or not snap.rows:
+        return 2, 0.0
+    if max(float(p) for _, p, _ in snap.rows) >= _FULL:
+        return 2, 0.0                       # nothing to use right now; it comes back up once it renews
+    left = week_left(snap)
+    if left < WORTH_PCT:
+        return 2, 0.0
+    ends = float(getattr(snap, "sub_ends", 0.0) or 0.0)
+    if ends and not getattr(snap, "sub_renews", False):
+        hours = _hours_until(ends, now)
+        if hours is not None and hours <= SUB_SOON_HOURS:
+            return 0, left * max(0.05, 1.0 - hours / SUB_SOON_HOURS)
+    iso = next((iso for lbl, _p, iso in snap.rows if lbl == "7d"), "")
+    secs = _reset_secs(iso, now)
+    if secs is not None and 0 < secs <= WEEK_SOON_HOURS * 3600:
+        return 1, left * max(0.05, 1.0 - secs / (WEEK_SOON_HOURS * 3600))
+    return 2, 0.0
+
+
 def card_rank(snap, now: float | None = None) -> tuple:
     """Sort key for one account card ("use it first" on top):
 
-    0. room left: the window that renews soonest with unused quota first, since that quota is
+    0. its plan stops within a week (a trial, a cancelled plan, your own end date) and a good part
+       of its week is still there: the more there is and the closer the end, the higher;
+    1. its weekly window renews within two days with a good part unused: same weighing;
+    2. room left: the window that renews soonest with unused quota first, since that quota is
        lost at the reset if nobody uses it; a window not started yet loses nothing, so it waits;
-    1. room in the 5 hours but most of the week used (the week, not the reset, limits it);
-    2. full: the one that comes back first;
-    3. signed out, or no usage read yet.
+    3. room in the 5 hours but most of the week used (the week, not the reset, limits it);
+    4. full: the one that comes back first;
+    5. signed out, or no usage read yet.
+
+    A plan about to stop with almost nothing left (1%) gets no priority: it is ranked like any other
+    account by what it has, so it does not push a useful one down.
     """
     if not snap.signed_in or not snap.rows:
-        return (3, 0.0, 0.0)
+        return (5, 0.0, 0.0)
+    kind, weight = loss_risk(snap, now)
+    if kind < 2:
+        return (kind, -weight, 0.0)
     worst = max(float(p) for _, p, _ in snap.rows)
     if worst >= _FULL:
         back = [s for lbl, p, iso in snap.rows if float(p) >= _FULL and (s := _reset_secs(iso, now)) is not None]
-        return (2, max(back) if back else float("inf"), worst)
+        return (4, max(back) if back else float("inf"), worst)
     week = next((float(p) for lbl, p, _ in snap.rows if lbl == "7d"), 0.0)
     if week >= _WEEK_LOW:
-        return (1, worst, 0.0)
+        return (3, worst, 0.0)
     started = [s for lbl, p, iso in snap.rows if float(p) > 0 and (s := _reset_secs(iso, now)) is not None and s > 0]
-    return (0, min(started) if started else float("inf"), worst)
+    return (2, min(started) if started else float("inf"), worst)
+
+
+def priority_reason(snap, now: float | None = None) -> str:
+    """Why this account sits near the top, in a few words for its card; "" when nothing is urgent."""
+    from i18n import tr
+
+    kind, _ = loss_risk(snap, now)
+    if kind == 0:
+        return tr('استخدمه قبل انتهاء الاشتراك: باقٍ {0:.0f}%', week_left(snap))
+    if kind == 1:
+        return tr('الأسبوعي يتجدد قريباً: باقٍ {0:.0f}% غير مستخدم', week_left(snap))
+    return ""
 
 
 def use_first_order(snapshots, now: float | None = None) -> list:
@@ -148,6 +214,60 @@ def recent_activity(sessions, runs: dict, limit: int = RECENT_ACTIVITY) -> list[
     live = [s for s in sessions if s.cli_session_id and not getattr(s, "is_archived", False)]
     live.sort(key=lambda s: float(s.sort_ts or 0), reverse=True)
     return [(s, state(s)) for s in live[:limit]]
+
+
+RECENT_FOLDERS = 8           # project folders in the recent activity menu, newest first
+_SCRATCH = re.compile(r"^scratch-\d{4}-\d{2}-\d{2}-", re.I)   # Claude's own folder for a chat with no project
+
+
+def _folder_key(cwd: str) -> str:
+    """The folder a session works in, for grouping; "" for none, or for Claude's scratch folders and
+    the warm-up's own, which are no project of yours."""
+    import ntpath
+
+    clean = ntpath.normpath(str(cwd or "").strip()).rstrip("\\/") if cwd else ""
+    parts = clean.casefold().replace("\\", "/").split("/")
+    if not clean or _SCRATCH.match(ntpath.basename(clean)) or "warmup" in parts:
+        return ""
+    return clean.casefold()
+
+
+def recent_by_folder(sessions, runs: dict, limit: int = RECENT_FOLDERS) -> list[tuple[str, str, list]]:
+    """(folder name, folder path, [(session, state), ...]) per project folder, the folder worked in
+    last first; in each, the newest session first. One conversation open in two accounts (moved,
+    or the shared library) counts once: where it is answering, else where it is open, else the
+    newest copy, so a folder never shows the same work twice. Sessions with no folder are left out."""
+    import ntpath
+
+    def state(sess) -> str:
+        here = runs.get(sess.cli_session_id, ())
+        return "busy" if any(r.busy for r in here) else ("open" if here else "")
+
+    def mine(sess, st) -> bool:                      # this account is where the conversation runs
+        return any(r.key == sess.source_key for r in runs.get(sess.cli_session_id, ())) if st else True
+
+    best: dict[str, tuple] = {}
+    for sess in sessions:
+        if not sess.cli_session_id or getattr(sess, "is_archived", False) or not _folder_key(sess.cwd):
+            continue
+        st = state(sess)
+        rank = (st == "busy" and mine(sess, st), bool(st) and mine(sess, st), float(sess.sort_ts or 0))
+        have = best.get(sess.cli_session_id)
+        if have is None or rank > have[0]:
+            best[sess.cli_session_id] = (rank, sess, st)
+    folders: dict[str, list] = {}
+    paths: dict[str, str] = {}
+    for _rank, sess, st in best.values():
+        key = _folder_key(sess.cwd)
+        folders.setdefault(key, []).append((sess, st))
+        paths.setdefault(key, str(sess.cwd))
+    out = []
+    for key, items in folders.items():
+        items.sort(key=lambda pair: (pair[1] != "busy", -float(pair[0].sort_ts or 0)))
+        path = paths[key]
+        out.append((ntpath.basename(ntpath.normpath(path)) or path, path, items))
+    out.sort(key=lambda f: max(float(x.sort_ts or 0) for x, _ in f[2]), reverse=True)
+    return out[:limit]
 
 
 def since_text(ts: float, now: float | None = None) -> str:
