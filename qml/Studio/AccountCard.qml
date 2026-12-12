@@ -205,7 +205,7 @@ Item {
             id: actions
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
             spacing: 8; layoutDirection: Qt.RightToLeft
-            readonly property bool needsSignIn: !card.acc.isMain && !card.acc.signedIn
+            readonly property bool needsSignIn: !card.acc.isMain && (!card.acc.signedIn || card.acc.authExpired === true)
             GlassButton {
                 kind: "primary"; height: 36; icon: "relay"
                 text: card.acc.openLabel || ""

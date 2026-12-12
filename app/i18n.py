@@ -1195,3 +1195,46 @@ EN.update({    # the default move, the move queue and the autopilot menu
     '«{0}» تنتقل حين ينتهي النقل الجاري.': '“{0}” moves once the current move is done.',
     'لم تصل الجلسة إلى {0}. جرّب من «نقل الجلسات…».': 'The session did not reach {0}. Try from “Move sessions…”.',
 })
+
+EN.update({    # tray, account menu and rescue (phase 1 of the clean-up)
+    'باقي {0}%': '{0}% left',
+    'ممتلئ · يتجدد {0}': 'Full · renews {0}',
+    'افتح لوحة التحكم': 'Open the studio',
+    'الحسابات ({0})': 'Accounts ({0})',
+    'النقل': 'Moving',
+    'المزيد': 'More',
+    'انقل الجلسات المتوقفة ({0})…': 'Move {0} sessions that stopped on a limit…',
+    'إلى الحسابات التي فيها رصيد، بنفس الموديل والجهد. تُعرض القائمة قبل النقل.': 'To the accounts with room, with the same model and effort. You see the list before anything moves.',
+    'انتقلت {0} جلسة إلى حسابات فيها رصيد، بنفس الموديل والجهد.': '{0} sessions moved to accounts with room, with the same model and effort.',
+    'كل النشاط الأخير…': 'All recent activity…',
+    '{0} جلسة تنتقل كاملة، بنفس الموديل والجهد:': '{0} sessions move in full, with the same model and effort:',
+    'نقل الجلسات المتوقفة': 'Move stopped sessions',
+    'انتقل للأنسب: {0}': 'Go to the best: {0}',
+    'لا توجد جلسات متوقفة': 'No stopped sessions',
+    'كل الجلسات في حسابات فيها رصيد.': 'Every session is in an account with room.',
+    'فحص بعد النقل: {0} من {1} موجودة في قوائمها الجديدة.': 'Checked after the move: {0} of {1} are in their new lists.',
+    'من {0}': 'from {0}',
+    'تخصيص': 'Customize',
+    'متقدم': 'Advanced',
+})
+
+EN.update({    # main window: best bar and usage errors in words (phase 2)
+    'الحساب الأنسب الآن: {0}': 'Best account now: {0}',
+    'انتهى تسجيل الدخول في هذا الحساب. سجّل الدخول من جديد.': "This account's sign-in has expired. Sign in again.",
+    'claude.ai طلب التمهّل. تُعاد القراءة بعد قليل تلقائياً.': 'claude.ai asked to slow down. Usage is read again shortly by itself.',
+    'فحص مؤقت من claude.ai. تُعاد القراءة تلقائياً.': 'A temporary check from claude.ai. Usage is read again by itself.',
+    'تعذّر الاتصال بـ claude.ai. تُعاد القراءة تلقائياً.': 'Could not reach claude.ai. Usage is read again by itself.',
+})
+
+EN.update({    # settings sections and clearer labels (phase 3)
+    'النوافذ وشريط المهام': 'Windows and the taskbar',
+    'التشغيل والمظهر': 'Starting and look',
+    'التحديثات والتقارير': 'Updates and reports',
+    'شارة باسم الحساب ولونه أعلى نافذته': "A tag with the account's name and colour on top of its window",
+    'اسم الحساب في شريط المهام وAlt+Tab بدل «Claude»': "The account's name on the taskbar and in Alt+Tab instead of “Claude”",
+    'مستخدم في {0} حسابات': 'In use in {0} accounts',
+})
+
+EN.update({    # usability review follow-ups
+    'الإعدادات، سجل الاستهلاك، التوكنز، البحث في المحادثات، التسخين، الشريط العائم…': 'Settings, usage history, tokens, chat search, warm-up, the floating bar…',
+})

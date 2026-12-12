@@ -54,9 +54,29 @@ def _sub_text(snap: studio_core.AccountSnapshot) -> str:
     return " • ".join(parts)
 
 
+def auth_expired(snap) -> bool:
+    """claude.ai refused this account's saved sign-in (401/403): it needs signing in again."""
+    err = str(getattr(snap, "usage_error", "") or "")
+    return bool(err) and ("401" in err or "403" in err or "unauthor" in err.lower()) and "challenge" not in err.lower()
+
+
+def usage_error_text(err: str) -> str:
+    """A usage-read failure in words, with what happens next, instead of a bare HTTP code."""
+    low = str(err or "").lower()
+    if "401" in low or "403" in low or "unauthor" in low:
+        return tr('انتهى تسجيل الدخول في هذا الحساب. سجّل الدخول من جديد.')
+    if "429" in low or "rate" in low:
+        return tr('claude.ai طلب التمهّل. تُعاد القراءة بعد قليل تلقائياً.')
+    if "challenge" in low or "cloudflare" in low:
+        return tr('فحص مؤقت من claude.ai. تُعاد القراءة تلقائياً.')
+    if any(k in low for k in ("timed out", "timeout", "urlopen", "connection", "network", "getaddrinfo")):
+        return tr('تعذّر الاتصال بـ claude.ai. تُعاد القراءة تلقائياً.')
+    return tr('تعذّرت قراءة الاستهلاك: {0}', err)
+
+
 def _hint(snap: studio_core.AccountSnapshot) -> tuple[str, bool]:
     if snap.usage_error:
-        return tr('تعذّرت قراءة الاستهلاك: {0}', snap.usage_error), True
+        return usage_error_text(snap.usage_error), True
     if snap.signed_in and snap.usage_fetched:
         return tr('لا توجد قيود 5h / 7d مفعّلة على هذه الخطة'), False
     if snap.signed_in:
@@ -215,6 +235,7 @@ def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) ->
         # labels the card shows (already in the active language)
         "openLabel": tr("الانتقال للنافذة") if snap.running else tr("فتح الحساب"),
         "signInLabel": tr("تسجيل الدخول"),
+        "authExpired": auth_expired(snap),
         "moreTip": tr("خيارات الحساب"),
         # "Isolated" / "Main · protected" repeated what the line under the name and the footer say
         "pill2": tr("الأنسب الآن") if snap.key == best_key else avail,
@@ -665,9 +686,8 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         best = studio_core.pick_best_account(self._snapshots)
         self._best_key = best.key if best else None
         if best:
-            p5 = next((f"{p:.0f}%" for lbl, p, _ in best.rows if lbl == "5h"), "—")
-            p7 = next((f"{p:.0f}%" for lbl, p, _ in best.rows if lbl == "7d"), "—")
-            self.bridge.set(best_text=tr('الحساب الأنسب الآن: {0}   (المستخدم 5h: {1} • 7d: {2})', best.display_name, p5, p7),
+            left = studio_ui.quota_left_text(best)              # "x% left", the way the tray says it
+            self.bridge.set(best_text=tr('الحساب الأنسب الآن: {0}', best.display_name) + (f"  ·  {left}" if left else ""),
                             best_button=tr('الانتقال إلى {0}', studio_core.short_account_label(best)))
             return
         signed = [s for s in self._snapshots if s.signed_in]
@@ -740,9 +760,8 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         self._add(m, "chart", "#E9DFD2", tr('سجل الاستهلاك'), self._on_open_history, art="usage_history")
         self._add(m, "layers", "#E9DFD2", tr('استهلاك التوكنز'), self._on_open_tokens, art="tokens")
         self._add(m, "search", "#E9DFD2", tr('البحث في المحادثات'), self._on_open_search, art="search")
-        self._add(m, "sparkle", "#E9DFD2", tr('ترتيب الجلسات…'), self._on_tidy_sessions)
-        self.add_move_settings_menu(m)
         self._add(m, "relay", "#E9DFD2", tr('مزامنة الإعداد بين الحسابات'), self._on_open_sync, art="sync")
+        self._add(m, "layers", "#E9DFD2", tr('الشريط العائم'), self._toggle_floating)
         self._add(m, "clock", "#E9DFD2", tr('التسخين المجدول'), self._on_open_warmup, art="warmup")
         self._add_work_modes_menu(m)
         m.addSeparator()
@@ -757,22 +776,24 @@ class StudioQuickWindow(studio_ui.StudioWindow):
             return
         m = self._menu()
         m.header(snap.display_name, _state_text(snap), snap.color_hex)
+        # what is done with an account, on top; how it looks and its files, one level down
         self._add(m, "relay", "#D8B98A", tr('نقل جلسة إلى هذا الحساب'), lambda: self._on_open_relay(key), art="relay")
         self.add_move_all_menu(m, key)                  # every session of this account, to another one
-        m.addAction(svg_icons.svg_icon("sliders", "#E9DFD2", 14), tr('إعدادات النقل…'), self._on_open_move_settings)
         m.addSeparator()
-        self._add(m, "tag", "#E9DFD2", tr('تغيير الاسم المختصر'), lambda: self._on_change_alias(key), art="tag")
-        self._add(m, "rename", "#E9DFD2", tr('ملاحظة على الحساب'), lambda: self._on_change_note(key), art="note")
-        self._add(m, "clock", "#E9DFD2", tr('تاريخ انتهاء الاشتراك'), lambda: self._on_set_subscription_end(key), art="calendar")
+        look = m.addMenu(glass.menu_icon("palette") or svg_icons.svg_icon("palette", "#E9DFD2", 14), tr('تخصيص'))
+        self._add(look, "tag", "#E9DFD2", tr('تغيير الاسم المختصر'), lambda: self._on_change_alias(key), art="tag")
+        self._add(look, "rename", "#E9DFD2", tr('ملاحظة على الحساب'), lambda: self._on_change_note(key), art="note")
+        self._add(look, "clock", "#E9DFD2", tr('تاريخ انتهاء الاشتراك'), lambda: self._on_set_subscription_end(key), art="calendar")
         if not snap.is_main:
-            self._add(m, "palette", snap.color_hex, tr('تغيير الثيم'), lambda: self._on_change_color(key), art="palette")
-        self._add(m, "image", "#E9DFD2", tr('صورة الحساب…'), lambda: self._on_change_picture(key), art="picture")
+            self._add(look, "palette", snap.color_hex, tr('تغيير الثيم'), lambda: self._on_change_color(key), art="palette")
+        self._add(look, "image", "#E9DFD2", tr('صورة الحساب…'), lambda: self._on_change_picture(key), art="picture")
         if studio_core.profile_picture(key):
-            self._add(m, "refresh", "#E9DFD2", tr('إرجاع الصورة الأصلية'), lambda: self._on_clear_picture(key), art="undo")
+            self._add(look, "refresh", "#E9DFD2", tr('إرجاع الصورة الأصلية'), lambda: self._on_clear_picture(key), art="undo")
+        deeper = m.addMenu(svg_icons.svg_icon("more", "#E9DFD2", 14), tr('متقدم'))
         if not snap.is_main:
-            self._add(m, "link", "#E9DFD2", tr('تسجيل / تمرير رابط الدخول'), lambda: self._on_signin_helper(key), art="link")
-            self._add(m, "rename", "#E9DFD2", tr('إعادة تسمية مجلد البروفايل'), lambda: self._on_rename_profile(key), art="rename")
-        self._add(m, "folder", "#E9DFD2", tr('فتح مجلد البيانات'), lambda: self._on_open_folder(key), art="folder")
+            self._add(deeper, "link", "#E9DFD2", tr('تسجيل / تمرير رابط الدخول'), lambda: self._on_signin_helper(key), art="link")
+            self._add(deeper, "rename", "#E9DFD2", tr('إعادة تسمية مجلد البروفايل'), lambda: self._on_rename_profile(key), art="rename")
+        self._add(deeper, "folder", "#E9DFD2", tr('فتح مجلد البيانات'), lambda: self._on_open_folder(key), art="folder")
         if snap.running:
             self._add(m, "close", "#E9DFD2", tr('إغلاق النافذة (بدون تسجيل خروج)'), lambda: self._on_close_account(key), art="power")
         if not snap.is_main:

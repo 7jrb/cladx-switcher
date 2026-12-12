@@ -512,6 +512,44 @@ def _add_warmup_parser(sub) -> None:
     w.set_defaults(fn=cmd_warmup_status)
 
 
+def cmd_rescue(args) -> None:
+    """Sessions that stopped on a usage limit (or were just worked on in a used-up account), and the
+    account with room each would move to. Moves them only with --yes."""
+    import rescue
+
+    snaps = _accounts(fetch=True)
+    names = {s.key: s.display_name for s in snaps}
+    items = rescue.plan(snaps)
+    rows = [{"title": i.session.title, "from": _shown(names.get(i.session.source_key, i.session.source_key)),
+             "to": _shown(names.get(i.target_key, i.target_key)), "reason": i.reason} for i in items]
+    if not args.yes:
+        if args.json:
+            _print_json({"sessions": rows, "moved": False})
+            return
+        if not rows:
+            print("No session is held up by a used-up account.")
+            return
+        for r in rows:
+            print(f"{r['title'][:48]:<48}  {r['from']} -> {r['to']}  ({r['reason']})")
+        print()
+        print("Run again with --yes to move them.")
+        return
+    res = rescue.run(items) if items else {"moved": [], "verified": [], "problems": [], "busy": [], "errors": [],
+                                           "batches": [], "waiting": []}
+    if args.json:
+        _print_json({"sessions": rows, "moved": True, "moved_count": len(res["moved"]),
+                     "verified": len(res["verified"]), "problems": [list(x) for x in res["problems"]],
+                     "waiting": len(res["waiting"]), "errors": [list(x) for x in res["errors"]]})
+        return
+    print(f"Moved {len(res['moved'])} session(s); {len(res['verified'])} checked in place.")
+    for title, why in res["problems"]:
+        print(f"  not complete: {title}: {why}")
+    if res["waiting"]:
+        print(f"  {len(res['waiting'])} answering now: move them with `cladx relay` once they finish.")
+    for source, target, why in res["errors"]:
+        print(f"  {_shown(names.get(source, source))} -> {_shown(names.get(target, target))}: {why}")
+
+
 def cmd_tokens(args) -> None:
     import token_usage
 
@@ -709,6 +747,10 @@ def _run(argv: list[str] | None) -> int:
     p.add_argument("action", choices=("on", "off", "sync", "status"), nargs="?", default="status")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(fn=cmd_share)
+    p = sub.add_parser("rescue", help="sessions held up by a used-up account, to the accounts with room")
+    p.add_argument("--yes", action="store_true", help="move them (without it, only the list)")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_rescue)
     p = sub.add_parser("tokens", help="tokens used per account in Claude Code, and the total")
     p.add_argument("--period", choices=("today", "7d", "30d", "all"), default="7d")
     p.add_argument("--json", action="store_true", help="machine-readable output")

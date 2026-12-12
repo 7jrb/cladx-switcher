@@ -882,7 +882,7 @@ class StudioCoreTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1] / "app"
         missing = []
-        for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py", "move_all.py", "tidy_sessions.py"):
+        for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py", "move_all.py", "tidy_sessions.py", "rescue.py"):
             tree = ast.parse((root / name).read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and node.args                         and isinstance(node.args[0], ast.Constant):

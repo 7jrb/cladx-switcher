@@ -140,18 +140,12 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
 
         import glass
 
+        grid.addWidget(_section(tr('النوافذ وشريط المهام'), "open_window"), row, 0, 1, 2); row += 1
         self.auto_min = glass.SwitchCheck(tr('تصغير النوافذ الأخرى تلقائياً'))
         self.auto_min.setToolTip(tr('عند الانتقال إلى حساب، تُصغَّر نوافذ الحسابات الأخرى.'))
         self.auto_min.setChecked(bool(studio_core.get_studio_pref("auto_minimize_others", True)))
         self.auto_min.toggled.connect(self._on_auto_min)
         grid.addWidget(self.auto_min, row, 0, 1, 2); row += 1
-        self.use_first = self._pref_check(
-            tr('ترتيب ذكي: ما سيضيع أولاً في الأعلى'), feats.ORDER_PREF, True,
-            after=lambda: getattr(self._win, "_snapshots", None) and getattr(self._win, "_render_cards", lambda: None)(),
-            tip=tr('أولاً حساب ينتهي اشتراكه خلال أسبوع وفيه رصيد كبير، ثم حساب يتجدد أسبوعيّه خلال يومين '
-                   'وفيه رصيد غير مستخدم، ثم البقية حسب أقرب تجديد. حساب قارب على الانتهاء وباقيه ضئيل '
-                   '(أقل من 10%) لا يأخذ أولوية. اختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.'))
-        grid.addWidget(self.use_first, row, 0, 1, 2); row += 1
         self.taskbar_badges = self._pref_check(
             tr('اختصار اسم الحساب على أيقونته في شريط المهام'), studio_core.TASKBAR_BADGE_PREF, False,
             after=lambda: getattr(self._win, "refresh_taskbar_icons", lambda: None)(),
@@ -160,7 +154,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         import window_badges
 
         self.name_tags = self._pref_check(
-            tr('اسم الحساب على نافذة Claude الخاصة به'), window_badges.PREF, False,
+            tr('شارة باسم الحساب ولونه أعلى نافذته'), window_badges.PREF, False,
             after=lambda: getattr(self._win, "set_window_badges", lambda: None)(),
             tip=tr('شارة صغيرة بلون الحساب واسمه أعلى كل نافذة، فلا تخلط بين النوافذ المفتوحة.'))
         grid.addWidget(self.name_tags, row, 0, 1, 2); row += 1
@@ -173,7 +167,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         import window_titles
 
         self.title_names = self._pref_check(
-            tr('اسم الحساب عنوان نافذته بدل «Claude»'), window_titles.PREF, True,
+            tr('اسم الحساب في شريط المهام وAlt+Tab بدل «Claude»'), window_titles.PREF, True,
             after=lambda: getattr(self._win, "set_window_titles", lambda: None)(),
             tip=tr('شريط المهام وAlt+Tab ومُبدِّل النوافذ تعرض اسم الحساب بدل «Claude» المكرر. '
                    'يرجع عنوان Claude إن أطفأته أو أغلقت البرنامج.'))
@@ -181,6 +175,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
 
         import updates
 
+        grid.addWidget(_section(tr('التشغيل والمظهر'), "general"), row, 0, 1, 2); row += 1
         self.autostart = glass.SwitchCheck(tr('التشغيل مع Windows (في الخلفية بجانب الساعة)'))
         self.autostart.setChecked(updates.autostart_enabled())
         self.autostart.toggled.connect(self._on_autostart)
@@ -194,6 +189,14 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
             self.motion.setEnabled(False)
             self.motion.setToolTip(tr('مطفأة لأن «تأثيرات الحركة» مطفأة في إعدادات Windows.'))
         grid.addWidget(self.motion, row, 0, 1, 2); row += 1
+        self.use_first = self._pref_check(
+            tr('ترتيب ذكي: ما سيضيع أولاً في الأعلى'), feats.ORDER_PREF, True,
+            after=lambda: getattr(self._win, "_snapshots", None) and getattr(self._win, "_render_cards", lambda: None)(),
+            tip=tr('أولاً حساب ينتهي اشتراكه خلال أسبوع وفيه رصيد كبير، ثم حساب يتجدد أسبوعيّه خلال يومين '
+                   'وفيه رصيد غير مستخدم، ثم البقية حسب أقرب تجديد. حساب قارب على الانتهاء وباقيه ضئيل '
+                   '(أقل من 10%) لا يأخذ أولوية. اختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.'))
+        grid.addWidget(self.use_first, row, 0, 1, 2); row += 1
+        grid.addWidget(_section(tr('التحديثات والتقارير'), "bell"), row, 0, 1, 2); row += 1
         if updates.UPDATE_REPO:
             self.check_updates = self._pref_check(tr('التحقق من وجود إصدار جديد مرة يومياً'), "check_updates", True)
             grid.addWidget(self.check_updates, row, 0, 1, 2); row += 1

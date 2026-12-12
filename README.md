@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.20-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.21-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -96,16 +96,16 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.20:** a Claude window opened by the app or by `cladx` from inside a Claude Code session (an AI agent moving its own session, say) no longer closes when the window hosting that session restarts; before, the app and every account's window could close with it.
+**New in 1.0.21:** a cleaner app. The tray menu is eight lines (continue where you left off, accounts by room left, moving, more), every session has the same menu wherever it shows, usage reads "x% left" everywhere, a usage error says what happened and offers Sign in, Settings > General is in titled groups, and a new **Move stopped sessions** button moves the sessions held up by a used-up account to accounts with room, with one undo.
 
-**In 1.0.19:** uninstalling really removes the program (it used to leave its files, about 140 MB, behind) and only ever deletes the app's own files, never other files in its folder · keeping your accounts on uninstall keeps the Codex ones too · an update no longer stops halfway when a cladx status line holds a file · a scheduled warm-up still runs after the app's folder moved · shared session copies no longer carry another account's MCP servers or connectors.
+**In 1.0.20:** a Claude window opened by the app or by `cladx` from inside a Claude Code session (an AI agent moving its own session, say) no longer closes when the window hosting that session restarts; before, the app and every account's window could close with it.
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.20.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.21.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

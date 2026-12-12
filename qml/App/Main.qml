@@ -76,8 +76,9 @@ Rectangle {
             NumberAnimation { target: header; property: "opacity"; to: 1; duration: Theme.intro; easing.type: Easing.OutCubic }
             NumberAnimation { target: headerRise; property: "y"; to: 0; duration: Theme.intro; easing.type: Easing.OutCubic }
         }
-        // narrow windows: secondary actions collapse to icon tiles so the title never gets covered
-        readonly property bool compact: width < (studio.updateText !== "" ? 1640 : 1420)   // the Update button needs ~220 px
+        // narrow windows: secondary actions collapse to icon tiles so the title never gets covered. Five
+        // buttons (the language is in Settings, the floating bar in Tools) keep their words down to ~1120 px
+        readonly property bool compact: width < (studio.updateText !== "" ? 1340 : 1120)   // the Update button needs ~220 px
         Frame { anchors.fill: parent; fit: "unit"; name: "header" }
         Image {
             id: emblem
@@ -103,7 +104,6 @@ Rectangle {
         Row {
             anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
             spacing: 10; layoutDirection: Qt.LeftToRight
-            GlassButton { square: true; width: 50; height: 44; text: studio.langShort; tip: root.t("اللغة"); onClicked: studio.toggleLanguage() }
             GlassButton {   // a newer version: stays until it is installed; one click downloads, checks and installs it
                 // its label needs ~210 px more than the compact row: below that it is an icon tile like the rest
                 readonly property bool wide: !header.compact || header.width >= 1220
@@ -117,13 +117,13 @@ Rectangle {
             GlassButton { kind: "primary"; icon: "plus"; text: root.t("إضافة حساب"); height: 44; onClicked: studio.addAccount() }
             GlassButton { icon: "search"; square: true; width: 50; height: 44; tip: root.t("أوامر سريعة  (Ctrl+K)")
                           onClicked: studio.palette() }
-            GlassButton { icon: "sliders"; text: header.compact ? "" : root.t("أدوات"); tip: header.compact ? root.t("أدوات") : ""; square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toolsMenu() }
-            GlassButton { icon: "layers"; text: header.compact ? "" : root.t("الشريط العائم"); tip: header.compact ? root.t("الشريط العائم") : ""; square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toggleFloating() }
+            GlassButton { icon: "sliders"; text: header.compact ? "" : root.t("أدوات")
+                          tip: root.t("الإعدادات، سجل الاستهلاك، التوكنز، البحث في المحادثات، التسخين، الشريط العائم…"); square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toolsMenu() }
             GlassButton { icon: "clock"; text: header.compact ? "" : root.t("آخر نشاط"); tip: header.compact ? root.t("آخر نشاط") : root.t("الجلسات التي اشتغلت عليها مؤخراً، واضغط واحدة لتفتحها في حسابها")
                           square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.recentActivity() }
             GlassButton { icon: "relay"; text: root.t("نقل الجلسات"); height: 44; onClicked: studio.openRelay() }
-            GlassButton { icon: "refresh"; text: header.compact ? "" : root.t("تحديث الاستهلاك"); tip: header.compact ? root.t("تحديث الاستهلاك") : ""
-                          square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; spinning: studio.refreshing
+            GlassButton { icon: "refresh"; tip: root.t("تحديث الاستهلاك")      // an icon: it spins while the usage is read
+                          square: true; width: 50; height: 44; spinning: studio.refreshing
                           enabledState: !studio.refreshing; onClicked: studio.refresh() }
         }
     }
@@ -193,11 +193,7 @@ Rectangle {
                 Behavior on opacity { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } }
                 kind: "primary"; icon: "zap"; text: label; height: 40
                 onClicked: studio.switchBest() }
-            Row {
-                spacing: 8; anchors.verticalCenter: parent.verticalCenter; layoutDirection: Qt.LeftToRight
-                Switch { checked: studio.autoMinimize; anchors.verticalCenter: parent.verticalCenter; onToggled: v => studio.setAutoMinimize(v) }
-                Text { text: root.t("تصغير النوافذ الأخرى تلقائياً"); color: "#CFC4B6"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
-            }
+            // "minimize the other windows" is a setting, not a choice made here: it lives in Settings > General
         }
     }
 

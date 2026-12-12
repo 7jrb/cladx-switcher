@@ -593,6 +593,7 @@ class SwitchCheck(QCheckBox):
     hint on the reading side, the main window's switch on the far side."""
 
     TRACK = QSize(42, 24)
+    PAD = 8                                             # inner room for the hover band around the row
 
     def __init__(self, text: str, hint: str = "", parent: QWidget | None = None):
         super().__init__(text, parent)
@@ -633,22 +634,30 @@ class SwitchCheck(QCheckBox):
         return title, hint
 
     def _text_width(self) -> int:
-        return max(80, self.width() - self.TRACK.width() - 16)
+        return max(80, self.width() - self.TRACK.width() - 16 - 2 * self.PAD)
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        super().enterEvent(event)
+        self.update()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        super().leaveEvent(event)
+        self.update()
 
     def sizeHint(self) -> QSize:  # noqa: N802
         title, hint = self._fonts()
-        w = max(260, QFontMetrics(title).horizontalAdvance(self.text()) + self.TRACK.width() + 24)
+        w = max(260, QFontMetrics(title).horizontalAdvance(self.text()) + self.TRACK.width() + 24 + 2 * self.PAD)
         return QSize(w, self.heightForWidth(w))
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
-        return QSize(self.TRACK.width() + 120, self.TRACK.height() + 12)
+        return QSize(self.TRACK.width() + 120 + 2 * self.PAD, self.TRACK.height() + 12)
 
     def hasHeightForWidth(self) -> bool:  # noqa: N802
         return True
 
     def heightForWidth(self, width: int) -> int:  # noqa: N802
         title, hint = self._fonts()
-        tw = max(80, width - self.TRACK.width() - 16)
+        tw = max(80, width - self.TRACK.width() - 16 - 2 * self.PAD)
         flags = int(Qt.TextFlag.TextWordWrap)
         h = QFontMetrics(title).boundingRect(QRect(0, 0, tw, 10000), flags, self.text()).height()
         if self._hint:
@@ -662,11 +671,16 @@ class SwitchCheck(QCheckBox):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-        r = self.rect()
+        full = self.rect()
+        if self.isEnabled() and self.underMouse():
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 230, 204, 14))
+            p.drawRoundedRect(QRectF(full).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        r = full.adjusted(self.PAD, 0, -self.PAD, 0)
         tw = self._text_width()
         track = QRectF(0, 0, self.TRACK.width(), self.TRACK.height())
         track.moveTop((r.height() - track.height()) / 2)
-        track.moveLeft(0 if rtl else r.width() - track.width())
+        track.moveLeft(r.left() if rtl else r.right() + 1 - track.width())
         enabled = self.isEnabled()
         if self._slide.state() != QVariantAnimation.State.Running:
             self._t = 1.0 if self.isChecked() else 0.0  # also right after a change with signals blocked
@@ -688,7 +702,7 @@ class SwitchCheck(QCheckBox):
             p.drawRoundedRect(track.adjusted(-3, -3, 3, 3), track.height() / 2 + 3, track.height() / 2 + 3)
         title, hint = self._fonts()
         align = (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft) | Qt.AlignmentFlag.AlignAbsolute
-        text_x = r.width() - tw if rtl else 0
+        text_x = r.right() + 1 - tw if rtl else r.left()
         flags = int(align) | int(Qt.TextFlag.TextWordWrap)
         th = QFontMetrics(title).boundingRect(QRect(0, 0, tw, 10000), flags, self.text()).height()
         hh = QFontMetrics(hint).boundingRect(QRect(0, 0, tw, 10000), flags, self._hint).height() if self._hint else 0

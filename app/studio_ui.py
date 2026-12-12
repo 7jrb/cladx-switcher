@@ -428,10 +428,19 @@ def theme_icon(hex_color: str) -> QIcon:
     return QIcon(str(art)) if art else QIcon()
 
 
+def theme_users(hex_color: str, users: dict, names: dict, skip: str = "") -> list[str]:
+    return [names.get(k, k) for k in users.get(hex_color, []) if k != skip]
+
+
 def theme_users_text(hex_color: str, users: dict, names: dict, skip: str = "") -> str:
-    """"In use: A, B" for a theme other accounts already have; "" when it is free."""
-    who = [names.get(k, k) for k in users.get(hex_color, []) if k != skip]
-    return tr('مستخدم في: {0}', ", ".join(who)) if who else ""   # the Arabic comma reads as a full stop here
+    """"In use: A, B" for a theme one or two accounts have, "In use in N accounts" for more (the names
+    then go in the tooltip, so a line never runs off the picker); "" when it is free."""
+    who = theme_users(hex_color, users, names, skip)
+    if not who:
+        return ""
+    if len(who) <= 2:
+        return tr('مستخدم في: {0}', ", ".join(who))   # the Arabic comma reads as a full stop here
+    return tr('مستخدم في {0} حسابات', len(who))
 
 
 def build_brand_box(parent, kind: str, title: str, text: str,
@@ -615,6 +624,9 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
         for label, hx in theme_choices():                      # each with its tile, and who has it
             note = theme_users_text(hx, users, names, skip=existing_name or "")
             self.color_combo.addItem(theme_icon(hx), f"{label}  ·  {note}" if note else label, hx)
+            who = theme_users(hx, users, names, skip=existing_name or "")
+            if who:
+                self.color_combo.setItemData(self.color_combo.count() - 1, ", ".join(who), Qt.ItemDataRole.ToolTipRole)
         idx = self.color_combo.findData(self._selected_color)
         if idx >= 0:
             self.color_combo.setCurrentIndex(idx)
@@ -1477,6 +1489,18 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
                 studio_core.focus_or_launch_account(target_key)
 
 
+def quota_left_text(snap) -> str:
+    """What an account has left, said the same way everywhere (tray, menus, the best-account bar):
+    "باقي 57%" from its tighter window, or "ممتلئ · يتجدد بعد 2 س" when that window is used up;
+    "" before its usage was read."""
+    worst, _lbl, rst = studio_core.account_bottleneck(snap)
+    if worst < 0:
+        return ""
+    if worst >= 95:
+        return tr('ممتلئ · يتجدد {0}', studio_widgets.humanize_reset_ar(rst) if rst else tr('قريباً'))
+    return tr('باقي {0}%', f"‎{100 - worst:.0f}")   # the mark keeps "98%", not "%98", in an Arabic line
+
+
 def _format_quota_chip(snap: studio_core.AccountSnapshot) -> tuple[str, str, str]:
     """Return (short_quota_text, badge_text, badge_style) using true 5h/7d bottleneck."""
     worst, lbl, rst = studio_core.account_bottleneck(snap)
@@ -1775,7 +1799,9 @@ class AccountCard(QFrame):
                 body_l.addWidget(avail, 0, Qt.AlignmentFlag.AlignHCenter)
         else:
             if snap.usage_error:
-                msg, color = tr('تعذّرت قراءة الاستهلاك: {0}', snap.usage_error), "#F0B45A"
+                import studio_quick
+
+                msg, color = studio_quick.usage_error_text(snap.usage_error), "#F0B45A"
             elif snap.signed_in and snap.usage_fetched:
                 msg, color = tr('لا توجد قيود 5h / 7d مفعّلة على هذه الخطة'), "#B5AA9C"
             elif snap.signed_in:
@@ -2227,67 +2253,196 @@ class StudioWindow(QMainWindow):
         self._tray.show()
 
     def _rebuild_tray_menu(self) -> None:
+        """The tray menu: what is done every day on top (open the studio, the best account, the
+        sessions that stopped on a limit, where you left off), then three groups (accounts, moving,
+        everything else) and Quit. Twenty-three lines in one column used to spill into a second."""
         if not self._tray:
             return
-        self._tray_menu.clear()
-        if getattr(self, "_update_release", None) is not None:
-            upd = QAction(svg_icons.svg_icon("sparkle", "#E97851", 14), self.update_label(), self._tray_menu)
+        m = self._tray_menu
+        m.clear()
+        if getattr(self, "_update_release", None) is not None:     # only when there is one
+            upd = m.addAction(svg_icons.svg_icon("sparkle", "#E97851", 14), self.update_label())
             upd.setEnabled(getattr(self, "_update_busy", None) is None)
             upd.triggered.connect(self.start_update)
-            self._tray_menu.addAction(upd)
-            self._tray_menu.addSeparator()
+        self._add_rescue_action(m)                                   # only when sessions stopped on a limit
+        show = m.addAction(glass.menu_icon("open_window") or svg_icons.svg_icon("layers", "#E3C99E", 14),
+                           tr('افتح لوحة التحكم'))
+        font = show.font()
+        font.setBold(True)
+        show.setFont(font)
+        show.triggered.connect(self._bring_studio_front)
         best = studio_core.pick_best_account(self._snapshots)
         if best:
-            bchip, _, _ = _format_quota_chip(best)
-            bact = QAction(
-                svg_icons.svg_icon("zap", "#D8B98A", 14),
-                tr('الأنسب الآن: {0}', studio_core.short_account_label(best)) + (f" ({bchip})" if bchip else ""),
-                self._tray_menu,
-            )
-            bact.triggered.connect(lambda _=False, k=best.key: self._on_focus_or_launch(k))
-            self._tray_menu.addAction(bact)
-        recent = glass.GlassMenu(self._tray_menu)
-        recent.setTitle(tr('تابع من حيث توقفت'))
-        recent.setIcon(svg_icons.svg_icon("clock", "#E9DFD2", 14))
+            left = quota_left_text(best)
+            go = m.addAction(svg_icons.svg_icon("zap", "#7BD88F", 14),
+                             tr('انتقل للأنسب: {0}', studio_core.short_account_label(best))
+                             + (f"  ·  {left}" if left else ""))
+            go.triggered.connect(lambda _=False, k=best.key: self._on_focus_or_launch(k))
+        recent = m.addMenu(svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('تابع من حيث توقفت'))
         recent.setToolTipsVisible(True)
-        recent.aboutToShow.connect(lambda m=recent: self._fill_recent_menu(m))
-        self._fill_recent_menu(recent)
-        self._tray_menu.addMenu(recent)
-        self._tray_menu.addSeparator()
+        self._lazy(recent, lambda: self._fill_recent_menu(recent))
+        m.addSeparator()
 
-        for snap in self._snapshots:
-            chip, _, _ = _format_quota_chip(snap)
-            act = QAction(
-                _account_icon(snap, glass.MENU_ICON),
-                f"{snap.display_name}" + (f" ({chip})" if chip else ""),
-                self._tray_menu,
-            )
+        accounts = m.addMenu(svg_icons.svg_icon("tag", "#E9DFD2", 14), tr('الحسابات ({0})', len(self._snapshots)))
+        accounts.setToolTipsVisible(True)
+
+        def room(snap) -> float:
+            worst, _l, _r = studio_core.account_bottleneck(snap)
+            return -1.0 if worst < 0 else 100.0 - worst
+
+        for snap in sorted(self._snapshots, key=room, reverse=True):     # the most room first
+            left = quota_left_text(snap)
+            act = accounts.addAction(_account_icon(snap, glass.MENU_ICON),
+                                     f"{snap.display_name}" + (f"  ·  {left}" if left else ""))
+            act.setToolTip(tr('مفتوح') if snap.running else tr('مغلق'))
             act.triggered.connect(lambda _=False, k=snap.key: self._on_focus_or_launch(k))
-            self._tray_menu.addAction(act)
-        self._tray_menu.addSeparator()
-        act_ref = QAction(svg_icons.svg_icon("refresh", "#E9DFD2", 14), tr('تحديث الاستهلاك'), self._tray_menu)
-        act_ref.triggered.connect(lambda: self.refresh_accounts(fetch_usage=True))
-        self._tray_menu.addAction(act_ref)
-        act_relay = QAction(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('نقل الجلسات'), self._tray_menu)
-        act_relay.triggered.connect(self._on_open_relay)
-        self._tray_menu.addAction(act_relay)
-        act_now = QAction(svg_icons.svg_icon("zap", "#E9DFD2", 14), tr('انقل جلستي الحالية الآن'), self._tray_menu)
-        act_now.triggered.connect(self._relay_current_now)
-        self._tray_menu.addAction(act_now)
-        self.add_move_settings_menu(self._tray_menu)
-        act_warm = QAction(glass.menu_icon("warmup") or svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('التسخين المجدول'), self._tray_menu)
-        act_warm.triggered.connect(self._on_open_warmup)
-        self._tray_menu.addAction(act_warm)
-        self._add_work_modes_menu(self._tray_menu)
-        act_show = QAction(glass.menu_icon("open_window") or svg_icons.svg_icon("layers", "#E9DFD2", 14), tr('فتح لوحة التحكم'), self._tray_menu)
-        act_show.triggered.connect(self._bring_studio_front)
-        self._tray_menu.addAction(act_show)
-        act_check = QAction(svg_icons.svg_icon("refresh", "#E9DFD2", 14), tr('التحقق من التحديث الآن'), self._tray_menu)
-        act_check.triggered.connect(self.check_for_update_now)
-        self._tray_menu.addAction(act_check)
-        act_quit = QAction(glass.menu_icon("power") or svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'), self._tray_menu)
-        act_quit.triggered.connect(self._quit_app)
-        self._tray_menu.addAction(act_quit)
+
+        moving = m.addMenu(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('النقل'))
+        moving.setToolTipsVisible(True)
+        moving.addAction(svg_icons.svg_icon("zap", "#E9DFD2", 14), tr('انقل جلستي الحالية الآن'), self._relay_current_now)
+        moving.addAction(svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('نقل الجلسات…'), self._on_open_relay)
+        moving.addAction(svg_icons.svg_icon("sparkle", "#E9DFD2", 14), tr('ترتيب الجلسات…'), self._on_tidy_sessions)
+        moving.addSeparator()
+        self.add_move_settings_menu(moving)
+
+        more = m.addMenu(svg_icons.svg_icon("more", "#E9DFD2", 14), tr('المزيد'))
+        more.addAction(svg_icons.svg_icon("refresh", "#E9DFD2", 14), tr('تحديث الاستهلاك'),
+                       lambda: self.refresh_accounts(fetch_usage=True))
+        more.addAction(glass.menu_icon("warmup") or svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('التسخين المجدول'),
+                       self._on_open_warmup)
+        self._add_work_modes_menu(more)
+        more.addAction(svg_icons.svg_icon("refresh", "#E9DFD2", 14), tr('التحقق من التحديث الآن'), self.check_for_update_now)
+        more.addAction(svg_icons.svg_icon("settings", "#E9DFD2", 14), tr('الإعدادات'), self._on_open_settings)
+        m.addSeparator()
+        quit_ = m.addAction(glass.menu_icon("power") or svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'))
+        quit_.triggered.connect(self._quit_app)
+
+    # --- rescue: the sessions a used-up account holds, to the accounts with room (rescue.py) --- #
+    RESCUE_EVERY = 60.0                                  # seconds between two background counts
+
+    def _count_rescue(self, snapshots: list) -> None:
+        """Count, off the UI thread and at most once a minute, the sessions a rescue would move; the
+        tray rebuilds when that number changes (its line shows only when there is something)."""
+        now = time.monotonic()
+        if getattr(self, "_rescue_busy", False) or now - getattr(self, "_rescue_at", -1e9) < self.RESCUE_EVERY:
+            return
+        self._rescue_busy, self._rescue_at = True, now
+        snaps = list(snapshots)
+        job = _Job(self)
+
+        def done(items) -> None:
+            job.deleteLater()
+            self._rescue_busy = False
+            count = len(items or [])
+            if count != getattr(self, "_rescue_count", 0):
+                self._rescue_count = count
+                self._rebuild_tray_menu()
+
+        def failed(_msg: str) -> None:
+            job.deleteLater()
+            self._rescue_busy = False
+
+        import rescue
+
+        job.done.connect(done)
+        job.failed.connect(failed)
+        job.start(lambda: rescue.plan(snaps))
+
+    def _add_rescue_action(self, menu) -> None:
+        """«Move the N sessions that stopped on a limit…», only while there are some."""
+        count = getattr(self, "_rescue_count", 0)
+        if not count:
+            return
+        act = menu.addAction(svg_icons.svg_icon("relay", "#F0A060", 14), tr('انقل الجلسات المتوقفة ({0})…', count))
+        font = act.font()
+        font.setBold(True)
+        act.setFont(font)
+        act.setToolTip(tr('إلى الحسابات التي فيها رصيد، بنفس الموديل والجهد. تُعرض القائمة قبل النقل.'))
+        act.triggered.connect(self._on_rescue)
+
+    def _on_rescue(self) -> None:
+        """Plan (fresh), show where each session goes, move on a yes, then what arrived and one undo."""
+        import rescue
+
+        if not self._ensure_unlocked() or getattr(self, "_move_all_busy", False):
+            return
+        self._move_all_busy = True
+        snaps = list(self._snapshots)
+        names = {s.key: s.display_name for s in snaps}
+        job = _Job(self)
+
+        def planned(items: list) -> None:
+            self._move_all_busy = False
+            job.deleteLater()
+            self._rescue_count = len(items)
+            self._rebuild_tray_menu()
+            if not items:
+                notify(self, tr('لا توجد جلسات متوقفة'), tr('كل الجلسات في حسابات فيها رصيد.'))
+                return
+            lines = [tr('{0} جلسة تنتقل كاملة، بنفس الموديل والجهد:', len(items))]
+            for item in items[:8]:
+                lines.append(f"  ·  «{_elide_text(item.session.title, 34)}»  ←  {names.get(item.target_key, item.target_key)}"
+                             f"  ({tr('من {0}', names.get(item.session.source_key, item.session.source_key))})")
+            if len(items) > 8:
+                lines.append(tr('و{0} غيرها', len(items) - 8))
+            if studio_core.archive_on_move():
+                lines.append(tr('القديمة تُؤرشف في حساباتها، فلا تظهر في حسابين.'))
+            box = build_brand_box(self, "question", tr('نقل الجلسات المتوقفة'), "\n".join(lines),
+                                  QMessageBox.StandardButton.NoButton)
+            go = box.addButton(tr('انقل الكل'), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(go)
+            box.exec()
+            if box.clickedButton() is go:
+                self._run_rescue(items, names)
+
+        job.done.connect(planned)
+        job.failed.connect(lambda msg: (setattr(self, "_move_all_busy", False), warn(self, tr('تعذر النقل'), msg)))
+        job.start(lambda: rescue.plan(snaps))
+
+    def _run_rescue(self, items: list, names: dict) -> None:
+        import move_all
+        import rescue
+
+        self._move_all_busy = True
+        job = _Job(self)
+
+        def done(res: dict) -> None:
+            self._move_all_busy = False
+            job.deleteLater()
+            for sess, target in res["waiting"]:            # answering now: each goes once it is done
+                self.queue_move_when_idle(sess, target)
+            moved = len(res["moved"])
+            text = tr('انتقلت {0} جلسة إلى حسابات فيها رصيد، بنفس الموديل والجهد.', moved)
+            if moved:
+                text += "\n" + tr('فحص بعد النقل: {0} من {1} موجودة في قوائمها الجديدة.', len(res["verified"]), moved)
+            for title, why in res["problems"][:5]:
+                text += "\n" + tr('لم تكتمل: «{0}»: {1}', _elide_text(title, 32), why)
+            if res["waiting"]:
+                text += "\n" + tr('{0} تعمل الآن وتنتقل حين تنتهي.', len(res["waiting"]))
+            for source, target, why in res["errors"][:3]:
+                text += "\n" + f"{names.get(source, source)} ← {names.get(target, target)}: {why}"
+            if res["problems"] or res["errors"]:
+                import auto_report
+
+                auto_report.submit("problem", f"rescue: {len(res['problems'])} not in place, {len(res['errors'])} refused",
+                                   "rescue stopped sessions")
+            box = build_brand_box(self, "warning" if (res["problems"] or res["errors"]) else "info",
+                                  tr('تم النقل'), text, QMessageBox.StandardButton.NoButton)
+            undo = box.addButton(tr('تراجع عن الكل'), QMessageBox.ButtonRole.ActionRole) if res["batches"] else None
+            box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
+            box.exec()
+            self._rescue_at = -1e9                          # count again on the next read
+            QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
+            if undo is not None and box.clickedButton() is undo:
+                back = _Job(self)
+                back.done.connect(lambda _r: (back.deleteLater(), notify(self, tr('تم التراجع'), tr('رجعت الجلسات إلى حساباتها.'))))
+                back.failed.connect(lambda msg: warn(self, tr('تعذر التراجع'), msg))
+                back.start(lambda: [move_all.undo_batch(b) for b in res["batches"]])
+
+        job.done.connect(done)
+        job.failed.connect(lambda msg: (setattr(self, "_move_all_busy", False), warn(self, tr('تعذر النقل'), msg)))
+        job.start(lambda: rescue.run(items))
 
     def _recent_sessions(self) -> list[dict]:
         """The newest Code sessions (title, account, project, time), as the main window last read
@@ -2296,29 +2451,24 @@ class StudioWindow(QMainWindow):
         return list(getattr(bridge, "_sessions", None) or [])
 
     def _fill_recent_menu(self, menu) -> None:
-        """What you were working on last, and in which account: a click opens it there."""
-        menu.clear()
-        items = self._recent_sessions()
-        if not items:
+        """What you were working on last, newest first, each session with the same menu it has in the
+        history (go on, move, archive, the terminal command). Read when it opens (about 0.1 s)."""
+        import studio_features
+
+        try:
+            sessions, runs = studio_core.list_code_sessions(), studio_core.running_sessions()
+        except Exception:  # noqa: BLE001 - an empty list, never a broken menu
+            sessions, runs = [], {}
+        found = studio_features.recent_activity(sessions, runs, studio_features.RECENT_ACTIVITY)
+        if not found:
             empty = menu.addAction(tr('لا جلسات Code حديثة'))
             empty.setEnabled(False)
             return
         by_key = {s.key: s for s in self._snapshots}
-        for n, item in enumerate(items):
-            snap = by_key.get(item.get("key"))
-            label = f"{_elide_text(item.get('title'), 38)}  ·  {item.get('account', '')}"
-            act = menu.addAction(_account_icon(snap, glass.MENU_ICON) if snap else QIcon(), label)
-            project = Path(str(item.get("project") or "")).name
-            act.setToolTip("  ·  ".join(x for x in (item.get("title", ""), item.get("account", ""), project,
-                                                    item.get("when", "")) if x))
-            if n == 0:                                   # the one you were on last
-                font = act.font()
-                font.setBold(True)
-                act.setFont(font)
-            act.triggered.connect(lambda _=False, k=item.get("key"), c=item.get("cli"): self._open_recent(k, c))
+        for sess, state in found:
+            self._add_session_menu(menu, sess, state, by_key)
         menu.addSeparator()
-        more = menu.addAction(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('نقل الجلسات'))
-        more.triggered.connect(self._on_open_relay)
+        menu.addAction(svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('كل النشاط الأخير…'), self._show_recent_activity)
 
     def _open_recent(self, key: str, cli: str) -> None:
         """Open a session in the account it is in (starting that account if it is closed)."""
@@ -2369,6 +2519,7 @@ class StudioWindow(QMainWindow):
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self._activity_menu = menu
         menu.header(tr('آخر نشاط'), tr('مجلداتك وجلساتها: أكمل أو انقل أو أرشف من هنا'))
+        self._add_rescue_action(menu)                    # only when sessions stopped on a limit
         if not found:
             empty = menu.addAction(tr('لا جلسات Code حديثة'))
             empty.setEnabled(False)
@@ -2394,7 +2545,6 @@ class StudioWindow(QMainWindow):
         self._add_history_options(menu, prefs, hidden)
         menu.addAction(svg_icons.svg_icon("sparkle", glass.INK, 14), tr('ترتيب الجلسات…'), self._on_tidy_sessions)
         menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('نقل الجلسات…'), lambda: self._on_open_relay())
-        self.add_move_settings_menu(menu)
         menu.popup(pos)
 
     @staticmethod
@@ -2475,7 +2625,7 @@ class StudioWindow(QMainWindow):
         snap = by_key.get(sess.source_key)
         account = snap.display_name if snap else sess.source_name
         when = tr('تعمل الآن') if state == "busy" else studio_features.since_text(sess.sort_ts)
-        label = "  ·  ".join(x for x in (_elide_text(sess.title, 38), account, when) if x)
+        label = "  ·  ".join(x for x in (_elide_text(sess.title, 30), account, when) if x)   # the full title is its tooltip
         sub = m.addMenu(_account_icon(snap, glass.MENU_ICON) if snap else QIcon(), label)
         sub.setToolTipsVisible(True)
         sub.menuAction().setToolTip("  ·  ".join(x for x in (sess.title, account, sess.last_activity) if x))
@@ -2764,21 +2914,15 @@ class StudioWindow(QMainWindow):
             job.start(lambda b=res["batch"]: tidy_sessions.undo(b))
 
     def _add_activity_items(self, menu, items: list, by_key: dict, *, bold_first: bool = False) -> None:
-        import studio_features
-
+        """Every recent session with the same menu it has under its folder (go on, move, archive, the
+        terminal command), so a session can be handled the same way wherever it is listed."""
         for n, (sess, state) in enumerate(items):
-            snap = by_key.get(sess.source_key)
-            account = snap.display_name if snap else sess.source_name
-            when = tr('تعمل الآن') if state == "busy" else studio_features.since_text(sess.sort_ts)
-            label = "  ·  ".join(x for x in (_elide_text(sess.title, 40), account, when) if x)
-            act = menu.addAction(_account_icon(snap, glass.MENU_ICON) if snap else QIcon(), label)
-            project = Path(str(sess.cwd or "")).name
-            act.setToolTip("  ·  ".join(x for x in (sess.title, account, project, sess.last_activity) if x))
+            self._add_session_menu(menu, sess, state, by_key)
             if bold_first and n == 0:                    # the one you were on last
+                act = menu.actions()[-1]
                 font = act.font()
                 font.setBold(True)
                 act.setFont(font)
-            act.triggered.connect(lambda _=False, k=sess.source_key, c=sess.cli_session_id: self._open_recent(k, c))
 
     # --- shared session library --- #
     _shared_synced = Signal(object)
@@ -3909,7 +4053,7 @@ class StudioWindow(QMainWindow):
         """«Move all its sessions to…» with the accounts they can go to and how much each has left.
         Main is not offered: nothing is ever written into it."""
         targets = [t for t in self._move_targets(source_key) if not t.is_main]
-        sub = menu.addMenu(svg_icons.svg_icon("relay", "#D8B98A", 14), tr('انقل كل جلساته إلى…'))
+        sub = menu.addMenu(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#D8B98A", 14), tr('انقل كل جلساته إلى…'))
         sub.setToolTipsVisible(True)
         for target in targets:
             pct = {lbl: float(p) for lbl, p, _ in target.rows}
@@ -4061,8 +4205,6 @@ class StudioWindow(QMainWindow):
                 item.triggered.connect(lambda _=False, c=other.cli_session_id: self._on_open_relay(session_cli=c))
         menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('خيارات النقل…'),
                        lambda c=sess.cli_session_id: self._on_open_relay(session_cli=c))
-        menu.addSeparator()
-        self.add_move_settings_menu(menu)
         menu.popup(pos)
 
     def _quit_app(self) -> None:
@@ -4192,6 +4334,7 @@ class StudioWindow(QMainWindow):
             self._remind_sign_ins(snapshots)
             self._remind_subscriptions(snapshots)
             self._maybe_weekly_report(snapshots)
+        self._count_rescue(snapshots)
         # The 8 s poll used to tear down and rebuild every card, the floating bar and the
         # tray menu even when nothing changed (and even while hidden in the tray). Only
         # rebuild what actually changed, and defer the window's cards until it is shown.
@@ -4236,9 +4379,8 @@ class StudioWindow(QMainWindow):
         best = studio_core.pick_best_account(self._snapshots)
         self._best_key = best.key if best else None
         if best:
-            p5 = next((f"{p:.0f}%" for l, p, _ in best.rows if l == "5h"), "—")
-            p7 = next((f"{p:.0f}%" for l, p, _ in best.rows if l == "7d"), "—")
-            self._rec_lbl.setText(tr('الحساب الأنسب الآن: {0}   (المستخدم 5h: {1} • 7d: {2})', best.display_name, p5, p7))
+            left = quota_left_text(best)
+            self._rec_lbl.setText(tr('الحساب الأنسب الآن: {0}', best.display_name) + (f"  ·  {left}" if left else ""))
             self._rec_btn.setText(tr('الانتقال إلى {0}', studio_core.short_account_label(best)))
             self._rec_btn.setVisible(True)
         else:
@@ -4416,6 +4558,9 @@ class StudioWindow(QMainWindow):
         for label, hx in theme_choices():
             note = theme_users_text(hx, users, names, skip=key)
             act = menu.addAction(theme_icon(hx), f"{label}  ·  {note}" if note else label)
+            who = theme_users(hx, users, names, skip=key)
+            if len(who) > 2:
+                act.setToolTip(", ".join(who))
             if hx == current:
                 font = act.font()
                 font.setBold(True)

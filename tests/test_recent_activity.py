@@ -5,6 +5,7 @@ are and how long ago; a click opens the conversation inside its own account."""
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 import unittest
@@ -58,51 +59,66 @@ class ListTest(unittest.TestCase):
 
 def _win(snaps):
     win = SimpleNamespace(_snapshots=snaps, _open_recent=mock.Mock(), _on_open_relay=mock.Mock())
-    win._add_activity_items = lambda *a, **k: studio_ui.StudioWindow._add_activity_items(win, *a, **k)
-    win._add_history_options = lambda *a, **k: studio_ui.StudioWindow._add_history_options(win, *a, **k)
-    win._on_tidy_sessions = mock.Mock()
-    win.add_move_settings_menu = mock.Mock()
-    win._reopen_history = mock.Mock()
+    for name in ("_add_activity_items", "_add_history_options", "_add_session_menu", "_fill_session_menu",
+                 "_add_target_actions", "_move_targets"):
+        setattr(win, name, (lambda n: lambda *a, **k: getattr(studio_ui.StudioWindow, n)(win, *a, **k))(name))
+    win._lazy = studio_ui.StudioWindow._lazy
+    for name in ("_on_tidy_sessions", "add_move_settings_menu", "_reopen_history", "move_by_default", "_archive_picked",
+                 "_add_rescue_action"):
+        setattr(win, name, mock.Mock())
     return win
 
 
+def _plain(text: str) -> str:
+    return text.strip("‫‬")
+
+
+def _go_on(row):
+    """The first entry of a session's own menu: go on in its account."""
+    row.menu().aboutToShow.emit()
+    return next(a for a in row.menu().actions() if a.text() and a.isEnabled() and not a.menu())
+
+
 class MenuTest(unittest.TestCase):
-    def test_a_click_opens_the_conversation_in_its_own_account(self):
+    def test_a_session_goes_on_in_its_own_account_from_its_menu(self):
         host = QWidget()
         snaps = [SimpleNamespace(key="a", display_name="Work", color_hex="#55AA77", is_main=False, running=True),
                  SimpleNamespace(key="b", display_name="Home", color_hex="#D97757", is_main=False, running=True)]
         win = _win(snaps)
         found = [(sess("c2", key="b", title="Fix login"), "busy"), (sess("c1", key="a"), "")]
-        with mock.patch.object(studio_ui, "_account_icon", return_value=QIcon()), \
-                mock.patch.object(glass, "GlassMenu", side_effect=lambda _parent: _Menu(host)):
+        with mock.patch.object(studio_ui, "_account_icon", return_value=QIcon()),                 mock.patch.object(glass, "GlassMenu", side_effect=lambda _parent=None: _Menu(host)):
             studio_ui.StudioWindow._recent_activity_menu(win, found, QPoint())
-        items = [a for a in win._activity_menu.actions() if a.text()]
-        first = next(a for a in items if a.text().strip("‫‬").startswith("Fix login"))
-        self.assertIn("Home", first.text())
-        self.assertTrue(first.font().bold())                       # the one you were on last
-        first.trigger()
+            rows = [a for a in win._activity_menu.actions() if a.menu() and _plain(a.text()).startswith("Fix login")]
+            first = rows[0]
+            self.assertIn("Home", first.text())
+            self.assertTrue(first.font().bold())                       # the one you were on last
+            _go_on(first).trigger()
         win._open_recent.assert_called_once_with("b", "c2")
-
 
     def test_older_sessions_wait_behind_show_more(self):
         host = QWidget()
         win = _win([])
         found = [(sess(f"c{n}", ts=100 - n, title=f"S{n}"), "") for n in range(25)]
-        with mock.patch.object(studio_ui, "_account_icon", return_value=QIcon()),                 mock.patch.object(glass, "GlassMenu", side_effect=lambda _parent: _Menu(host)),                 mock.patch.object(i18n, "current", return_value="en"):
+        with mock.patch.object(studio_ui, "_account_icon", return_value=QIcon()),                 mock.patch.object(glass, "GlassMenu", side_effect=lambda _parent=None: _Menu(host)),                 mock.patch.object(i18n, "current", return_value="en"):
             studio_ui.StudioWindow._recent_activity_menu(win, found, QPoint())
 
-        def sessions(menu):
-            return [a.text().split("  ·  ")[0] for a in menu.actions() if a.text().startswith("S") and a.menu() is None]
+            def sessions(menu):
+                return [_plain(a.text()).split("  ·  ")[0] for a in menu.actions()
+                        if a.menu() is not None and re.match(r"S\d+  ", _plain(a.text()))]
 
-        top = win._activity_menu
-        self.assertEqual(sessions(top), [f"S{n}" for n in range(10)])
-        more = next(a.menu() for a in top.actions() if a.menu() is not None)
-        self.assertEqual(more.title(), "Show more (12)")
-        self.assertEqual(sessions(more), [f"S{n}" for n in range(10, 22)])
-        last = next(a.menu() for a in more.actions() if a.menu() is not None)
-        self.assertEqual(last.title(), "Show more (3)")
-        self.assertEqual(sessions(last), ["S22", "S23", "S24"])
-        next(a for a in last.actions() if a.text().startswith("S24")).trigger()
+            def more_of(menu):
+                return next(a.menu() for a in menu.actions() if a.menu() is not None and a.text().startswith("Show more"))
+
+            top = win._activity_menu
+            self.assertEqual(sessions(top), [f"S{n}" for n in range(10)])
+            more = more_of(top)
+            self.assertEqual(more.title(), "Show more (12)")
+            self.assertEqual(sessions(more), [f"S{n}" for n in range(10, 22)])
+            last = more_of(more)
+            self.assertEqual(last.title(), "Show more (3)")
+            self.assertEqual(sessions(last), ["S22", "S23", "S24"])
+            row = next(a for a in last.actions() if a.menu() is not None and _plain(a.text()).startswith("S24"))
+            _go_on(row).trigger()
         win._open_recent.assert_called_once_with("a", "c24")
 
 
