@@ -149,7 +149,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.taskbar_badges = self._pref_check(
             tr('اختصار اسم الحساب على أيقونته في شريط المهام'), studio_core.TASKBAR_BADGE_PREF, False,
             after=lambda: getattr(self._win, "refresh_taskbar_icons", lambda: None)(),
-            tip=tr('حرفان من اسم كل حساب على أيقونته (مثل NM لـ Nitax more)، فتعرف كل نافذة من شريط المهام. يتغيّران مع اسم الحساب.'))
+            tip=tr('حرفان من اسم كل حساب على أيقونته (مثل WT لـ Work Team)، فتعرف كل نافذة من شريط المهام. يتغيّران مع اسم الحساب.'))
         grid.addWidget(self.taskbar_badges, row, 0, 1, 2); row += 1
         import window_badges
 

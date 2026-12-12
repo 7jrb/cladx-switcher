@@ -430,7 +430,7 @@ class StudioCoreTests(unittest.TestCase):
         self.assertTrue(green.name.startswith("Work.") and green.suffix == ".ico")
 
     def test_taskbar_letters_come_from_the_name(self) -> None:
-        cases = {"Nitax more": "NM", "NoxStore": "NS", "Mee6": "M6", "Merteva": "Me",
+        cases = {"Work Team": "WT", "NightShift": "NS", "Max6": "M6", "Meridian": "Me",
                  "dana7@example.com": "D7", "work_laptop": "WL", "x": "X", "": ""}
         for name, want in cases.items():
             self.assertEqual(taskbar_tagger.badge_text(name), want, name)
@@ -914,9 +914,9 @@ class StudioCoreTests(unittest.TestCase):
         try:
             i18n.set_language("en", persist=False)
             self.assertEqual(i18n.lead_direction("مشروع is running"), "‎مشروع is running")
-            self.assertEqual(i18n.lead_direction("Merteva is open"), "Merteva is open")
+            self.assertEqual(i18n.lead_direction("Meridian is open"), "Meridian is open")
             i18n.set_language("ar", persist=False)
-            self.assertEqual(i18n.lead_direction("Merteva مفتوح"), "‏Merteva مفتوح")
+            self.assertEqual(i18n.lead_direction("Meridian مفتوح"), "‏Meridian مفتوح")
             self.assertEqual(i18n.lead_direction("«مشروع» يعمل"), "«مشروع» يعمل")
         finally:
             i18n.set_language("ar", persist=False)

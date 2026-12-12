@@ -602,7 +602,7 @@
   "A small tag in the account's colour with its name at the top of each window, so open windows are never mixed up.": "Une petite étiquette à la couleur du compte, avec son nom, en haut de chaque fenêtre, pour ne jamais confondre les fenêtres ouvertes.",
   "Pick the account it moves to": "Choisir le compte de destination",
   "The account's initials on its taskbar icon": "Les initiales du compte sur son icône de la barre des tâches",
-  "Two letters of each account's name on its icon (like NM for Nitax more), so you can tell every window apart on the taskbar. They follow the account's name.": "Deux lettres du nom de chaque compte sur son icône (comme NM pour Nitax more), pour reconnaître chaque fenêtre dans la barre des tâches. Elles suivent le nom du compte.",
+  "Two letters of each account's name on its icon (like WT for Work Team), so you can tell every window apart on the taskbar. They follow the account's name.": "Deux lettres du nom de chaque compte sur son icône (comme WT pour Work Team), pour reconnaître chaque fenêtre dans la barre des tâches. Elles suivent le nom du compte.",
   "Move": "Déplacer",
   "Move this session to another account": "Déplacer cette session vers un autre compte",
   "No Code sessions": "Aucune session Code",

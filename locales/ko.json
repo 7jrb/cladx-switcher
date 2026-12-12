@@ -602,7 +602,7 @@
   "A small tag in the account's colour with its name at the top of each window, so open windows are never mixed up.": "각 창 위쪽에 계정 색과 이름이 담긴 작은 태그를 달아 열린 창을 헷갈리지 않게 합니다.",
   "Pick the account it moves to": "옮겨 갈 계정 선택",
   "The account's initials on its taskbar icon": "작업 표시줄 아이콘에 계정 약자 표시",
-  "Two letters of each account's name on its icon (like NM for Nitax more), so you can tell every window apart on the taskbar. They follow the account's name.": "각 계정 이름의 두 글자를 아이콘에 표시해(Nitax more는 NM) 작업 표시줄에서 창을 구별할 수 있습니다. 계정 이름을 따라 바뀝니다.",
+  "Two letters of each account's name on its icon (like WT for Work Team), so you can tell every window apart on the taskbar. They follow the account's name.": "각 계정 이름의 두 글자를 아이콘에 표시해(Work Team는 WT) 작업 표시줄에서 창을 구별할 수 있습니다. 계정 이름을 따라 바뀝니다.",
   "Move": "이동",
   "Move this session to another account": "이 세션을 다른 계정으로 이동",
   "No Code sessions": "Code 세션 없음",

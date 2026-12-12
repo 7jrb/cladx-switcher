@@ -926,7 +926,7 @@ EN.update({    # relay that waits, the corner card's account picker, window name
 
 EN.update({    # the account's letters on its taskbar icon
     'اختصار اسم الحساب على أيقونته في شريط المهام': "The account's initials on its taskbar icon",
-    'حرفان من اسم كل حساب على أيقونته (مثل NM لـ Nitax more)، فتعرف كل نافذة من شريط المهام. يتغيّران مع اسم الحساب.': "Two letters of each account's name on its icon (like NM for Nitax more), so you can tell every window apart on the taskbar. They follow the account's name.",
+    'حرفان من اسم كل حساب على أيقونته (مثل WT لـ Work Team)، فتعرف كل نافذة من شريط المهام. يتغيّران مع اسم الحساب.': "Two letters of each account's name on its icon (like WT for Work Team), so you can tell every window apart on the taskbar. They follow the account's name.",
 })
 
 EN.update({    # card order: the account to use first on top

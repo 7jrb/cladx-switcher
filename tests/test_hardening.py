@@ -39,7 +39,7 @@ class HideEmailTests(unittest.TestCase):
         self.assertEqual(hide("first.last+7@example.com"), "first.last+7@…")
         self.assertEqual(hide('"key": "a@b.co", "name": "c@d.example.org"'), '"key": "a@…", "name": "c@…"')
         self.assertEqual(hide("node_modules/@anthropic-ai/claude-code"), "node_modules/@anthropic-ai/claude-code")
-        self.assertEqual(hide("Merteva"), "Merteva")
+        self.assertEqual(hide("Meridian"), "Meridian")
 
     def test_an_account_answers_to_the_name_cladx_printed(self):
         with mock.patch.object(studio_core, "get_profile_alias", return_value=""):

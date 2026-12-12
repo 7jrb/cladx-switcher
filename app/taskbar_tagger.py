@@ -284,8 +284,8 @@ def _downscale(img: QImage, size: int) -> QImage:
 
 
 def badge_text(name: str) -> str:
-    """Two letters that stand for an account on its taskbar icon: "Nitax more" -> "NM",
-    "NoxStore" -> "NS", "Mee6" -> "M6", "Merteva" -> "Me", "dana7@example.com" -> "D7"."""
+    """Two letters that stand for an account on its taskbar icon: "Work Team" -> "WT",
+    "NightShift" -> "NS", "Max6" -> "M6", "Meridian" -> "Me", "dana7@example.com" -> "D7"."""
     name = str(name or "").strip().split("@")[0]
     words = [w for w in re.split(r"[\s_.\-]+", name) if w]
     if not words:

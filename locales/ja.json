@@ -602,7 +602,7 @@
   "A small tag in the account's colour with its name at the top of each window, so open windows are never mixed up.": "各ウィンドウの上部にアカウントの色と名前の小さなタグを表示し、開いているウィンドウを取り違えないようにします。",
   "Pick the account it moves to": "移動先のアカウントを選ぶ",
   "The account's initials on its taskbar icon": "タスクバーのアイコンにアカウントの頭文字を表示",
-  "Two letters of each account's name on its icon (like NM for Nitax more), so you can tell every window apart on the taskbar. They follow the account's name.": "各アカウント名の2文字をアイコンに表示し（Nitax more なら NM）、タスクバーでウィンドウを見分けられます。アカウント名に合わせて変わります。",
+  "Two letters of each account's name on its icon (like WT for Work Team), so you can tell every window apart on the taskbar. They follow the account's name.": "各アカウント名の2文字をアイコンに表示し（Work Team なら WT）、タスクバーでウィンドウを見分けられます。アカウント名に合わせて変わります。",
   "Move": "移動",
   "Move this session to another account": "このセッションを別のアカウントへ移動",
   "No Code sessions": "Code セッションなし",

@@ -602,7 +602,7 @@
   "A small tag in the account's colour with its name at the top of each window, so open windows are never mixed up.": "在每个窗口顶部显示带账户颜色和名称的小标签，避免混淆打开的窗口。",
   "Pick the account it moves to": "选择要移到的账户",
   "The account's initials on its taskbar icon": "在任务栏图标上显示账户缩写",
-  "Two letters of each account's name on its icon (like NM for Nitax more), so you can tell every window apart on the taskbar. They follow the account's name.": "在每个账户的图标上显示其名称的两个字母（如 Nitax more 显示 NM），在任务栏上一眼区分各窗口。会随账户名称变化。",
+  "Two letters of each account's name on its icon (like WT for Work Team), so you can tell every window apart on the taskbar. They follow the account's name.": "在每个账户的图标上显示其名称的两个字母（如 Work Team 显示 WT），在任务栏上一眼区分各窗口。会随账户名称变化。",
   "Move": "移动",
   "Move this session to another account": "将此会话移到另一个账户",
   "No Code sessions": "没有 Code 会话",
