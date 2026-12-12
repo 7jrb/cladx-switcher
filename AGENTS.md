@@ -117,6 +117,11 @@ window would not open on a user's PC.
   starts directly hangs under the studio's process: Task Manager groups every account under it and
   "End task" ends them all. `studio.pyw --spawn-detached` is the relay; keep that check above every
   other import there.
+- **Close Claude through `studio_core.close_account`, never with a bare `taskkill`.** It first asks Claude
+  to quit the way Windows does at sign-out (`end_session_close`: WM_QUERYENDSESSION, then WM_ENDSESSION
+  with ENDSESSION_CLOSEAPP), so Chromium writes its cookies and quits in about half a second; force is
+  only the fallback, after the sign-in files settle. A forced end can lose a cookie Claude renewed in
+  the last half minute, the one way a close could sign an account out.
 - **A move keeps the session's model and effort** (`studio_core.session_settings`, `prewrite_entry`,
   `keep_session_settings`). Claude Desktop's own import drops the effort and reads entries only when it
   starts, so the values are written while the target window is closed.

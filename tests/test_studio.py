@@ -1288,6 +1288,7 @@ class GracefulCloseTests(unittest.TestCase):
             alive[11] = False                       # the main process exits on WM_CLOSE
 
         with mock.patch.object(studio_core, "_account_pids", return_value=[11, 12]), \
+             mock.patch.object(studio_core, "end_session_close", return_value=False), \
              mock.patch.object(studio_core, "find_profile_windows", return_value={"Work": [501]}), \
              mock.patch.object(studio_core._USER32, "PostMessageW", side_effect=fake_post), \
              mock.patch.object(studio_core, "_pid_alive", side_effect=lambda p: alive[p]), \
@@ -1301,6 +1302,7 @@ class GracefulCloseTests(unittest.TestCase):
     def test_force_close_waits_for_the_sign_in_to_be_saved(self):
         order = []
         with mock.patch.object(studio_core, "_account_pids", return_value=[12]), \
+             mock.patch.object(studio_core, "end_session_close", return_value=False), \
              mock.patch.object(studio_core, "find_profile_windows", return_value={}), \
              mock.patch.object(studio_core, "_pid_alive", return_value=True), \
              mock.patch.object(studio_core, "_account_userdata_dir", return_value=Path("ud")), \
@@ -1325,6 +1327,38 @@ class GracefulCloseTests(unittest.TestCase):
             os.utime(cfg, (old, old))
             (ud / "Network" / "Cookies-journal").write_bytes(b"")  # a cookie write is open
             self.assertFalse(studio_core._wait_until_sign_in_saved(ud, limit=0.0))
+
+    def test_claude_asked_to_quit_like_at_sign_out_is_never_forced(self):
+        with mock.patch.object(studio_core, "_account_pids", return_value=[11, 12]), \
+             mock.patch.object(studio_core, "end_session_close", return_value=True) as ask, \
+             mock.patch.object(studio_core._USER32, "PostMessageW") as post, \
+             mock.patch.object(studio_core.engine, "_kill_pids") as kill:
+            self.assertEqual(studio_core.close_account("Work"), 2)
+        ask.assert_called_once_with([11, 12])
+        post.assert_not_called()
+        kill.assert_not_called()
+
+    def test_the_sign_out_request_goes_to_every_window_then_waits_for_the_quit(self):
+        alive = {11: True, 12: True}
+        sent = []
+
+        def send(hwnd, msg, wparam, lparam, timeout_ms):
+            sent.append((hwnd, msg, wparam, lparam))
+            if msg == studio_core._WM_ENDSESSION:
+                alive[11] = alive[12] = False           # it saves and quits on the second message
+
+        with mock.patch.object(studio_core, "_windows_of_pids", return_value=[501, 502]), \
+             mock.patch.object(studio_core, "_send_message", side_effect=send), \
+             mock.patch.object(studio_core, "_pid_alive", side_effect=lambda p: alive[p]):
+            self.assertTrue(studio_core.end_session_close([11, 12]))
+        q, e, close = studio_core._WM_QUERYENDSESSION, studio_core._WM_ENDSESSION, studio_core._ENDSESSION_CLOSEAPP
+        self.assertEqual(sent, [(501, q, 0, close), (502, q, 0, close), (501, e, 1, close), (502, e, 1, close)])
+
+    def test_a_claude_that_ignores_the_request_is_reported_so_the_old_way_runs(self):
+        with mock.patch.object(studio_core, "_windows_of_pids", return_value=[501]), \
+             mock.patch.object(studio_core, "_send_message"), \
+             mock.patch.object(studio_core, "_pid_alive", return_value=True):
+            self.assertFalse(studio_core.end_session_close([11], wait=0.0))
 
     def test_nothing_running_does_nothing(self):
         with mock.patch.object(studio_core, "_account_pids", return_value=[]), \

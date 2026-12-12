@@ -1799,17 +1799,71 @@ def _account_pids(key: str) -> list[int]:
     return engine.default_slot_pids(engine.CLAUDE) if key == MAIN_KEY else engine.running_profiles().get(key, [])
 
 
-def close_account(key: str, *, grace: float = 4.0) -> int:
-    """Ask the account's windows to close, then force whatever is still running after `grace` s.
+_WM_QUERYENDSESSION, _WM_ENDSESSION, _ENDSESSION_CLOSEAPP = 0x0011, 0x0016, 0x1
+_SMTO_ABORTIFHUNG = 0x0002
+END_SESSION_WAIT = 6.0           # Claude quits in about half a second; past this, the old way
 
-    A plain taskkill /F gives Claude no chance to write its last session and settings changes;
-    WM_CLOSE first lets it shut down like a click on X. If Claude only hides to the tray, the
-    force step still ends it. Returns how many processes were running.
+
+def _windows_of_pids(pids: set[int]) -> list[int]:
+    """Every top-level window (shown or hidden) of these processes."""
+    from ctypes import wintypes
+
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    found: list[int] = []
+
+    def visit(hwnd, _lparam):
+        pid = wintypes.DWORD()
+        _USER32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids:
+            found.append(hwnd)
+        return True
+
+    _USER32.EnumWindows(proc(visit), 0)
+    return found
+
+
+def _send_message(hwnd: int, msg: int, wparam: int, lparam: int, timeout_ms: int) -> None:
+    from ctypes import wintypes
+
+    result = ctypes.c_size_t()
+    _USER32.SendMessageTimeoutW(wintypes.HWND(hwnd), msg, wparam, lparam, _SMTO_ABORTIFHUNG, timeout_ms,
+                                ctypes.byref(result))
+
+
+def end_session_close(pids: list[int], *, wait: float = END_SESSION_WAIT) -> bool:
+    """Ask Claude to quit the way Windows does when it signs out (WM_QUERYENDSESSION, then
+    WM_ENDSESSION with ENDSESSION_CLOSEAPP, as the Restart Manager sends). Chromium then writes its
+    cookies and settings to disk and exits by itself, in about half a second; a forced end gives it
+    no chance to save a cookie it renewed in the last half minute (it keeps those in memory between
+    writes), the one way a close could sign an account out. True when every process is gone."""
+    alive = {p for p in pids if _pid_alive(p)}
+    if not alive:
+        return True
+    windows = _windows_of_pids(alive)
+    for hwnd in windows:
+        _send_message(hwnd, _WM_QUERYENDSESSION, 0, _ENDSESSION_CLOSEAPP, 2000)
+    for hwnd in windows:
+        _send_message(hwnd, _WM_ENDSESSION, 1, _ENDSESSION_CLOSEAPP, 3000)
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        if not any(_pid_alive(p) for p in alive):
+            return True
+        time.sleep(0.2)
+    return not any(_pid_alive(p) for p in alive)
+
+
+def close_account(key: str, *, grace: float = 4.0) -> int:
+    """Close the account's Claude the way that keeps its sign-in: first the sign-out request
+    Claude answers by saving and quitting (end_session_close); only when it has not quit after
+    that, WM_CLOSE, `grace` s, a wait for its sign-in files to settle, and then force.
+    Returns how many processes were running.
     """
     engine.set_app(engine.CLAUDE, persist=False)
     pids = _account_pids(key)
     if not pids:
         return 0
+    if end_session_close(pids):
+        return len(pids)
     for hwnd in find_profile_windows().get(key, []):
         _USER32.PostMessageW(hwnd, 0x0010, 0, 0)               # WM_CLOSE
     deadline = time.monotonic() + grace
