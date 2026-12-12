@@ -792,5 +792,13 @@
   "a duplicate of one in another account": "与另一账号重复",
   "a start never carried on": "从未继续的开头",
   "older than the last {0} of its project": "早于其项目中最近的 {0} 个",
-  "you picked it": "你选择的"
+  "you picked it": "你选择的",
+  "In use: {0}": "已使用：{0}",
+  "Current theme": "当前主题",
+  "Sunset (orange and pink)": "日落（橙与粉）",
+  "Lagoon (cyan and lime)": "泻湖（青与青柠）",
+  "Cosmic (blue and fuchsia)": "宇宙（蓝与紫红）",
+  "Aurora (green and violet)": "极光（绿与紫）",
+  "Flame (red and gold)": "火焰（红与金）",
+  "Candy (pink and cyan)": "糖果（粉与青）"
 }

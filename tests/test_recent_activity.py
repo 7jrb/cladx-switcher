@@ -76,7 +76,7 @@ class MenuTest(unittest.TestCase):
                 mock.patch.object(glass, "GlassMenu", side_effect=lambda _parent: _Menu(host)):
             studio_ui.StudioWindow._recent_activity_menu(win, found, QPoint())
         items = [a for a in win._activity_menu.actions() if a.text()]
-        first = next(a for a in items if a.text().startswith("Fix login"))
+        first = next(a for a in items if a.text().strip("‫‬").startswith("Fix login"))
         self.assertIn("Home", first.text())
         self.assertTrue(first.font().bold())                       # the one you were on last
         first.trigger()

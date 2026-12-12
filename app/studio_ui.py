@@ -415,8 +415,23 @@ def theme_choices() -> list[tuple[str, str]]:
     names = {
         "blue": tr('أزرق'), "red": tr('أحمر'), "purple": tr('بنفسجي'),
         "green": tr('أخضر'), "black": tr('أسود'), "white": tr('أبيض'),
+        "sunset": tr('غروب (برتقالي ووردي)'), "lagoon": tr('بحيرة (سماوي وليموني)'),
+        "cosmic": tr('كوني (أزرق وفوشي)'), "aurora": tr('شفق (أخضر وبنفسجي)'),
+        "flame": tr('لهب (أحمر وذهبي)'), "candy": tr('حلوى (وردي وسماوي)'),
     }
     return [(names.get(n, n), hx) for n, hx in taskbar_tagger.THEMES]
+
+
+def theme_icon(hex_color: str) -> QIcon:
+    """The theme's own tile, for the pickers ("" when its art is missing)."""
+    art = taskbar_tagger.theme_png(taskbar_tagger.theme_for_color(hex_color))
+    return QIcon(str(art)) if art else QIcon()
+
+
+def theme_users_text(hex_color: str, users: dict, names: dict, skip: str = "") -> str:
+    """"In use: A, B" for a theme other accounts already have; "" when it is free."""
+    who = [names.get(k, k) for k in users.get(hex_color, []) if k != skip]
+    return tr('مستخدم في: {0}', ", ".join(who)) if who else ""   # the Arabic comma reads as a full stop here
 
 
 def build_brand_box(parent, kind: str, title: str, text: str,
@@ -593,9 +608,13 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
         row_color = QHBoxLayout()
         row_color.addWidget(QLabel(tr('ثيم الأيقونة:')))
         self.color_combo = QComboBox()
-        color_names = theme_choices()
-        for label, hx in color_names:
-            self.color_combo.addItem(label, hx)
+        self.color_combo.setIconSize(QSize(22, 22))
+        users = studio_core.themes_in_use()
+        names = {k: studio_core.effective_display_name(k, studio_core.get_profile_alias(k))
+                 for ks in users.values() for k in ks}
+        for label, hx in theme_choices():                      # each with its tile, and who has it
+            note = theme_users_text(hx, users, names, skip=existing_name or "")
+            self.color_combo.addItem(theme_icon(hx), f"{label}  ·  {note}" if note else label, hx)
         idx = self.color_combo.findData(self._selected_color)
         if idx >= 0:
             self.color_combo.setCurrentIndex(idx)
@@ -4324,16 +4343,29 @@ class StudioWindow(QMainWindow):
             warn(self, tr('تعذر الحذف'), str(exc))
 
     def _on_change_color(self, key: str) -> None:
-        choices = theme_choices()
+        """Every theme with its tile; the account's own marked, the ones other accounts have say
+        who, so picking a free one keeps every account looking different."""
+        from PySide6.QtGui import QCursor
+
         current = studio_core.get_profile_color(key)
-        start = next((i for i, (_, hx) in enumerate(choices) if hx == current), 0)
-        item, ok = glass.get_item(self, tr('تغيير ثيم الحساب'), tr('اختر الثيم:'),
-                                 [label for label, _ in choices], start, False)
-        if not ok or not item:
-            return
-        hx = dict(choices)[item]
-        studio_core.set_profile_color(key, hx)
-        self.refresh_accounts(fetch_usage=False)
+        users = studio_core.themes_in_use()
+        names = {s.key: s.display_name for s in self._snapshots}
+        menu = glass.GlassMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self._theme_menu = menu
+        menu.header(tr('تغيير ثيم الحساب'), names.get(key, key))
+        menu.setToolTipsVisible(True)
+        for label, hx in theme_choices():
+            note = theme_users_text(hx, users, names, skip=key)
+            act = menu.addAction(theme_icon(hx), f"{label}  ·  {note}" if note else label)
+            if hx == current:
+                font = act.font()
+                font.setBold(True)
+                act.setFont(font)
+                act.setToolTip(tr('الثيم الحالي'))
+            act.triggered.connect(lambda _=False, c=hx: (studio_core.set_profile_color(key, c),
+                                                         self.refresh_accounts(fetch_usage=False)))
+        menu.popup(QCursor.pos())
 
     def _on_change_picture(self, key: str) -> None:
         start = Path.home() / "Pictures"

@@ -1168,3 +1168,14 @@ EN.update({    # tidy sessions and the history menu
     'أقدم من آخر {0} في مشروعها': 'older than the last {0} of its project',
     'اخترت أرشفتها': 'you picked it',
 })
+
+EN.update({    # the six newer account themes
+    'غروب (برتقالي ووردي)': 'Sunset (orange and pink)',
+    'بحيرة (سماوي وليموني)': 'Lagoon (cyan and lime)',
+    'كوني (أزرق وفوشي)': 'Cosmic (blue and fuchsia)',
+    'شفق (أخضر وبنفسجي)': 'Aurora (green and violet)',
+    'لهب (أحمر وذهبي)': 'Flame (red and gold)',
+    'حلوى (وردي وسماوي)': 'Candy (pink and cyan)',
+    'مستخدم في: {0}': 'In use: {0}',
+    'الثيم الحالي': 'Current theme',
+})

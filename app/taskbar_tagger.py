@@ -128,9 +128,11 @@ _CSC_PATH = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 
 CLAUDE_COLOR = "#D97757"   # Main keeps Claude's own terracotta icon
 
-# Account themes, in the order new accounts receive them. Each one is a Codex-made tile on
-# the studio emblem (assets/themes/<name>.png): the vault in the theme colour, the mark
-# in the contrasting one. The hex is the accent the cards use for that theme.
+# Account themes. Each one is a Codex-made tile on the studio emblem (assets/themes/<name>.png):
+# the vault in the theme colour, the mark in the contrasting one. The hex is the accent the cards
+# use for that theme. A new account takes the first one no other account has (studio_core.
+# suggest_new_profile_color), so with up to twelve accounts no two look alike. The last six are
+# two-colour gradients: twelve single colours could not all stay apart at 24 px on the taskbar.
 THEMES: tuple[tuple[str, str], ...] = (
     ("blue", "#2563EB"),
     ("red", "#DC2626"),
@@ -138,7 +140,18 @@ THEMES: tuple[tuple[str, str], ...] = (
     ("green", "#10B981"),
     ("black", "#52525B"),
     ("white", "#E4E4E7"),
+    # two-colour gradients: next to the one-colour six they stay apart even at taskbar size
+    ("sunset", "#F97316"),       # orange to pink
+    ("lagoon", "#06B6D4"),       # cyan to lime
+    ("cosmic", "#D946EF"),       # blue to fuchsia
+    ("aurora", "#14B8A6"),       # green to violet
+    ("flame", "#F59E0B"),        # red to gold
+    ("candy", "#EC4899"),        # pink to cyan
 )
+# The first six, from before there were more. An account never changes its look by itself: one
+# with no saved colour keeps the theme its number gave it among these, and an older free-form
+# colour still snaps to the nearest of these (an exact theme colour is always that theme).
+LEGACY_THEMES = THEMES[:6]
 
 PROFILE_PALETTE = [CLAUDE_COLOR] + [hx for _, hx in THEMES]
 
@@ -237,10 +250,15 @@ THEME_DIR = paths.RESOURCES / "assets" / "themes"
 
 
 def theme_for_color(hex_color: str | None) -> str:
-    """The theme whose accent is closest to `hex_color` (older free-form colours map to one)."""
-    c = QColor(_normalize_color(hex_color))
-    best, best_d = THEMES[0][0], None
+    """The theme of `hex_color`: the one with exactly that accent, else (an older free-form
+    colour) the nearest of LEGACY_THEMES, so no existing account moves to a newer theme."""
+    norm = _normalize_color(hex_color)
     for name, hx in THEMES:
+        if hx.upper() == norm:
+            return name
+    c = QColor(norm)
+    best, best_d = THEMES[0][0], None
+    for name, hx in LEGACY_THEMES:
         t = QColor(hx)
         d = (c.red() - t.red()) ** 2 + (c.green() - t.green()) ** 2 + (c.blue() - t.blue()) ** 2
         if best_d is None or d < best_d:

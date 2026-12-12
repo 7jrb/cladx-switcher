@@ -591,8 +591,9 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual(studio_core.get_profile_theme(studio_core.MAIN_KEY), "claude")
         self.assertEqual(studio_core.get_profile_color(studio_core.MAIN_KEY), taskbar_tagger.CLAUDE_COLOR)
         self.assertEqual(studio_core.suggest_new_profile_color(), themes[2])
-        for n in range(2, 2 + 2 * len(themes)):                           # wraps after the last theme
-            self.assertEqual(studio_core.theme_color_for_number(n), themes[(n - 2) % len(themes)])
+        legacy = [hx for _, hx in taskbar_tagger.LEGACY_THEMES]          # an account with no saved colour
+        for n in range(2, 2 + 2 * len(legacy)):                           # keeps its number's theme of the
+            self.assertEqual(studio_core.theme_color_for_number(n), legacy[(n - 2) % len(legacy)])   # first six
 
     def test_older_colours_snap_to_the_nearest_theme(self) -> None:
         self.assertEqual(taskbar_tagger.theme_for_color("#EF4444"), "red")
@@ -864,7 +865,7 @@ class StudioCoreTests(unittest.TestCase):
                 self.assertIn("shop", shop.title())
                 self.assertEqual([a.text() for a in shop.actions() if a.menu()], [])     # nothing built yet
                 shop.aboutToShow.emit()
-                titles = [a.text() for a in shop.actions() if a.menu()]
+                titles = [a.text().strip("‫‬") for a in shop.actions() if a.menu()]
                 self.assertTrue(titles[0].startswith("T-a") and titles[1].startswith("T-b"), titles)
                 self.assertTrue(any(a.text() == i18n.tr('ثبّته في الأعلى') for a in shop.actions()))
                 win._activity_menu = None

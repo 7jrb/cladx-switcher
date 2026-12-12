@@ -238,16 +238,31 @@ def _lowest_free_badge(node: dict, key: str) -> int:
 
 
 def theme_color_for_number(number: int) -> str:
-    """Accounts take the themes in order: the 2nd account the first theme, and so on."""
-    themes = taskbar_tagger.THEMES
+    """The theme an account with no saved colour has had from its number (the 2nd account the
+    first theme, and so on, over the first six), so it never changes by itself."""
+    themes = taskbar_tagger.LEGACY_THEMES
     return themes[(max(2, number) - 2) % len(themes)][1]
 
 
+def themes_in_use() -> dict[str, list[str]]:
+    """{theme accent: [account keys]} for the added accounts on this PC."""
+    used: dict[str, list[str]] = {}
+    for prof in engine.list_profiles(engine.PROJECT_DIR / engine.CLAUDE.profiles_dirname):
+        key = str(getattr(prof, "name", prof))
+        if key and key != MAIN_KEY:
+            used.setdefault(get_profile_color(key), []).append(key)
+    return used
+
+
 def suggest_new_profile_color() -> str:
-    """The theme the next new account would get (the lowest free number's theme)."""
-    badges = load_studio_meta().get("badges", {})
-    node = badges if isinstance(badges, dict) else {}
-    return theme_color_for_number(_lowest_free_badge(node, ""))
+    """The theme for a new account: the first one no account has, so every account looks
+    different; when all are taken, the one fewest accounts share."""
+    used = themes_in_use()
+    themes = taskbar_tagger.THEMES
+    free = [hx for _, hx in themes if not used.get(hx)]
+    if free:
+        return free[0]
+    return min(themes, key=lambda t: (len(used.get(t[1], [])), themes.index(t)))[1]
 
 
 def get_profile_theme(key: str) -> str:
@@ -1707,8 +1722,10 @@ def create_safe_profile(name: str, color_hex: str | None = None) -> Path:
     clean = name.strip()
     if clean == MAIN_KEY:
         raise ValueError(tr('اسم محجوز.'))
+    color = color_hex or suggest_new_profile_color()           # before it exists: it counts no theme yet
     path = engine.create_profile(clean)
-    set_profile_color(clean, color_hex or theme_color_for_number(get_profile_badge(clean)))
+    get_profile_badge(clean)                                    # its number, kept for its order
+    set_profile_color(clean, color)
     join_warmup(clean)
     return path
 

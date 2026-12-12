@@ -792,5 +792,13 @@
   "a duplicate of one in another account": "別のアカウントと重複",
   "a start never carried on": "続けなかった開始",
   "older than the last {0} of its project": "プロジェクトの最新 {0} 件より古い",
-  "you picked it": "選択したもの"
+  "you picked it": "選択したもの",
+  "In use: {0}": "使用中：{0}",
+  "Current theme": "現在のテーマ",
+  "Sunset (orange and pink)": "サンセット（オレンジとピンク）",
+  "Lagoon (cyan and lime)": "ラグーン（シアンとライム）",
+  "Cosmic (blue and fuchsia)": "コズミック（ブルーとフューシャ）",
+  "Aurora (green and violet)": "オーロラ（グリーンとバイオレット）",
+  "Flame (red and gold)": "フレイム（レッドとゴールド）",
+  "Candy (pink and cyan)": "キャンディ（ピンクとシアン）"
 }

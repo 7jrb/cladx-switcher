@@ -1015,9 +1015,26 @@ def _write_atomic(path: Path, data: bytes, *, mtime_ns: int | None = None) -> No
             temporary.write(data)
         if mtime_ns is not None:
             os.utime(pending, ns=(mtime_ns, mtime_ns))
-        pending.replace(path)
+        _replace_retrying(pending, path)
     finally:
         pending.unlink(missing_ok=True)
+
+
+REPLACE_TRIES = 40               # x 50 ms: two seconds at most
+
+
+def _replace_retrying(src: Path, dst: Path) -> None:
+    """Windows refuses to replace a file another process (or thread) has open for a moment, such as
+    the studio reading studio_meta.json on its poll while `cladx` saves it: "Access is denied". A
+    reader holds it for milliseconds, so try again briefly before giving up."""
+    for attempt in range(REPLACE_TRIES):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError:
+            if attempt == REPLACE_TRIES - 1:
+                raise
+            time.sleep(0.05)
 
 
 def _codex_auth(path: Path) -> tuple[bytes, tuple[str, str] | None]:

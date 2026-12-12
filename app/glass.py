@@ -145,6 +145,20 @@ class _MenuStyle(QProxyStyle):
 
 
 _MENU_STYLE: list[_MenuStyle] = []
+_RLE, _PDF = "‫", "‬"          # right-to-left embedding, and its end (both invisible)
+
+
+def embed_direction(text: str) -> str:
+    """A menu line that mixes Arabic with Latin (a session title, an account name, a time) in the
+    order the interface reads. The style sheet draws menu text left to right whatever the menu's
+    direction, so in Arabic "title  ·  Work  ·  2 days ago" came out with its parts reversed; an
+    embedding around the line fixes it. Lines in one script are left as they are."""
+    if not text or not i18n.is_rtl() or text.startswith(_RLE):
+        return text
+    import unicodedata
+
+    kinds = {unicodedata.bidirectional(ch) for ch in text}
+    return _RLE + text + _PDF if "L" in kinds and kinds & {"R", "AL"} else text
 
 
 def _menu_style() -> _MenuStyle:
@@ -181,6 +195,15 @@ class GlassMenu(QMenu):
         self._glide.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._glide.valueChanged.connect(self._on_glide)
         self.hovered.connect(self._hover)
+
+    def actionEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        if event.type() in (QEvent.Type.ActionAdded, QEvent.Type.ActionChanged):
+            act = event.action()
+            text = act.text()
+            fixed = embed_direction(text)
+            if fixed != text:
+                act.setText(fixed)                       # changes it once: the next pass leaves it
+        super().actionEvent(event)
 
     def addMenu(self, *args):  # noqa: N802 - Qt naming
         if args and isinstance(args[-1], str):          # submenus are glass too: (title) or (icon, title)

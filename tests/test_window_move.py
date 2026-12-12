@@ -69,7 +69,7 @@ class MoveMenuTest(unittest.TestCase):
                 mock.patch.object(studio_ui, "_account_icon", return_value=QIcon()), \
                 mock.patch.object(glass.GlassMenu, "popup"):
             studio_ui.StudioWindow._show_window_move_menu(win, source, found, QPoint())
-        return {a.text(): a for a in win._window_menu.actions() if a.text()}
+        return {a.text().strip("‫‬"): a for a in win._window_menu.actions() if a.text()}   # minus the direction marks
 
     def test_every_other_account_with_its_5h_and_weekly_use_and_one_click_moves_in_full(self):
         source, home, full = snap("a", "Work", 90, 50), snap("b", "Home", 23, 86), snap("c", "Spare", 100, 40)

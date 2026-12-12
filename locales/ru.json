@@ -792,5 +792,13 @@
   "a duplicate of one in another account": "дубликат из другого аккаунта",
   "a start never carried on": "начало, которое не продолжили",
   "older than the last {0} of its project": "старше последних {0} в своём проекте",
-  "you picked it": "выбрана вами"
+  "you picked it": "выбрана вами",
+  "In use: {0}": "Занят: {0}",
+  "Current theme": "Текущая тема",
+  "Sunset (orange and pink)": "Закат (оранжевый и розовый)",
+  "Lagoon (cyan and lime)": "Лагуна (голубой и лаймовый)",
+  "Cosmic (blue and fuchsia)": "Космос (синий и фуксия)",
+  "Aurora (green and violet)": "Сияние (зелёный и фиолетовый)",
+  "Flame (red and gold)": "Пламя (красный и золотой)",
+  "Candy (pink and cyan)": "Конфета (розовый и голубой)"
 }

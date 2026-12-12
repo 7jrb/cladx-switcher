@@ -792,5 +792,13 @@
   "a duplicate of one in another account": "duplicada em outra conta",
   "a start never carried on": "um início que nunca continuou",
   "older than the last {0} of its project": "mais antiga que as últimas {0} do projeto",
-  "you picked it": "você escolheu"
+  "you picked it": "você escolheu",
+  "In use: {0}": "Em uso: {0}",
+  "Current theme": "Tema atual",
+  "Sunset (orange and pink)": "Pôr do sol (laranja e rosa)",
+  "Lagoon (cyan and lime)": "Lagoa (ciano e lima)",
+  "Cosmic (blue and fuchsia)": "Cósmico (azul e fúcsia)",
+  "Aurora (green and violet)": "Aurora (verde e violeta)",
+  "Flame (red and gold)": "Chama (vermelho e dourado)",
+  "Candy (pink and cyan)": "Doce (rosa e ciano)"
 }

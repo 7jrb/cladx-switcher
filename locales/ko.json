@@ -792,5 +792,13 @@
   "a duplicate of one in another account": "다른 계정과 중복",
   "a start never carried on": "이어가지 않은 시작",
   "older than the last {0} of its project": "프로젝트의 최근 {0}개보다 오래됨",
-  "you picked it": "직접 선택함"
+  "you picked it": "직접 선택함",
+  "In use: {0}": "사용 중: {0}",
+  "Current theme": "현재 테마",
+  "Sunset (orange and pink)": "선셋 (주황과 분홍)",
+  "Lagoon (cyan and lime)": "라군 (청록과 라임)",
+  "Cosmic (blue and fuchsia)": "코스믹 (파랑과 자홍)",
+  "Aurora (green and violet)": "오로라 (초록과 보라)",
+  "Flame (red and gold)": "불꽃 (빨강과 금색)",
+  "Candy (pink and cyan)": "캔디 (분홍과 청록)"
 }
