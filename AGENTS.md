@@ -45,6 +45,7 @@ window would not open on a user's PC.
 | `app/window_badges.py` | on each account's Claude Desktop window: its name tag and the one-click "move" button |
 | `app/window_titles.py` | the account's name as its Claude window title, so the taskbar and Alt+Tab say which is which |
 | `app/move_all.py` | every session of one account to another in one go (entries written while each window is closed), with one undo |
+| `app/tidy_sessions.py` | «Tidy sessions»: archive duplicates, dead and old sessions of every account (never delete), one undo |
 | `app/detached.py` | starts each account's Claude through a relay that exits, so it is a program of its own (End task on one ends only it) |
 | `app/diagnostics.py` | the problem report on error boxes: copy it, or send it to the developer on a click |
 | `app/auto_report.py` | automatic error and crash reports, only once the owner switched them on |

@@ -2314,8 +2314,9 @@ class StudioWindow(QMainWindow):
 
         def work() -> tuple:
             sessions, runs = studio_core.list_code_sessions(), studio_core.running_sessions()
+            loose = studio_features.history_prefs()["loose"]
             return (studio_features.recent_activity(sessions, runs, studio_features.RECENT_ACTIVITY_MAX),
-                    studio_features.recent_by_folder(sessions, runs))
+                    studio_features.recent_by_folder(sessions, runs, None, include_loose=loose))
 
         def finish(found) -> None:
             self._activity_busy = False
@@ -2328,21 +2329,24 @@ class StudioWindow(QMainWindow):
         job.start(work)
 
     def _recent_activity_menu(self, found: list, pos, folders: list | None = None) -> None:
-        """Where you were working: each project folder with the session you used last in it (one
-        click goes on in it, in its own account), then every recent session, newest first, with
-        older ones behind "Show more"."""
+        """Where you were working: each project folder as its own submenu (pinned ones first), with
+        every session in it; each session goes on, moves to another account or is archived from right
+        there. Then every recent session newest first, how the menu is set up, and the tidy."""
         import studio_features
 
+        prefs = studio_features.history_prefs()
         menu = glass.GlassMenu(self)
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self._activity_menu = menu
-        menu.header(tr('آخر نشاط'), tr('كل مجلد وآخر جلسة فيه: اضغط لتكمل في حسابها'))
+        menu.header(tr('آخر نشاط'), tr('مجلداتك وجلساتها: أكمل أو انقل أو أرشف من هنا'))
         if not found:
             empty = menu.addAction(tr('لا جلسات Code حديثة'))
             empty.setEnabled(False)
         by_key = {s.key: s for s in self._snapshots}
-        if folders:
-            self._add_folder_items(menu, folders, by_key)
+        shown, hidden = studio_features.arrange_folders(folders or [], prefs)
+        for n, folder in enumerate(shown):
+            self._add_folder_menu(menu, folder, by_key, prefs, first=n == 0)
+        if shown:
             menu.addSeparator()
             holder = menu.addMenu(svg_icons.svg_icon("clock", glass.INK, 14), tr('كل الجلسات الأخيرة ({0})', len(found)))
             holder.setToolTipsVisible(True)
@@ -2357,30 +2361,376 @@ class StudioWindow(QMainWindow):
             self._add_activity_items(holder, chunk, by_key)
         menu.setToolTipsVisible(True)
         menu.addSeparator()
+        self._add_history_options(menu, prefs, hidden)
+        menu.addAction(svg_icons.svg_icon("sparkle", glass.INK, 14), tr('ترتيب الجلسات…'), self._on_tidy_sessions)
         menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('نقل الجلسات…'), lambda: self._on_open_relay())
         menu.popup(pos)
 
-    def _add_folder_items(self, menu, folders: list, by_key: dict) -> None:
-        """One row per project folder: its name, then its last session, the account it is in and when.
-        A click goes on in that session; every other one is in "All recent sessions" just below."""
+    @staticmethod
+    def _lazy(sub, fill) -> None:
+        """Build a submenu the first time it opens: a long history opens at once."""
+        def show() -> None:
+            if not sub.property("filled"):
+                sub.setProperty("filled", True)
+                fill()
+        sub.aboutToShow.connect(show)
+
+    def _reopen_history(self) -> None:
+        QTimer.singleShot(0, self._show_recent_activity)
+
+    def _add_folder_menu(self, menu, folder, by_key: dict, prefs: dict, *, first: bool = False) -> None:
         import studio_features
 
-        for n, (name, path, items) in enumerate(folders):
-            sess, state = items[0]
-            snap = by_key.get(sess.source_key)
-            account = snap.display_name if snap else sess.source_name
-            when = tr('تعمل الآن') if state == "busy" else studio_features.since_text(sess.sort_ts)
-            label = "  ·  ".join(x for x in (_elide_text(name, 26), "«" + _elide_text(sess.title, 34) + "»",
-                                             account, when) if x)
-            act = menu.addAction(svg_icons.svg_icon("folder", "#E3C99E", 14), label)
-            act.setToolTip("\n".join(x for x in (path, tr('آخر جلسة: {0}', sess.title), tr('في {0}', account),
-                                                  tr('{0} جلسات في هذا المجلد', len(items)) if len(items) > 1 else "")
-                                       if x))
-            if n == 0:                                   # the folder you were in last
+        name, path, items = folder
+        last, state = items[0]
+        pinned = studio_features.folder_key(path) in prefs["pinned"]
+        when = tr('تعمل الآن') if any(st == "busy" for _, st in items) else studio_features.since_text(last.sort_ts)
+        label = "  ·  ".join(x for x in (_elide_text(name, 26) if name else tr('بلا مجلد'),
+                                         tr('{0} جلسة', len(items)), when) if x)
+        sub = menu.addMenu(svg_icons.svg_icon("pin" if pinned else "folder", "#E3C99E", 14), label)
+        sub.setToolTipsVisible(True)
+        if first:
+            font = sub.menuAction().font()
+            font.setBold(True)
+            sub.menuAction().setFont(font)
+        sub.menuAction().setToolTip("\n".join(x for x in (path, tr('آخر جلسة: {0}', last.title)) if x))
+        self._lazy(sub, lambda: self._fill_folder_menu(sub, folder, by_key, prefs))
+
+    def _fill_folder_menu(self, m, folder, by_key: dict, prefs: dict) -> None:
+        import studio_features
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        name, path, items = folder
+        m.header(name or tr('بلا مجلد'), _elide_text(path, 46) if path else "")
+        last, _state = items[0]
+        go = m.addAction(svg_icons.svg_icon("arrow-left", "#E3C99E", 14),
+                         tr('أكمل آخر جلسة: «{0}»', _elide_text(last.title, 34)))
+        font = go.font()
+        font.setBold(True)
+        go.setFont(font)
+        go.triggered.connect(lambda _=False, k=last.source_key, c=last.cli_session_id: self._open_recent(k, c))
+        m.addSeparator()
+        limit = prefs["per_folder"] or len(items)
+        head, more = items[:limit], items[limit:]
+        for sess, st in head:
+            self._add_session_menu(m, sess, st, by_key)
+        if more:
+            extra = m.addMenu(svg_icons.svg_icon("more", glass.INK, 14), tr('عرض المزيد ({0})', len(more)))
+            extra.setToolTipsVisible(True)
+            self._lazy(extra, lambda: [self._add_session_menu(extra, s, st, by_key) for s, st in more])
+        m.addSeparator()
+        moving = m.addMenu(svg_icons.svg_icon("relay", "#D8B98A", 14), tr('انقل جلسات المجلد إلى…'))
+        moving.setToolTipsVisible(True)
+        self._lazy(moving, lambda: self._add_target_actions(
+            moving, "", lambda key: self._on_move_folder(name or tr('بلا مجلد'), items, key), main=False))
+        m.addAction(svg_icons.svg_icon("trash", glass.INK, 14), tr('أرشف جلسات المجلد…'),
+                    lambda: self._archive_picked([s for s, _ in items], name or tr('بلا مجلد')))
+        m.addSeparator()
+        if path:
+            m.addAction(svg_icons.svg_icon("folder", glass.INK, 14), tr('افتح المجلد'),
+                        lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(path)))
+            m.addAction(svg_icons.svg_icon("link", glass.INK, 14), tr('انسخ المسار'),
+                        lambda: QApplication.clipboard().setText(path))
+        pinned = studio_features.folder_key(path) in prefs["pinned"]
+        m.addAction(svg_icons.svg_icon("pin", glass.INK, 14), tr('ألغِ التثبيت') if pinned else tr('ثبّته في الأعلى'),
+                    lambda: (studio_features.toggle_folder("pinned", path), self._reopen_history()))
+        m.addAction(svg_icons.svg_icon("close", glass.INK, 14), tr('أخفِ هذا المجلد من القائمة'),
+                    lambda: (studio_features.toggle_folder("hidden", path), self._reopen_history()))
+
+    def _add_session_menu(self, m, sess, state: str, by_key: dict) -> None:
+        import studio_features
+
+        snap = by_key.get(sess.source_key)
+        account = snap.display_name if snap else sess.source_name
+        when = tr('تعمل الآن') if state == "busy" else studio_features.since_text(sess.sort_ts)
+        label = "  ·  ".join(x for x in (_elide_text(sess.title, 38), account, when) if x)
+        sub = m.addMenu(_account_icon(snap, glass.MENU_ICON) if snap else QIcon(), label)
+        sub.setToolTipsVisible(True)
+        sub.menuAction().setToolTip("  ·  ".join(x for x in (sess.title, account, sess.last_activity) if x))
+        self._lazy(sub, lambda: self._fill_session_menu(sub, sess, state, snap, account))
+
+    def _fill_session_menu(self, sub, sess, state: str, snap, account: str) -> None:
+        busy = state == "busy"
+        key, cli = sess.source_key, sess.cli_session_id
+        sub.header(_elide_text(sess.title, 34), tr('تعمل الآن') if busy else account, snap.color_hex if snap else "")
+        go = sub.addAction(svg_icons.svg_icon("arrow-left", "#E3C99E", 14), tr('أكمل في {0}', account))
+        go.triggered.connect(lambda _=False: self._open_recent(key, cli))
+        moving = sub.addMenu(svg_icons.svg_icon("relay", "#D8B98A", 14), tr('انقلها إلى…'))
+        moving.setToolTipsVisible(True)
+
+        def fill_targets() -> None:
+            if busy:
+                note = moving.addAction(tr('ستنتقل عند انتهاء ردّها، كاملة كما هي'))
+                note.setEnabled(False)
+            self._add_target_actions(moving, key, lambda target: self.queue_move_when_idle(sess, target))
+        self._lazy(moving, fill_targets)
+        sub.addAction(svg_icons.svg_icon("sliders", glass.INK, 14), tr('خيارات النقل…'),
+                      lambda: self._on_open_relay(session_cli=cli))
+        sub.addSeparator()
+        if sess.cwd:
+            sub.addAction(svg_icons.svg_icon("keyboard", glass.INK, 14), tr('انسخ أمر المتابعة في الطرفية'),
+                          lambda: QApplication.clipboard().setText(f'cd "{sess.cwd}"; claude --resume {cli}'))
+        archive = sub.addAction(svg_icons.svg_icon("trash", glass.INK, 14), tr('أرشفها'),
+                                lambda: self._archive_picked([sess], sess.title))
+        if key == studio_core.MAIN_KEY or busy:
+            archive.setEnabled(False)
+            archive.setToolTip(tr('الحساب الرئيسي لا يكتب فيه البرنامج.') if key == studio_core.MAIN_KEY
+                               else tr('تعمل الآن: أرشفها بعد أن تنتهي من ردّها.'))
+
+    def _add_target_actions(self, menu, source_key: str, pick, *, main: bool = True) -> None:
+        """The accounts something can move to, with what each has left: the best one bold, a full one
+        greyed with when it renews. `pick(key)` runs on a click."""
+        targets = [t for t in self._move_targets(source_key) if main or not t.is_main]
+        best = studio_core.pick_best_account(targets)
+        for target in targets:
+            pct = {lbl: float(p) for lbl, p, _ in target.rows}
+            worst, _lbl, reset = studio_core.account_bottleneck(target)
+            label = f"{target.display_name}    " + "  ·  ".join(
+                f"{w} {pct[w]:.0f}%" if w in pct else f"{w} —" for w in ("5h", "7d"))
+            full = worst >= 95
+            if full:
+                label += "  ·  " + tr('ممتلئ، يتجدد {0}', studio_widgets.humanize_reset_ar(reset) if reset
+                                      else tr('قريباً'))
+            act = menu.addAction(_account_icon(target, glass.MENU_ICON), label)
+            act.setEnabled(not full)
+            if best is not None and target.key == best.key:
                 font = act.font()
                 font.setBold(True)
                 act.setFont(font)
-            act.triggered.connect(lambda _=False, k=sess.source_key, c=sess.cli_session_id: self._open_recent(k, c))
+                act.setToolTip(tr('الأنسب الآن: فيه أكبر رصيد متاح'))
+            act.triggered.connect(lambda _=False, k=target.key: pick(k))
+        if not targets:
+            none = menu.addAction(tr('لا يوجد حساب آخر جاهز للنقل'))
+            none.setEnabled(False)
+
+    def _add_history_options(self, menu, prefs: dict, hidden: list) -> None:
+        """«Set up this menu»: how many folders and sessions, their order, sessions with no folder,
+        how many a tidy keeps per project, and the hidden folders to bring back."""
+        import studio_features
+
+        opt = menu.addMenu(svg_icons.svg_icon("sliders", glass.INK, 14), tr('تخصيص القائمة'))
+        mark = svg_icons.svg_icon("check", "#D8B98A", 14)
+
+        def choices(title: str, name: str, values, label) -> None:
+            sub = opt.addMenu(title)
+            for value in values:
+                act = sub.addAction(label(value))
+                if prefs[name] == value:
+                    act.setIcon(mark)
+                act.triggered.connect(lambda _=False, v=value: (studio_features.set_history_pref(name, v),
+                                                                self._reopen_history()))
+
+        everything = tr('الكل')
+        choices(tr('عدد المجلدات'), "folders", studio_features.HISTORY_FOLDER_CHOICES,
+                lambda v: str(v) if v else everything)
+        choices(tr('جلسات كل مجلد'), "per_folder", studio_features.HISTORY_PER_FOLDER_CHOICES,
+                lambda v: str(v) if v else everything)
+        choices(tr('ترتيب المجلدات'), "sort", ("recent", "name"),
+                lambda v: tr('آخر نشاط أولاً') if v == "recent" else tr('حسب الاسم'))
+        choices(tr('«ترتيب الجلسات» يُبقي في كل مشروع'), "tidy_keep", studio_features.TIDY_KEEP_CHOICES,
+                lambda v: tr('آخر {0} جلسات', v))
+        loose = opt.addAction(tr('أظهر الجلسات التي بلا مجلد'))
+        if prefs["loose"]:
+            loose.setIcon(mark)
+        loose.triggered.connect(lambda _=False: (studio_features.set_history_pref("loose", not prefs["loose"]),
+                                                 self._reopen_history()))
+        if hidden:
+            opt.addSeparator()
+            back = opt.addMenu(tr('المجلدات المخفية ({0})', len(hidden)))
+            for name, path, _items in hidden:
+                back.addAction(svg_icons.svg_icon("folder", glass.INK, 14), name or tr('بلا مجلد'),
+                               lambda p=path: (studio_features.toggle_folder("hidden", p), self._reopen_history()))
+
+    # --- moving, archiving and tidying from the history menu --- #
+    def _on_move_folder(self, folder_name: str, items: list, target_key: str) -> None:
+        """Every session of one folder to one account, from whichever accounts they are in: one
+        move_all per source account, then one result with what arrived and one undo."""
+        import move_all
+
+        if not self._ensure_unlocked() or getattr(self, "_move_all_busy", False):
+            return
+        sessions = [s for s, _ in items if s.source_key != target_key]
+        names = {s.key: s.display_name for s in self._snapshots}
+        dst = names.get(target_key, target_key)
+        if not sessions:
+            notify(self, tr('لا شيء للنقل'), tr('كل جلسات هذا المجلد في {0} أصلاً.', dst))
+            return
+        self._move_all_busy = True
+        job = _Job(self)
+
+        def work() -> list:
+            runs = studio_core.running_sessions()
+            return [move_all.plan(src, target_key, [s for s in sessions if s.source_key == src], runs)
+                    for src in sorted({s.source_key for s in sessions})]
+
+        def planned(plans: list) -> None:
+            self._move_all_busy = False
+            job.deleteLater()
+            ready = [p for p in plans if not move_all.check(p)]
+            if not ready:
+                why = next((move_all.check(p) for p in plans if move_all.check(p)), "")
+                warn(self, tr('تعذر النقل'), why or tr('لا توجد جلسات في هذا الحساب لنقلها.'))
+                return
+            n, busy = sum(len(p.movable) for p in ready), sum(len(p.busy) for p in ready)
+            text = tr('تنتقل {0} جلسة من مجلد {1} إلى {2} كما هي: المحادثة نفسها كاملة، بنفس الموديل والجهد.',
+                      n, folder_name, dst)
+            if studio_core.archive_on_move():
+                text += "\n" + tr('القديمة تُؤرشف في حساباتها، فلا تظهر في حسابين.')
+            if busy:
+                text += "\n" + tr('{0} تعمل الآن: تنتقل وحدها حين تنتهي من ردّها.', busy)
+            box = build_brand_box(self, "question", tr('نقل جلسات المجلد'), text, QMessageBox.StandardButton.NoButton)
+            go = box.addButton(tr('انقل الكل'), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(go)
+            box.exec()
+            if box.clickedButton() is go:
+                self._run_folder_move(ready, folder_name, dst)
+
+        job.done.connect(planned)
+        job.failed.connect(lambda msg: (setattr(self, "_move_all_busy", False), warn(self, tr('تعذر النقل'), msg)))
+        job.start(work)
+
+    def _run_folder_move(self, plans: list, folder_name: str, dst: str) -> None:
+        import move_all
+
+        self._move_all_busy = True
+        job = _Job(self)
+
+        def work() -> list:
+            archive = studio_core.archive_on_move()
+            return [move_all.run(p, archive=archive) for p in plans if p.movable]
+
+        def done(results: list) -> None:
+            self._move_all_busy = False
+            job.deleteLater()
+            for p in plans:
+                for sess in p.busy:
+                    self.queue_move_when_idle(sess, p.target_key)
+            moved = sum(len(r["moved"]) for r in results)
+            checked = sum(len(r.get("verified", [])) for r in results)
+            problems = [x for r in results for x in r.get("problems", [])]
+            text = tr('انتقلت {0} جلسة من مجلد {1} إلى {2}، بنفس الموديل والجهد.', moved, folder_name, dst)
+            if moved:
+                text += "\n" + tr('فحص بعد النقل: {0} من {1} موجودة الآن في قائمة {2} بموديلها وجهدها، '
+                                   'ومحادثاتها كاملة على الجهاز.', checked, moved, dst)
+            for title, why in problems[:5]:
+                text += "\n" + tr('لم تكتمل: «{0}»: {1}', _elide_text(title, 32), why)
+            if problems:
+                import auto_report
+
+                auto_report.submit("problem", f"folder move: {len(problems)} of {moved} not in place: "
+                                   + "; ".join(why for _, why in problems[:5]), "move a folder's sessions")
+            busy = sum(len(p.busy) for p in plans)
+            if busy:
+                text += "\n" + tr('{0} تعمل الآن وتنتقل حين تنتهي.', busy)
+            batches = [r["batch"] for r in results if r.get("batch")]
+            box = build_brand_box(self, "warning" if problems else "info",
+                                  tr('تم النقل مع مشكلة') if problems else tr('تم النقل'),
+                                  text, QMessageBox.StandardButton.NoButton)
+            undo = box.addButton(tr('تراجع عن الكل'), QMessageBox.ButtonRole.ActionRole) if batches else None
+            box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
+            box.exec()
+            QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
+            if undo is not None and box.clickedButton() is undo:
+                undo_job = _Job(self)
+                undo_job.done.connect(lambda _r: (undo_job.deleteLater(), notify(self, tr('تم التراجع'),
+                                                                                  tr('رجعت الجلسات إلى حساباتها.'))))
+                undo_job.failed.connect(lambda msg: warn(self, tr('تعذر التراجع'), msg))
+                undo_job.start(lambda: [move_all.undo_batch(b) for b in batches])
+
+        job.done.connect(done)
+        job.failed.connect(lambda msg: (setattr(self, "_move_all_busy", False), warn(self, tr('تعذر النقل'), msg)))
+        job.start(work)
+
+    def _archive_picked(self, sessions: list, label: str) -> None:
+        """Archive what the owner picked in the history menu: one session at once, a folder after
+        asking. Undo brings it back."""
+        import tidy_sessions
+
+        if not self._ensure_unlocked():
+            return
+        if len(sessions) > 1:
+            reply = ask(self, tr('أرشفة جلسات المجلد'),
+                        tr('تُؤرشف {0} جلسة من «{1}»: تختفي من القائمة وتبقى في «المؤرشفة» داخل Claude، '
+                           'و«تراجع» يرجعها.', len(sessions), label), action=tr('أرشف'))
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+        job = _Job(self)
+        job.done.connect(lambda res: (job.deleteLater(), self._tidy_done(res)))
+        job.failed.connect(lambda msg: warn(self, tr('تعذر الأرشفة'), msg))
+        job.start(lambda: tidy_sessions.archive(sessions))
+
+    def _on_tidy_sessions(self) -> None:
+        """«Tidy sessions»: list what would be archived and why, archive it on a yes, one undo."""
+        import tidy_sessions
+
+        if not self._ensure_unlocked() or getattr(self, "_tidy_busy", False):
+            return
+        self._tidy_busy = True
+        names = {s.key: s.display_name for s in self._snapshots}
+        job = _Job(self)
+
+        def planned(items: list) -> None:
+            self._tidy_busy = False
+            job.deleteLater()
+            if not items:
+                notify(self, tr('الجلسات مرتبة'), tr('لا شيء يحتاج أرشفة الآن.'))
+                return
+            from collections import Counter
+
+            reasons = Counter(i.reason for i in items)
+            accounts = Counter(i.session.source_key for i in items)
+            lines = [tr('تُؤرشف {0} جلسة:', len(items))]
+            lines += [f"  ·  {tidy_sessions.reason_text(r)}: {reasons[r]}" for r in tidy_sessions.REASONS if reasons[r]]
+            lines.append(tr('من: {0}', "، ".join(f"{names.get(k, k)} ({n})" for k, n in accounts.most_common())))
+            sample = [f"«{_elide_text(i.session.title, 34)}»" for i in items[:6]]
+            lines.append("، ".join(sample) + (" " + tr('و{0} غيرها', len(items) - 6) if len(items) > 6 else ""))
+            lines.append(tr('أرشفة لا حذف: تبقى في «المؤرشفة» داخل Claude، و«تراجع» يرجعها كلها. '
+                            'المميّزة بنجمة والتي تعمل الآن والحساب الرئيسي لا تُلمس.'))
+            restarts = [names.get(k, k) for k in accounts if k != studio_core.MAIN_KEY
+                        and studio_core.find_profile_windows().get(k)]
+            if restarts:
+                lines.append(tr('تُعاد نافذة {0} مرة واحدة لتقرأ القائمة الجديدة.', "، ".join(restarts)))
+            box = build_brand_box(self, "question", tr('ترتيب الجلسات'), "\n".join(lines),
+                                  QMessageBox.StandardButton.NoButton)
+            go = box.addButton(tr('أرشف {0}', len(items)), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(go)
+            box.exec()
+            if box.clickedButton() is not go:
+                return
+            run = _Job(self)
+            run.done.connect(lambda res: (run.deleteLater(), self._tidy_done(res)))
+            run.failed.connect(lambda msg: warn(self, tr('تعذر الأرشفة'), msg))
+            run.start(lambda: tidy_sessions.run(items))
+
+        job.done.connect(planned)
+        job.failed.connect(lambda msg: (setattr(self, "_tidy_busy", False), warn(self, tr('تعذر الأرشفة'), msg)))
+        job.start(lambda: tidy_sessions.plan())
+
+    def _tidy_done(self, res: dict) -> None:
+        import tidy_sessions
+
+        names = {s.key: s.display_name for s in self._snapshots}
+        text = tr('أُرشفت {0} جلسة.', res["archived"])
+        if res.get("later"):
+            text += "\n" + tr('في {0} جلسة تعمل الآن: تختفي من قائمته عند إعادة تشغيل نافذته.',
+                              "، ".join(names.get(k, k) for k in res["later"]))
+        QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
+        if not res.get("batch"):
+            notify(self, tr('تمت الأرشفة'), text)
+            return
+        box = build_brand_box(self, "info", tr('تمت الأرشفة'), text, QMessageBox.StandardButton.NoButton)
+        undo = box.addButton(tr('تراجع'), QMessageBox.ButtonRole.ActionRole)
+        box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
+        box.exec()
+        if box.clickedButton() is undo:
+            job = _Job(self)
+            job.done.connect(lambda r: (job.deleteLater(), notify(self, tr('تم التراجع'),
+                                                                  tr('رجعت {0} جلسة إلى قوائمها.', r["restored"]))))
+            job.failed.connect(lambda msg: warn(self, tr('تعذر التراجع'), msg))
+            job.start(lambda b=res["batch"]: tidy_sessions.undo(b))
 
     def _add_activity_items(self, menu, items: list, by_key: dict, *, bold_first: bool = False) -> None:
         import studio_features
@@ -3625,28 +3975,8 @@ class StudioWindow(QMainWindow):
         note = menu.addAction(tr('ستنتقل عند انتهاء ردّها، كاملة كما هي') if busy
                               else tr('انقلها كاملة كما هي وأكمل عليها في:'))
         note.setEnabled(False)
-        targets = self._move_targets(snap.key)
-        best = studio_core.pick_best_account(targets)
-        for target in targets:
-            pct = {lbl: float(p) for lbl, p, _ in target.rows}
-            worst, lbl, reset = studio_core.account_bottleneck(target)
-            usage = "  ·  ".join(f"{w} {pct[w]:.0f}%" if w in pct else f"{w} —" for w in ("5h", "7d"))
-            label = f"{target.display_name}    {usage}"
-            full = worst >= 95
-            if full:
-                label += "  ·  " + tr('ممتلئ، يتجدد {0}', studio_widgets.humanize_reset_ar(reset) if reset
-                                      else tr('قريباً'))
-            act = menu.addAction(_account_icon(target, glass.MENU_ICON), label)
-            act.setEnabled(not full)
-            if best is not None and target.key == best.key:
-                font = act.font()
-                font.setBold(True)
-                act.setFont(font)
-                act.setToolTip(tr('الأنسب الآن: فيه أكبر رصيد متاح'))
-            act.triggered.connect(lambda _=False, s=sess, k=target.key: self._run_autopilot(s, k, ("same", None, None)))
-        if not targets:
-            none = menu.addAction(tr('لا يوجد حساب آخر جاهز للنقل'))
-            none.setEnabled(False)
+        self._add_target_actions(menu, snap.key,
+                                 lambda k, s=sess: self._run_autopilot(s, k, ("same", None, None)))
         others = found[1:]
         menu.addSeparator()
         if others:

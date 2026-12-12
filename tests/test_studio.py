@@ -843,6 +843,33 @@ class StudioCoreTests(unittest.TestCase):
             win.show()
             win._unload_view()                                  # never while it is on screen
             self.assertIsNotNone(win._view)
+            # the history menu: each folder a submenu with every session in it, filled when it opens
+            import studio_features
+            from PySide6.QtCore import QPoint
+
+            def entry(c, ts, cwd):
+                return studio_core.CodeSessionEntry(source_key="Work", source_name="Work", account_uuid="", org_uuid="",
+                                                    filename="f", file_path=Path("f"), cli_session_id=c, title=f"T-{c}",
+                                                    cwd=cwd, last_activity="", sort_ts=ts)
+
+            sessions = [entry("a", 30, r"C:\code\shop"), entry("b", 20, r"C:\code\shop"), entry("c", 10, r"C:\code\site")]
+            folders = studio_features.recent_by_folder(sessions, {}, None)
+            import glass
+
+            with mock.patch.object(studio_core, "STUDIO_META_FILE", main_dir / "meta.json"),                     mock.patch.object(glass.GlassMenu, "popup"):                  # built, never put on screen
+                win._recent_activity_menu(studio_features.recent_activity(sessions, {}, 46), QPoint(0, 0), folders)
+                menu = win._activity_menu
+                subs = [a.menu() for a in menu.actions() if a.menu()]
+                shop = subs[0]
+                self.assertIn("shop", shop.title())
+                self.assertEqual([a.text() for a in shop.actions() if a.menu()], [])     # nothing built yet
+                shop.aboutToShow.emit()
+                titles = [a.text() for a in shop.actions() if a.menu()]
+                self.assertTrue(titles[0].startswith("T-a") and titles[1].startswith("T-b"), titles)
+                self.assertTrue(any(a.text() == i18n.tr('ثبّته في الأعلى') for a in shop.actions()))
+                win._activity_menu = None
+                menu.deleteLater()
+                app.processEvents()
             win.close()
             app.processEvents()
 
@@ -853,7 +880,7 @@ class StudioCoreTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1] / "app"
         missing = []
-        for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py", "move_all.py"):
+        for name in ("studio_ui.py", "studio_quick.py", "studio_widgets.py", "studio_core.py", "studio_dialogs.py", "studio_extras.py", "studio_features.py", "limit_watch.py", "updates.py", "warmup_dialog.py", "token_dialog.py", "move_all.py", "tidy_sessions.py"):
             tree = ast.parse((root / name).read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and node.args                         and isinstance(node.args[0], ast.Constant):

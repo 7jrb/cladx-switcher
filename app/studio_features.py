@@ -232,11 +232,13 @@ def _folder_key(cwd: str) -> str:
     return clean.casefold()
 
 
-def recent_by_folder(sessions, runs: dict, limit: int = RECENT_FOLDERS) -> list[tuple[str, str, list]]:
+def recent_by_folder(sessions, runs: dict, limit: int | None = RECENT_FOLDERS, *,
+                     include_loose: bool = False) -> list[tuple[str, str, list]]:
     """(folder name, folder path, [(session, state), ...]) per project folder, the folder worked in
     last first; in each, the newest session first. One conversation open in two accounts (moved,
     or the shared library) counts once: where it is answering, else where it is open, else the
-    newest copy, so a folder never shows the same work twice. Sessions with no folder are left out."""
+    newest copy, so a folder never shows the same work twice. Sessions with no folder are left out,
+    unless `include_loose` (then they are one group with name and path ""). `limit` None: all."""
     import ntpath
 
     def state(sess) -> str:
@@ -248,7 +250,9 @@ def recent_by_folder(sessions, runs: dict, limit: int = RECENT_FOLDERS) -> list[
 
     best: dict[str, tuple] = {}
     for sess in sessions:
-        if not sess.cli_session_id or getattr(sess, "is_archived", False) or not _folder_key(sess.cwd):
+        if not sess.cli_session_id or getattr(sess, "is_archived", False):
+            continue
+        if not include_loose and not _folder_key(sess.cwd):
             continue
         st = state(sess)
         rank = (st == "busy" and mine(sess, st), bool(st) and mine(sess, st), float(sess.sort_ts or 0))
@@ -260,14 +264,82 @@ def recent_by_folder(sessions, runs: dict, limit: int = RECENT_FOLDERS) -> list[
     for _rank, sess, st in best.values():
         key = _folder_key(sess.cwd)
         folders.setdefault(key, []).append((sess, st))
-        paths.setdefault(key, str(sess.cwd))
+        paths.setdefault(key, str(sess.cwd) if key else "")
     out = []
     for key, items in folders.items():
         items.sort(key=lambda pair: (pair[1] != "busy", -float(pair[0].sort_ts or 0)))
         path = paths[key]
-        out.append((ntpath.basename(ntpath.normpath(path)) or path, path, items))
+        out.append(((ntpath.basename(ntpath.normpath(path)) or path) if path else "", path, items))
     out.sort(key=lambda f: max(float(x.sort_ts or 0) for x, _ in f[2]), reverse=True)
-    return out[:limit]
+    return out if limit is None else out[:limit]
+
+
+# --- the history menu, as the owner sets it up ----------------------------------------------------- #
+HISTORY_PREF = "history_menu"
+HISTORY_DEFAULTS = {"folders": 8, "per_folder": 8, "sort": "recent", "loose": False,
+                    "pinned": [], "hidden": [], "tidy_keep": 5}
+HISTORY_FOLDER_CHOICES = (5, 8, 12, 0)          # 0: every folder
+HISTORY_PER_FOLDER_CHOICES = (5, 8, 15, 0)      # 0: every session
+TIDY_KEEP_CHOICES = (3, 5, 10)
+
+
+def history_prefs() -> dict:
+    """The history menu's settings: how many folders and sessions it lists, their order, the folders
+    pinned to the top and the ones hidden, and how many sessions a tidy keeps in each project."""
+    saved = studio_core.get_studio_pref(HISTORY_PREF, {}) or {}
+    out = dict(HISTORY_DEFAULTS)
+    if isinstance(saved, dict):
+        for k, default in HISTORY_DEFAULTS.items():
+            v = saved.get(k, default)
+            if isinstance(default, list):
+                out[k] = [str(x) for x in v] if isinstance(v, list) else []
+            elif isinstance(default, bool):
+                out[k] = bool(v)
+            elif isinstance(default, int):
+                out[k] = int(v) if isinstance(v, (int, float)) and v >= 0 else default
+            else:
+                out[k] = v if v in ("recent", "name") else default
+    return out
+
+
+def set_history_pref(name: str, value) -> None:
+    prefs = history_prefs()
+    prefs[name] = value
+    studio_core.set_studio_pref(HISTORY_PREF, prefs)
+
+
+def folder_key(path: str) -> str:
+    """The key a folder is pinned or hidden by ("" for sessions with no folder)."""
+    return _folder_key(path)
+
+
+def toggle_folder(which: str, path: str) -> bool:
+    """Pin or unpin (which="pinned"), or hide or show again (which="hidden"), one folder. True when
+    the folder is in that list afterwards."""
+    key = folder_key(path)
+    items = [k for k in history_prefs()[which] if k != key]
+    now_in = len(items) == len(history_prefs()[which])
+    if now_in:
+        items.append(key)
+    set_history_pref(which, items)
+    return now_in
+
+
+def arrange_folders(folders: list, prefs: dict | None = None) -> tuple[list, list]:
+    """(shown, hidden) folders of recent_by_folder for the history menu: hidden ones apart, pinned
+    first in the order they were pinned, the rest by last use or by name, at most prefs["folders"]
+    besides the pinned ones (0: all)."""
+    prefs = prefs or history_prefs()
+    hidden_keys, pinned_keys = set(prefs["hidden"]), list(prefs["pinned"])
+    hidden = [f for f in folders if folder_key(f[1]) in hidden_keys]
+    rest = [f for f in folders if folder_key(f[1]) not in hidden_keys]
+    pinned = sorted((f for f in rest if folder_key(f[1]) in pinned_keys), key=lambda f: pinned_keys.index(folder_key(f[1])))
+    others = [f for f in rest if folder_key(f[1]) not in pinned_keys]
+    if prefs["sort"] == "name":
+        others.sort(key=lambda f: (not f[0], f[0].casefold()))
+    if prefs["folders"]:
+        others = others[:prefs["folders"]]
+    return pinned + others, hidden
 
 
 def since_text(ts: float, now: float | None = None) -> str:
