@@ -2,7 +2,7 @@
 
 > Cladx Switcher is a free, open-source (GPL-3.0) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
 
-It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server (a cleaned error report reaches the developer only on the user's click, or automatically after the user switches automatic error reports on; off by default), sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.18 (12 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+It is an independent project, not affiliated with Anthropic. Everything runs locally: no telemetry, no server (a cleaned error report reaches the developer only on the user's click, or automatically after the user switches automatic error reports on; off by default), sign-in data is never logged or exported. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.19 (12 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
 
 ## What it does
 
@@ -104,16 +104,16 @@ Tokens per account and in total, for today, 7 days, 30 days or all time, with wh
 
 At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.
 
-**New in 1.0.18:** the app closes an account's Claude the way Windows does when it signs out, so Claude saves its cookies and quits by itself instead of being forced; a window that restarts after a move is back in under a second (it took about 15).
+**New in 1.0.19:** uninstalling really removes the program (it used to leave its files, about 140 MB, behind) and only ever deletes the app's own files, never other files in its folder · keeping your accounts on uninstall keeps the Codex ones too · an update no longer stops halfway when a cladx status line holds a file · a scheduled warm-up still runs after the app's folder moved · shared session copies no longer carry another account's MCP servers or connectors.
 
-**In 1.0.17:** one default move everywhere: the move button on each window and the history menu now move the way you set (the same session in full, unless you chose a summary) · a move started while another is running waits its turn instead of being dropped · **Autopilot** (off, asks me, automatic) and **Move settings…** are in the tray, tools, history, window-button and account menus.
+**In 1.0.18:** the app closes an account's Claude the way Windows does when it signs out, so Claude saves its cookies and quits by itself instead of being forced; a window that restarts after a move is back in under a second (it took about 15).
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.18.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.19.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

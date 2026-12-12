@@ -2033,6 +2033,7 @@ class StudioWindow(QMainWindow):
         QTimer.singleShot(900, self._maybe_welcome)
         self._ask_reports_on_show = False
         QTimer.singleShot(4000, self._check_reports)     # after the welcome guide, off the first paint
+        QTimer.singleShot(15_000, self._ensure_warmup_task)
         import studio_features
 
         self._locked = studio_features.pin_enabled()
@@ -3558,6 +3559,23 @@ class StudioWindow(QMainWindow):
                 self._ask_reports([])
             else:
                 self._ask_reports_on_show = True             # started in the tray: ask when it opens
+
+    def _ensure_warmup_task(self) -> None:
+        """A scheduled warm-up whose Windows task points at a copy of the app that moved is mended,
+        off the UI thread (schtasks)."""
+        def work() -> None:
+            try:
+                import warmup
+
+                fixed = warmup.ensure_task()
+                if fixed in ("created", "fixed"):
+                    import crash_log
+
+                    crash_log.note(f"warm-up task {fixed}: it now runs this copy of the app")
+            except Exception as exc:  # noqa: BLE001 - the next start tries again
+                _report_error(exc, "warm-up task check")
+
+        threading.Thread(target=work, name="warmup-task", daemon=True).start()
 
     def _ask_reports(self, crashes: list) -> None:
         import auto_report

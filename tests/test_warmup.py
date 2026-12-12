@@ -277,6 +277,36 @@ class ScheduleTests(_Case):
         with self.assertRaises(ValueError):
             warmup.task_xml(self._settings(days=[]))
 
+    def test_a_task_that_runs_another_copy_is_mended_at_start(self):
+        program, args, _ = warmup.cladx_launch()
+        want = " ".join(p for p in (args, "warmup now --scheduled") if p)
+        for registered, outcome in ((None, "created"), (("D:\old place\cladx.exe", want), "fixed"),
+                                    ((program.upper(), want), "ok")):
+            with self.subTest(registered=registered):
+                calls = []
+
+                def fake(cmd, **kw):
+                    calls.append(list(cmd))
+                    if "/Query" in cmd:
+                        if registered is None:
+                            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="not found")
+                        xml = (f"<Task><Actions><Exec><Command>{registered[0]}</Command>"
+                               f"<Arguments>{registered[1]}</Arguments></Exec></Actions></Task>")
+                        return subprocess.CompletedProcess(cmd, 0, stdout=xml, stderr="")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+                warmup.save_settings(self._settings(mode="schedule"))
+                self.assertEqual(warmup.ensure_task(runner=fake), outcome)
+                self.assertEqual(any("/Create" in c for c in calls), outcome != "ok")
+
+    def test_no_schedule_no_task_work(self):
+        calls = []
+        warmup.save_settings(self._settings(enabled=False))
+        self.assertEqual(warmup.ensure_task(runner=lambda cmd, **kw: calls.append(cmd)), "off")
+        warmup.save_settings(self._settings(mode="auto"))
+        self.assertEqual(warmup.ensure_task(runner=lambda cmd, **kw: calls.append(cmd)), "off")
+        self.assertEqual(calls, [])
+
     def test_create_remove_and_status_use_schtasks(self):
         calls: list = []
 

@@ -42,6 +42,10 @@ IN_USE_SECONDS = 120
 COMPACT_SUFFIX = " (خفيف)"     # the title studio_core gives a compact relay (same test as list_code_sessions)
 # fields that belong to the account that holds the copy, never overwritten by a refresh
 _LOCAL_FIELDS = ("isArchived", "archiveSetAtMs", "lastFocusedAt")
+# fields tied to the account the entry was made in (its remote MCP servers and connectors, its bridge
+# session): a copy in another account never carries them, the way a move leaves them out too
+# (studio_core.prewrite_entry); each account keeps its own on a refresh
+_ACCOUNT_FIELDS = tuple(studio_core._STALE_ENTRY_KEYS)
 
 
 def enabled() -> bool:
@@ -205,6 +209,8 @@ def sync(snapshots: list[studio_core.AccountSnapshot] | None = None, *, now: flo
                 data = dict(newest.data)
                 data["isArchived"] = False
                 data.pop("archiveSetAtMs", None)
+                for k in _ACCOUNT_FIELDS:
+                    data.pop(k, None)
                 _write(dest, data)
                 newly_given.setdefault(snap.key, set()).add(filename)
                 result.added.append((title, snap.display_name))
@@ -213,7 +219,7 @@ def sync(snapshots: list[studio_core.AccountSnapshot] | None = None, *, now: flo
             if c is newest or c.key == studio_core.MAIN_KEY or c.running or c.activity >= newest.activity:
                 continue
             data = dict(newest.data)
-            for k in _LOCAL_FIELDS:
+            for k in _LOCAL_FIELDS + _ACCOUNT_FIELDS:
                 if k in c.data:
                     data[k] = c.data[k]
                 else:

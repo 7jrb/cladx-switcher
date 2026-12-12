@@ -905,6 +905,37 @@ def remove_task(*, runner=subprocess.run) -> bool:
     return True
 
 
+def task_command(*, runner=subprocess.run) -> tuple[str, str] | None:
+    """(program, arguments) the registered task runs, or None when there is no task."""
+    import html
+
+    proc = _schtasks("/Query", "/TN", TASK_NAME, "/XML", runner=runner)
+    if proc.returncode != 0:
+        return None
+    text = proc.stdout or ""
+    cmd = re.search(r"<Command>(.*?)</Command>", text, re.S)
+    args = re.search(r"<Arguments>(.*?)</Arguments>", text, re.S)
+    return (html.unescape(cmd.group(1)).strip() if cmd else "",
+            html.unescape(args.group(1)).strip() if args else "")
+
+
+def ensure_task(*, runner=subprocess.run) -> str:
+    """With a schedule switched on, make sure Windows' task exists and runs this copy of the app:
+    a folder moved, or a portable copy swapped for the installed one, left a task that started a
+    program no longer there, and the warm-up stopped without a word. Returns "off", "ok", "created"
+    or "fixed"."""
+    settings = load_settings()
+    if not (settings["enabled"] and settings["mode"] == "schedule" and settings["days"]):
+        return "off"
+    program, args, _folder = cladx_launch()
+    want = " ".join(p for p in (args, "warmup now --scheduled") if p)
+    have = task_command(runner=runner)
+    if have is not None and os.path.normcase(have[0]) == os.path.normcase(program) and have[1] == want:
+        return "ok"
+    create_task(settings, runner=runner)
+    return "created" if have is None else "fixed"
+
+
 def task_exists(*, runner=subprocess.run) -> bool:
     return _schtasks("/Query", "/TN", TASK_NAME, runner=runner).returncode == 0
 

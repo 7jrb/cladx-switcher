@@ -138,5 +138,74 @@ class KnownFolderTests(unittest.TestCase):
         self.assertTrue(install_core._known_folder("5CD7AEE2-2219-4A67-B85D-6C9CE15660CB").is_absolute())
 
 
+class SafeUninstallTests(unittest.TestCase):
+    """Uninstall removes the app's own items by name and nothing else that lives in its folder."""
+
+    def _folder(self, name: str = "Cladx Switcher") -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / name
+        root.mkdir()
+        for d in ("_internal", "data", "ClaudeProfiles", "CodexProfiles"):
+            (root / d).mkdir()
+            (root / d / "x.bin").write_bytes(b"1")
+        for f in ("CladxSwitcher.exe", "cladx.exe", "LICENSE", "NOTICE.md"):
+            (root / f).write_bytes(b"1")
+        return root
+
+    def _uninstall(self, root: Path, keep: bool) -> list[str]:
+        return install_core.uninstall(root, keep_accounts=keep, shortcuts_dir=root.parent / "sc",
+                                      desktop=root.parent / "dk", unregister=False)
+
+    def test_other_files_in_the_folder_are_never_touched(self):
+        root = self._folder("Downloads")
+        (root / "my photo.jpg").write_bytes(b"precious")
+        (root / "Projects").mkdir()
+        self._uninstall(root, keep=False)
+        self.assertEqual(sorted(p.name for p in root.iterdir()), ["Projects", "my photo.jpg"])
+
+    def test_keeping_the_accounts_keeps_the_codex_ones_too(self):
+        root = self._folder()
+        self._uninstall(root, keep=True)
+        self.assertEqual(sorted(p.name for p in root.iterdir()), ["ClaudeProfiles", "CodexProfiles", "data"])
+
+    def test_the_delete_after_exit_really_deletes_through_cmd(self):
+        import subprocess
+
+        for name, keep, extra, want in (("Cladx Switcher", True, False, ["ClaudeProfiles", "CodexProfiles", "data"]),
+                                        ("Folder 'with' & (odd) name", False, False, None),
+                                        ("Shared", False, True, ["mine.txt"])):
+            with self.subTest(name=name, keep=keep):
+                root = self._folder(name)
+                if extra:
+                    (root / "mine.txt").write_text("x", encoding="utf-8")
+                cmd = install_core.removal_command(root, keep).replace("ping 127.0.0.1 -n 3 >nul & ", "")
+                subprocess.run(install_core.cmd_line(cmd), capture_output=True, timeout=30)
+                if want is None:
+                    self.assertFalse(root.exists())                    # empty after: the folder goes too
+                else:
+                    self.assertEqual(sorted(p.name for p in root.iterdir()), want)
+
+    def test_a_file_in_use_for_a_moment_is_retried_not_left_half_updated(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        pkg = Path(tmp.name) / "p.zip"
+        with zipfile.ZipFile(pkg, "w") as zf:
+            zf.writestr("CladxSwitcher/cladx.exe", b"new")
+        dest = Path(tmp.name) / "cladx.exe"
+        real_open = open
+        refusals = [PermissionError(13, "in use")] * 2
+
+        def flaky_open(path, mode="r", *a, **k):
+            if str(path) == str(dest) and "w" in mode and refusals:
+                raise refusals.pop()
+            return real_open(path, mode, *a, **k)
+
+        with zipfile.ZipFile(pkg) as zf, mock.patch("builtins.open", flaky_open),                 mock.patch.object(install_core, "close_running") as close:
+            install_core._copy_member(zf, zf.getinfo("CladxSwitcher/cladx.exe"), dest, Path(tmp.name), pause=0)
+        self.assertEqual(dest.read_bytes(), b"new")
+        self.assertEqual(close.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

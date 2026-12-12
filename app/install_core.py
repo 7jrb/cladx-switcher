@@ -36,7 +36,11 @@ PUBLISHER = "Tevad"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CladxSwitcher"
 RUN_KEY, RUN_VALUE = r"Software\Microsoft\Windows\CurrentVersion\Run", "CladxSwitcher"
 WARMUP_TASK = "CladxSwitcher-Warmup"
-KEEP = ("data", "ClaudeProfiles")             # the user's settings and accounts: never replaced
+KEEP = ("data", "ClaudeProfiles", "CodexProfiles")   # the user's settings and accounts: never replaced
+# Everything the release package puts in the install folder. Uninstall removes these by name (and
+# KEEP too when the owner asks), never "whatever is in the folder": a portable copy run from a
+# shared folder, or a silent install with --dir, must not take the folder's other files with it.
+APP_ITEMS = ("_internal", APP_EXE, CLI_EXE, "LICENSE", "NOTICE.md")
 NO_WINDOW = 0x08000000
 
 Progress = Callable[[float, str], None]
@@ -219,8 +223,7 @@ def install(plan: Plan, progress: Progress = lambda f, s: None) -> Path:
         for info, rel in members:
             dest = target / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
-            with zf.open(info) as src, open(dest, "wb") as dst:
-                shutil.copyfileobj(src, dst, 1 << 20)
+            _copy_member(zf, info, dest, target)
             done += info.file_size
             fraction = 0.08 + 0.80 * done / total
             if fraction - shown >= 0.005 or done >= total:    # not once per file: thousands of repaints
@@ -242,6 +245,27 @@ def install(plan: Plan, progress: Progress = lambda f, s: None) -> Path:
         register(target, plan.version, total)
     progress(1.0, "Done")
     return exe
+
+
+COPY_TRIES = 12                  # a file in use for a moment (cladx.exe run by a Claude Code status line)
+
+
+def _copy_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, dest: Path, target: Path,
+                 *, tries: int = COPY_TRIES, pause: float = 0.5) -> None:
+    """Write one file of the package. A file Windows holds open for a moment (the status line runs
+    cladx.exe every few seconds) is retried, closing the copies started meanwhile, instead of
+    stopping the update halfway with the old version already gone."""
+    for attempt in range(tries):
+        try:
+            with zf.open(info) as src, open(dest, "wb") as dst:
+                shutil.copyfileobj(src, dst, 1 << 20)
+            return
+        except PermissionError:
+            if attempt == tries - 1:
+                raise RuntimeError(f"A file of the app is in use and could not be replaced: {dest.name}. "
+                                   "Close Cladx Switcher and any terminal running cladx, then try again.")
+            close_running(target, wait=2.0)
+            time.sleep(pause)
 
 
 def register(target: Path, version: str, size_bytes: int) -> None:
@@ -318,24 +342,43 @@ def uninstall(target: Path, *, keep_accounts: bool, shortcuts_dir: Path | None =
         except OSError:
             pass
 
-    for child in list(target.iterdir()) if target.is_dir() else []:
-        if keep_accounts and child.name in KEEP:
+    names = APP_ITEMS if keep_accounts else APP_ITEMS + KEEP
+    for name in names:
+        child = target / name
+        if not (child.exists() or child.is_symlink()):
             continue
         try:
-            shutil.rmtree(child) if child.is_dir() else child.unlink()
+            shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
         except OSError:
             left.append(str(child))
     return left
 
 
+def removal_command(target: Path, keep_accounts: bool) -> str:
+    """The cmd line that, after this process exits, deletes what was still in use: the app's own
+    items by name (and the accounts when not kept), then the folder itself only if that left it
+    empty (rd without /s), so nothing else that lives there is ever touched."""
+    folders = ["_internal"] + ([] if keep_accounts else list(KEEP))
+    files = [n for n in APP_ITEMS if n != "_internal"]
+    steps = ["ping 127.0.0.1 -n 3 >nul"]
+    steps += [f'rd /s /q "{target / name}" 2>nul' for name in folders]
+    steps.append("del /f /q " + " ".join(f'"{target / name}"' for name in files) + " 2>nul")
+    steps.append(f'rd "{target}" 2>nul')
+    return " & ".join(steps)
+
+
+def cmd_line(command: str) -> str:
+    """The whole process command line for `cmd` running `command` as written. Handed to Popen as a
+    list, Python escaped every quote in it as \\" (C rules), which cmd does not read: each path broke at
+    its first space and nothing was deleted, so an uninstalled app left CladxSwitcher.exe, cladx.exe
+    and _internal (about 140 MB) behind. /s makes cmd take everything between the outer quotes."""
+    return f'cmd.exe /d /s /c "{command}"'
+
+
 def schedule_folder_removal(target: Path, keep_accounts: bool) -> None:
     """After this process exits, delete what was still in use (the running .exe and _internal)."""
-    internal, app, cli = target / "_internal", target / APP_EXE, target / CLI_EXE
-    if keep_accounts:
-        cmd = f'ping 127.0.0.1 -n 3 >nul & rd /s /q "{internal}" & del /f /q "{app}" "{cli}"'
-    else:
-        cmd = f'ping 127.0.0.1 -n 3 >nul & rd /s /q "{target}"'
-    subprocess.Popen(["cmd", "/c", cmd], creationflags=NO_WINDOW | 0x00000008, close_fds=True)
+    subprocess.Popen(cmd_line(removal_command(target, keep_accounts)),
+                     creationflags=NO_WINDOW | 0x00000008, close_fds=True)
 
 
 def payload_path() -> Path:

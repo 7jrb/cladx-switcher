@@ -132,6 +132,23 @@ class SharedSessionsTests(unittest.TestCase):
         self.assertTrue(now_a["isArchived"], "the account's own archive choice is kept")
         self.assertEqual(res.refreshed, [("Fix bug, part 2", "PRO")])
 
+    def test_a_copy_never_carries_the_other_accounts_connectors_or_bridge(self) -> None:
+        self._session("A", "s1", remoteMcpServersConfig=[{"name": "A's drive"}], connectorKeyHolders=["a"],
+                      bridgeSessionId="bridge-A", model="claude-opus-5-5")
+        shared_sessions.sync()
+        copy = json.loads((self._dir("B") / "local_s1.json").read_text(encoding="utf-8"))
+        for k in ("remoteMcpServersConfig", "connectorKeyHolders", "bridgeSessionId"):
+            self.assertNotIn(k, copy)
+        self.assertEqual(copy["model"], "claude-opus-5-5")                # the session itself goes along
+        # B goes on with it and has its own connectors; a refresh of A's copy keeps A's
+        mine = json.loads((self._dir("B") / "local_s1.json").read_text(encoding="utf-8"))
+        mine.update({"lastActivityAt": T0 + 60_000, "remoteMcpServersConfig": [{"name": "B's drive"}]})
+        (self._dir("B") / "local_s1.json").write_text(json.dumps(mine), encoding="utf-8")
+        shared_sessions.sync()
+        a_copy = json.loads((self._dir("A") / "local_s1.json").read_text(encoding="utf-8"))
+        self.assertEqual(a_copy["remoteMcpServersConfig"], [{"name": "A's drive"}])
+        self.assertEqual(a_copy["bridgeSessionId"], "bridge-A")
+
     def test_session_in_use_is_not_spread_until_it_stops(self) -> None:
         self._session("A", "s1", jsonl_age=5)
         self.assertEqual(shared_sessions.sync().added, [])
