@@ -800,5 +800,18 @@
   "Cosmic (blue and fuchsia)": "Kosmos (Blau und Fuchsia)",
   "Aurora (green and violet)": "Polarlicht (Grün und Violett)",
   "Flame (red and gold)": "Flamme (Rot und Gold)",
-  "Candy (pink and cyan)": "Bonbon (Rosa und Cyan)"
+  "Candy (pink and cyan)": "Bonbon (Rosa und Cyan)",
+  "Off": "Aus",
+  "Asks me": "Fragt mich",
+  "Automatic": "Automatisch",
+  "Autopilot: {0}": "Autopilot: {0}",
+  "Default move: {0}": "Standard-Verschiebung: {0}",
+  "Move settings…": "Verschiebe-Einstellungen…",
+  "Its summary moves ({0}) and goes on in:": "Ihre Zusammenfassung zieht um ({0}) und geht weiter in:",
+  "Off: do nothing when a session stops": "Aus: nichts tun, wenn eine Sitzung stoppt",
+  "Asks me: a small window when a session stops at its limit": "Fragt mich: ein kleines Fenster, wenn eine Sitzung am Limit stoppt",
+  "Automatic: moves it to the best account after a countdown": "Automatisch: nach einem Countdown zum besten Konto verschieben",
+  "Next move in line": "Nächste Verschiebung in der Reihe",
+  "“{0}” moves once the current move is done.": "„{0}“ wird verschoben, sobald die laufende Verschiebung fertig ist.",
+  "The session did not reach {0}. Try from “Move sessions…”.": "Die Sitzung ist nicht in {0} angekommen. Versuch es über „Sitzungen verschieben…“."
 }

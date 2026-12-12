@@ -800,5 +800,18 @@
   "Cosmic (blue and fuchsia)": "コズミック（ブルーとフューシャ）",
   "Aurora (green and violet)": "オーロラ（グリーンとバイオレット）",
   "Flame (red and gold)": "フレイム（レッドとゴールド）",
-  "Candy (pink and cyan)": "キャンディ（ピンクとシアン）"
+  "Candy (pink and cyan)": "キャンディ（ピンクとシアン）",
+  "Off": "オフ",
+  "Asks me": "確認する",
+  "Automatic": "自動",
+  "Autopilot: {0}": "自動操縦：{0}",
+  "Default move: {0}": "既定の移動：{0}",
+  "Move settings…": "移動の設定…",
+  "Its summary moves ({0}) and goes on in:": "要約を移動（{0}）して続ける先：",
+  "Off: do nothing when a session stops": "オフ：セッションが止まっても何もしない",
+  "Asks me: a small window when a session stops at its limit": "確認する：上限で止まったときに小さなウィンドウを表示",
+  "Automatic: moves it to the best account after a countdown": "自動：カウントダウン後に最適なアカウントへ移動",
+  "Next move in line": "次の移動を待機中",
+  "“{0}” moves once the current move is done.": "「{0}」は現在の移動が終わると移動します。",
+  "The session did not reach {0}. Try from “Move sessions…”.": "セッションは {0} に届きませんでした。「セッションを移動…」から試してください。"
 }

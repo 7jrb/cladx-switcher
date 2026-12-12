@@ -800,5 +800,18 @@
   "Cosmic (blue and fuchsia)": "Космос (синий и фуксия)",
   "Aurora (green and violet)": "Сияние (зелёный и фиолетовый)",
   "Flame (red and gold)": "Пламя (красный и золотой)",
-  "Candy (pink and cyan)": "Конфета (розовый и голубой)"
+  "Candy (pink and cyan)": "Конфета (розовый и голубой)",
+  "Off": "Выключен",
+  "Asks me": "Спрашивает",
+  "Automatic": "Автоматически",
+  "Autopilot: {0}": "Автопилот: {0}",
+  "Default move: {0}": "Перенос по умолчанию: {0}",
+  "Move settings…": "Настройки переноса…",
+  "Its summary moves ({0}) and goes on in:": "Переносится её сводка ({0}) и продолжается в:",
+  "Off: do nothing when a session stops": "Выключен: ничего не делать, когда сессия остановилась",
+  "Asks me: a small window when a session stops at its limit": "Спрашивает: маленькое окно, когда сессия упёрлась в лимит",
+  "Automatic: moves it to the best account after a countdown": "Автоматически: переносит в лучший аккаунт после отсчёта",
+  "Next move in line": "Следующий перенос в очереди",
+  "“{0}” moves once the current move is done.": "«{0}» перенесётся, когда закончится текущий перенос.",
+  "The session did not reach {0}. Try from “Move sessions…”.": "Сессия не попала в {0}. Попробуйте через «Перенести сессии…»."
 }

@@ -111,7 +111,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
     """Every preference in one place, in tabs. Changes apply at once; there is nothing to save."""
     GLASS_ICON = "settings"
 
-    def __init__(self, win, parent: QWidget | None = None, *, about: bool = False):
+    def __init__(self, win, parent: QWidget | None = None, *, about: bool = False, open_page: str = ""):
         super().__init__(parent or win)
         import studio_features as feats
 
@@ -281,8 +281,7 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         self.relay_mode = QComboBox()
         for label, data in studio_ui.relay_modes():
             self.relay_mode.addItem(label, data)
-        saved = studio_core.get_studio_pref("relay_mode", 0)
-        self.relay_mode.setCurrentIndex(saved if isinstance(saved, int) and 0 <= saved < self.relay_mode.count() else 0)
+        self.relay_mode.setCurrentIndex(studio_ui.saved_relay_index())
         self.relay_mode.currentIndexChanged.connect(lambda i: studio_core.set_studio_pref("relay_mode", int(i)))
         self.relay_mode.setToolTip(tr('يسري على نافذة النقل والطيار الآلي وبطاقة الإشعار والسحب إلى بطاقة. '
                                       'الجلسة نفسها كاملة تنتظر حتى تنتهي الجلسة من ردّها إن كانت تعمل.'))
@@ -426,9 +425,10 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         grid.setRowStretch(row, 1)
 
         self._build_about()
-        if about:                                  # no slide-in: the window is not on screen yet
+        start = self.tabs.count() - 1 if about else getattr(self, "_pages", {}).get(open_page, -1)
+        if start >= 0:                             # no slide-in: the window is not on screen yet
             self.tabs.blockSignals(True)
-            self.tabs.setCurrentIndex(self.tabs.count() - 1)
+            self.tabs.setCurrentIndex(start)
             self.tabs.blockSignals(False)
             self._tab_fx._last = self.tabs.currentIndex()
 
@@ -539,6 +539,8 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
 
         scroll = glass.FitScroll(page)                   # a tall tab scrolls on a small screen
         index = self.tabs.addTab(scroll, title.replace("&", "&&"))     # '&' would become a shortcut mark
+        if icon:
+            self.__dict__.setdefault("_pages", {})[icon] = index          # opened straight on it by name
         if icon:                                         # its glass heading icon: quiet, full on the open tab
             self.tabs.setTabIcon(index, glass.heading_icon(icon, 22))
             self.tabs.setIconSize(QSize(22, 22))

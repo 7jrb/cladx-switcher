@@ -36,8 +36,8 @@ class SavedModeTest(unittest.TestCase):
         same = next(i for i, (_, data) in enumerate(studio_ui.relay_modes()) if data[0] == "same")
         with mock.patch.object(studio_core, "get_studio_pref", return_value=same):
             self.assertEqual(studio_ui.saved_relay_mode()[0], "same")
-        with mock.patch.object(studio_core, "get_studio_pref", return_value=99):     # unknown: the first
-            self.assertEqual(studio_ui.saved_relay_mode(), studio_ui.relay_modes()[0][1])
+        with mock.patch.object(studio_core, "get_studio_pref", return_value=99):     # unknown: in full
+            self.assertEqual(studio_ui.saved_relay_mode(), ("same", None, None))
 
 
 class WaitForTheAnswerTest(unittest.TestCase):

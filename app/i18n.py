@@ -1179,3 +1179,19 @@ EN.update({    # the six newer account themes
     'مستخدم في: {0}': 'In use: {0}',
     'الثيم الحالي': 'Current theme',
 })
+
+EN.update({    # the default move, the move queue and the autopilot menu
+    'مطفأ': 'Off',
+    'يسألني': 'Asks me',
+    'تلقائي': 'Automatic',
+    'الطيار الآلي: {0}': 'Autopilot: {0}',
+    'النقل الافتراضي: {0}': 'Default move: {0}',
+    'إعدادات النقل…': 'Move settings…',
+    'يُنقل ملخصها ({0}) وتكمل في:': 'Its summary moves ({0}) and goes on in:',
+    'مطفأ: لا تفعل شيئاً حين تتوقف جلسة': 'Off: do nothing when a session stops',
+    'يسألني: نافذة صغيرة حين تتوقف جلسة عند الحد': 'Asks me: a small window when a session stops at its limit',
+    'تلقائي: ينقلها للحساب الأنسب بعد عدّ تنازلي': 'Automatic: moves it to the best account after a countdown',
+    'النقل التالي في الدور': 'Next move in line',
+    '«{0}» تنتقل حين ينتهي النقل الجاري.': '“{0}” moves once the current move is done.',
+    'لم تصل الجلسة إلى {0}. جرّب من «نقل الجلسات…».': 'The session did not reach {0}. Try from “Move sessions…”.',
+})

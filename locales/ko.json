@@ -800,5 +800,18 @@
   "Cosmic (blue and fuchsia)": "코스믹 (파랑과 자홍)",
   "Aurora (green and violet)": "오로라 (초록과 보라)",
   "Flame (red and gold)": "불꽃 (빨강과 금색)",
-  "Candy (pink and cyan)": "캔디 (분홍과 청록)"
+  "Candy (pink and cyan)": "캔디 (분홍과 청록)",
+  "Off": "꺼짐",
+  "Asks me": "물어봄",
+  "Automatic": "자동",
+  "Autopilot: {0}": "자동 조종: {0}",
+  "Default move: {0}": "기본 이동: {0}",
+  "Move settings…": "이동 설정…",
+  "Its summary moves ({0}) and goes on in:": "요약을 옮겨({0}) 이어갈 곳:",
+  "Off: do nothing when a session stops": "꺼짐: 세션이 멈춰도 아무것도 하지 않음",
+  "Asks me: a small window when a session stops at its limit": "물어봄: 세션이 한도에서 멈추면 작은 창 표시",
+  "Automatic: moves it to the best account after a countdown": "자동: 카운트다운 후 가장 알맞은 계정으로 이동",
+  "Next move in line": "다음 이동 대기 중",
+  "“{0}” moves once the current move is done.": "“{0}”은(는) 현재 이동이 끝나면 옮겨집니다.",
+  "The session did not reach {0}. Try from “Move sessions…”.": "세션이 {0}에 도착하지 않았습니다. “세션 이동…”에서 다시 시도하세요."
 }

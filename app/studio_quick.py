@@ -741,6 +741,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         self._add(m, "layers", "#E9DFD2", tr('استهلاك التوكنز'), self._on_open_tokens, art="tokens")
         self._add(m, "search", "#E9DFD2", tr('البحث في المحادثات'), self._on_open_search, art="search")
         self._add(m, "sparkle", "#E9DFD2", tr('ترتيب الجلسات…'), self._on_tidy_sessions)
+        self.add_move_settings_menu(m)
         self._add(m, "relay", "#E9DFD2", tr('مزامنة الإعداد بين الحسابات'), self._on_open_sync, art="sync")
         self._add(m, "clock", "#E9DFD2", tr('التسخين المجدول'), self._on_open_warmup, art="warmup")
         self._add_work_modes_menu(m)
@@ -758,6 +759,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         m.header(snap.display_name, _state_text(snap), snap.color_hex)
         self._add(m, "relay", "#D8B98A", tr('نقل جلسة إلى هذا الحساب'), lambda: self._on_open_relay(key), art="relay")
         self.add_move_all_menu(m, key)                  # every session of this account, to another one
+        m.addAction(svg_icons.svg_icon("sliders", "#E9DFD2", 14), tr('إعدادات النقل…'), self._on_open_move_settings)
         m.addSeparator()
         self._add(m, "tag", "#E9DFD2", tr('تغيير الاسم المختصر'), lambda: self._on_change_alias(key), art="tag")
         self._add(m, "rename", "#E9DFD2", tr('ملاحظة على الحساب'), lambda: self._on_change_note(key), art="note")

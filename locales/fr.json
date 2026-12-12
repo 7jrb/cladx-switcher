@@ -800,5 +800,18 @@
   "Cosmic (blue and fuchsia)": "Cosmique (bleu et fuchsia)",
   "Aurora (green and violet)": "Aurore (vert et violet)",
   "Flame (red and gold)": "Flamme (rouge et or)",
-  "Candy (pink and cyan)": "Bonbon (rose et cyan)"
+  "Candy (pink and cyan)": "Bonbon (rose et cyan)",
+  "Off": "Désactivé",
+  "Asks me": "Me demande",
+  "Automatic": "Automatique",
+  "Autopilot: {0}": "Pilote automatique : {0}",
+  "Default move: {0}": "Déplacement par défaut : {0}",
+  "Move settings…": "Réglages de déplacement…",
+  "Its summary moves ({0}) and goes on in:": "Son résumé est déplacé ({0}) et continue dans :",
+  "Off: do nothing when a session stops": "Désactivé : ne rien faire quand une session s'arrête",
+  "Asks me: a small window when a session stops at its limit": "Me demande : une petite fenêtre quand une session s'arrête à sa limite",
+  "Automatic: moves it to the best account after a countdown": "Automatique : la déplace vers le meilleur compte après un compte à rebours",
+  "Next move in line": "Prochain déplacement en attente",
+  "“{0}” moves once the current move is done.": "« {0} » sera déplacée dès la fin du déplacement en cours.",
+  "The session did not reach {0}. Try from “Move sessions…”.": "La session n'est pas arrivée dans {0}. Essaie depuis « Déplacer les sessions… »."
 }

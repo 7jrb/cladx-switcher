@@ -61,6 +61,7 @@ def _win(snaps):
     win._add_activity_items = lambda *a, **k: studio_ui.StudioWindow._add_activity_items(win, *a, **k)
     win._add_history_options = lambda *a, **k: studio_ui.StudioWindow._add_history_options(win, *a, **k)
     win._on_tidy_sessions = mock.Mock()
+    win.add_move_settings_menu = mock.Mock()
     win._reopen_history = mock.Mock()
     return win
 

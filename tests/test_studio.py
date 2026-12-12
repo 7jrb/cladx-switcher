@@ -378,9 +378,10 @@ class StudioCoreTests(unittest.TestCase):
         self.assertFalse(engine._profile_path("Work").exists())
 
     def test_an_account_can_use_its_own_picture(self) -> None:
-        from PySide6.QtGui import QColor, QGuiApplication, QImage
+        from PySide6.QtGui import QColor, QImage
+        from PySide6.QtWidgets import QApplication
 
-        QGuiApplication.instance() or QGuiApplication([])
+        QApplication.instance() or QApplication([])   # a widget app: a later test makes windows
         studio_core.create_safe_profile("Work", "#10B981")
         src = self.root / "photo.bmp"
         photo = QImage(300, 200, QImage.Format.Format_RGB32)
@@ -412,9 +413,9 @@ class StudioCoreTests(unittest.TestCase):
 
     def test_a_new_colour_is_a_new_icon_file(self) -> None:
         # Windows caches taskbar and shortcut icons by path: the same path kept the old colour
-        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtWidgets import QApplication
 
-        QGuiApplication.instance() or QGuiApplication([])
+        QApplication.instance() or QApplication([])   # a widget app: a later test makes windows
         studio_core.create_safe_profile("Work", "#2563EB")
         blue = studio_core.ensure_profile_icon("Work")
         self.assertTrue(blue.is_file())
@@ -435,9 +436,9 @@ class StudioCoreTests(unittest.TestCase):
             self.assertEqual(taskbar_tagger.badge_text(name), want, name)
 
     def test_renaming_an_account_gives_its_icon_new_letters(self) -> None:
-        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtWidgets import QApplication
 
-        QGuiApplication.instance() or QGuiApplication([])
+        QApplication.instance() or QApplication([])   # a widget app: a later test makes windows
         studio_core.create_safe_profile("Work", "#2563EB")
         self.assertEqual(studio_core.profile_badge_text("Work"), "")            # off until switched on
         studio_core.set_studio_pref(studio_core.TASKBAR_BADGE_PREF, True)
@@ -489,7 +490,7 @@ class StudioCoreTests(unittest.TestCase):
                 "_on_open_relay", "_on_change_alias", "_on_change_note", "_on_set_subscription_end",
                 "_on_change_color", "_on_change_picture", "_on_clear_picture", "_on_signin_helper",
                 "_on_rename_profile", "_on_open_folder", "_on_close_account", "_on_delete_profile",
-                "add_move_all_menu")})
+                "add_move_all_menu", "_on_open_move_settings")})
         with mock.patch.object(studio_quick, "QCursor"):
             studio_quick.StudioQuickWindow._show_account_menu(fake, "Work")
             self.assertIn("صورة الحساب…", seen)

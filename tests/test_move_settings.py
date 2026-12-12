@@ -34,7 +34,8 @@ class MoveSettingsTests(unittest.TestCase):
         self.dest = self.root / "dest"
         self.dest.mkdir()
         self.jsonl = self.root / f"{CLI}.jsonl"
-        for p in (mock.patch.object(studio_core, "_account_session_dirs", return_value=[self.dest]),
+        for p in (mock.patch.object(studio_core, "STUDIO_META_FILE", self.root / "studio_meta.json"),
+                  mock.patch.object(studio_core, "_account_session_dirs", return_value=[self.dest]),
                   mock.patch.object(studio_core, "_resolve_target_session_dir",
                                     return_value=("acct", "org", self.dest)),
                   mock.patch.object(studio_core, "find_cli_jsonl_path", return_value=self.jsonl)):

@@ -747,13 +747,24 @@ def relay_modes() -> list[tuple[str, tuple]]:
     ]
 
 
-def saved_relay_mode() -> tuple:
-    """(mode, model, effort) the user picked last in the relay window. Autopilot, the corner card
-    and drag-and-drop move the same way, so "the same session in full" is never swapped for a
-    summary behind the user's back."""
+def default_relay_index() -> int:
+    """Where the move picker starts for someone who never chose: the same session in full, so a
+    move keeps the conversation, its model and its effort (a summary on another model is a choice)."""
+    return next(i for i, (_label, data) in enumerate(relay_modes()) if data[0] == "same")
+
+
+def saved_relay_index() -> int:
     modes = relay_modes()
-    saved = studio_core.get_studio_pref("relay_mode", 0)
-    return modes[saved][1] if isinstance(saved, int) and 0 <= saved < len(modes) else modes[0][1]
+    saved = studio_core.get_studio_pref("relay_mode", None)
+    return saved if isinstance(saved, int) and 0 <= saved < len(modes) else default_relay_index()
+
+
+def saved_relay_mode() -> tuple:
+    """(mode, model, effort) the owner set as the default move (Settings, or the relay window).
+    Autopilot, the corner card, drag-and-drop, the move button on each window and the history menu
+    all move this way, so "the same session in full" is never swapped for a summary behind the
+    owner's back, and a summary chosen as the default is what every quick move makes."""
+    return relay_modes()[saved_relay_index()][1]
 
 
 def relay_details() -> list[tuple[str, str]]:
@@ -954,9 +965,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         self.mode_combo.setToolTip(tr('تكمل الجلسة في الحساب الآخر بالمحادثة نفسها بلا نسخ، أو بملخص مضغوط يوفّر نحو 95% من التوكنز. والقديمة تبقى، أو تُؤرشف إن اخترت.'))
         for label, data in relay_modes():
             self.mode_combo.addItem(label, data)
-        saved = studio_core.get_studio_pref("relay_mode", 0)
-        if isinstance(saved, int) and 0 <= saved < self.mode_combo.count():
-            self.mode_combo.setCurrentIndex(saved)
+        self.mode_combo.setCurrentIndex(saved_relay_index())     # the default move, until changed here
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         form.addWidget(self.mode_combo, 1, 1)
         self.detail_label = QLabel(tr('حجم الملخص:'))
@@ -2264,6 +2273,7 @@ class StudioWindow(QMainWindow):
         act_now = QAction(svg_icons.svg_icon("zap", "#E9DFD2", 14), tr('انقل جلستي الحالية الآن'), self._tray_menu)
         act_now.triggered.connect(self._relay_current_now)
         self._tray_menu.addAction(act_now)
+        self.add_move_settings_menu(self._tray_menu)
         act_warm = QAction(glass.menu_icon("warmup") or svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('التسخين المجدول'), self._tray_menu)
         act_warm.triggered.connect(self._on_open_warmup)
         self._tray_menu.addAction(act_warm)
@@ -2383,6 +2393,7 @@ class StudioWindow(QMainWindow):
         self._add_history_options(menu, prefs, hidden)
         menu.addAction(svg_icons.svg_icon("sparkle", glass.INK, 14), tr('ترتيب الجلسات…'), self._on_tidy_sessions)
         menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('نقل الجلسات…'), lambda: self._on_open_relay())
+        self.add_move_settings_menu(menu)
         menu.popup(pos)
 
     @staticmethod
@@ -2482,7 +2493,7 @@ class StudioWindow(QMainWindow):
             if busy:
                 note = moving.addAction(tr('ستنتقل عند انتهاء ردّها، كاملة كما هي'))
                 note.setEnabled(False)
-            self._add_target_actions(moving, key, lambda target: self.queue_move_when_idle(sess, target))
+            self._add_target_actions(moving, key, lambda target: self.move_by_default(sess, target))
         self._lazy(moving, fill_targets)
         sub.addAction(svg_icons.svg_icon("sliders", glass.INK, 14), tr('خيارات النقل…'),
                       lambda: self._on_open_relay(session_cli=cli))
@@ -3256,9 +3267,14 @@ class StudioWindow(QMainWindow):
         The target account then opens it (no restart)."""
         import studio_features
 
-        if self._autopilot_busy:
-            return
         mode = mode or saved_relay_mode()
+        if self._autopilot_busy:                     # one move at a time: this one goes next, never lost
+            queue = self.__dict__.setdefault("_move_queue", [])
+            if all(q[0].cli_session_id != sess.cli_session_id for q in queue):
+                queue.append((sess, target_key, mode))
+                self._notify(tr('النقل التالي في الدور'),
+                             tr('«{0}» تنتقل حين ينتهي النقل الجاري.', sess.title), None)
+            return
         whole = mode[0] == "same"
         if whole:
             try:
@@ -3299,7 +3315,9 @@ class StudioWindow(QMainWindow):
             self._autopilot_busy = False
             status = result.get("status") if isinstance(result, dict) else ""
             if status not in ("copied", "already_exists", "same"):
-                self._notify(tr('تعذر النقل'), tr('هذه الجلسة محذوفة في الحساب الهدف.'), None)
+                self._notify(tr('تعذر النقل'), tr('لم تصل الجلسة إلى {0}. جرّب من «نقل الجلسات…».', name),
+                             ("relay", sess.cli_session_id, target_key))
+                self._next_move()
                 return
             for key, (cli, _title) in list(self._waiting.items()):
                 if cli == sess.cli_session_id:
@@ -3326,15 +3344,33 @@ class StudioWindow(QMainWindow):
             if note:
                 body += "\n" + note
             self._notify(tr('نُقلت «{0}» إلى {1}.', sess.title, name), body, ("open", target_key))
+            self._next_move()
             QTimer.singleShot(2500, lambda: self.refresh_accounts(fetch_usage=False))
 
         def failed(msg: str) -> None:
             self._autopilot_busy = False
             self._notify(tr('تعذر النقل'), msg, ("relay", sess.cli_session_id, target_key))
+            self._next_move()
 
         job.done.connect(done)
         job.failed.connect(failed)
         job.start(work)
+
+    def _next_move(self) -> None:
+        """Start the move that waited for the last one (see _run_autopilot)."""
+        queue = self.__dict__.get("_move_queue") or []
+        if queue and not self._autopilot_busy:
+            sess, key, mode = queue.pop(0)
+            QTimer.singleShot(1500, lambda: self._run_autopilot(sess, key, mode))
+
+    def move_by_default(self, sess, target_key: str) -> None:
+        """A quick move (the button on a window, the history menu) made the default way: the same
+        session in full waits for an answer under way; a summary is made right away."""
+        mode = saved_relay_mode()
+        if mode[0] == "same":
+            self.queue_move_when_idle(sess, target_key)
+        else:
+            self._run_autopilot(sess, target_key, mode)
 
     # --- a move that waits for the session to finish answering --- #
     def queue_move_when_idle(self, sess, target_key: str) -> None:
@@ -3991,11 +4027,13 @@ class StudioWindow(QMainWindow):
             menu.popup(pos)
             return
         menu.header(_elide_text(sess.title, 34), tr('تعمل الآن') if busy else snap.display_name, snap.color_hex)
-        note = menu.addAction(tr('ستنتقل عند انتهاء ردّها، كاملة كما هي') if busy
-                              else tr('انقلها كاملة كما هي وأكمل عليها في:'))
+        if saved_relay_mode()[0] == "same":
+            note = menu.addAction(tr('ستنتقل عند انتهاء ردّها، كاملة كما هي') if busy
+                                  else tr('انقلها كاملة كما هي وأكمل عليها في:'))
+        else:                                        # the default move is a summary
+            note = menu.addAction(tr('يُنقل ملخصها ({0}) وتكمل في:', relay_modes()[saved_relay_index()][0]))
         note.setEnabled(False)
-        self._add_target_actions(menu, snap.key,
-                                 lambda k, s=sess: self._run_autopilot(s, k, ("same", None, None)))
+        self._add_target_actions(menu, snap.key, lambda k, s=sess: self.move_by_default(s, k))
         others = found[1:]
         menu.addSeparator()
         if others:
@@ -4005,6 +4043,8 @@ class StudioWindow(QMainWindow):
                 item.triggered.connect(lambda _=False, c=other.cli_session_id: self._on_open_relay(session_cli=c))
         menu.addAction(svg_icons.svg_icon("relay", glass.INK, 14), tr('خيارات النقل…'),
                        lambda c=sess.cli_session_id: self._on_open_relay(session_cli=c))
+        menu.addSeparator()
+        self.add_move_settings_menu(menu)
         menu.popup(pos)
 
     def _quit_app(self) -> None:
@@ -4457,10 +4497,45 @@ class StudioWindow(QMainWindow):
         dlg.exec()
         self.refresh_accounts(fetch_usage=False)
 
-    def _on_open_settings(self, *_signal_args, about: bool = False) -> None:
+    def _on_open_settings(self, *_signal_args, about: bool = False, page: str = "") -> None:
         import studio_dialogs
 
-        studio_dialogs.SettingsDialog(self, about=about).exec()
+        studio_dialogs.SettingsDialog(self, about=about, open_page=page).exec()
+
+    def _on_open_move_settings(self) -> None:
+        """Settings, on its «Move and autopilot» tab: the default move, archiving, the autopilot."""
+        self._on_open_settings(page="relay")
+
+    def add_move_settings_menu(self, menu) -> None:
+        """«Autopilot: …» with its three ways to pick from at once, and the way to every move setting:
+        put in each menu that moves sessions, so neither is ever hidden in Settings."""
+        import studio_features
+
+        names = {"off": tr('مطفأ'), "ask": tr('يسألني'), "auto": tr('تلقائي')}
+        current = studio_features.autopilot_mode()
+        sub = menu.addMenu(svg_icons.svg_icon("zap", "#D8B98A", 14),
+                           tr('الطيار الآلي: {0}', names.get(current, current)))
+        sub.setToolTipsVisible(True)
+        mark = svg_icons.svg_icon("check", "#D8B98A", 14)
+        for mode, label, tip in (
+                ("off", tr('مطفأ: لا تفعل شيئاً حين تتوقف جلسة'), ""),
+                ("ask", tr('يسألني: نافذة صغيرة حين تتوقف جلسة عند الحد'), ""),
+                ("auto", tr('تلقائي: ينقلها للحساب الأنسب بعد عدّ تنازلي'), "")):
+            act = sub.addAction(label)
+            if mode == current:
+                act.setIcon(mark)
+            act.triggered.connect(lambda _=False, m=mode: self._set_autopilot(m))
+        sub.addSeparator()
+        default = relay_modes()[saved_relay_index()][0]
+        info = sub.addAction(tr('النقل الافتراضي: {0}', default))
+        info.setEnabled(False)
+        menu.addAction(svg_icons.svg_icon("sliders", glass.INK, 14), tr('إعدادات النقل…'), self._on_open_move_settings)
+
+    def _set_autopilot(self, mode: str) -> None:
+        studio_core.set_studio_pref("autopilot", mode)
+        names = {"off": tr('مطفأ'), "ask": tr('يسألني'), "auto": tr('تلقائي')}
+        self._set_status(tr('الطيار الآلي: {0}', names.get(mode, mode)))
+        self._rebuild_tray_menu()
 
     def _on_open_about(self) -> None:
         self._on_open_settings(about=True)

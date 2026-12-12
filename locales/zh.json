@@ -800,5 +800,18 @@
   "Cosmic (blue and fuchsia)": "宇宙（蓝与紫红）",
   "Aurora (green and violet)": "极光（绿与紫）",
   "Flame (red and gold)": "火焰（红与金）",
-  "Candy (pink and cyan)": "糖果（粉与青）"
+  "Candy (pink and cyan)": "糖果（粉与青）",
+  "Off": "关闭",
+  "Asks me": "询问我",
+  "Automatic": "自动",
+  "Autopilot: {0}": "自动驾驶：{0}",
+  "Default move: {0}": "默认移动：{0}",
+  "Move settings…": "移动设置…",
+  "Its summary moves ({0}) and goes on in:": "移动其摘要（{0}）并继续于：",
+  "Off: do nothing when a session stops": "关闭：会话停止时不做任何事",
+  "Asks me: a small window when a session stops at its limit": "询问我：会话因达到上限而停止时弹出小窗口",
+  "Automatic: moves it to the best account after a countdown": "自动：倒计时后移到最合适的账号",
+  "Next move in line": "下一个移动排队中",
+  "“{0}” moves once the current move is done.": "“{0}”将在当前移动完成后移动。",
+  "The session did not reach {0}. Try from “Move sessions…”.": "会话未到达 {0}。请从“移动会话…”重试。"
 }

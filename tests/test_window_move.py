@@ -62,6 +62,8 @@ class MoveMenuTest(unittest.TestCase):
         win = SimpleNamespace(_snapshots=snaps, _run_autopilot=mock.Mock(), _on_open_relay=mock.Mock())
         win._move_targets = lambda key: studio_ui.StudioWindow._move_targets(win, key)
         win._add_target_actions = lambda *a, **k: studio_ui.StudioWindow._add_target_actions(win, *a, **k)
+        win.add_move_settings_menu = mock.Mock()
+        win.move_by_default = lambda s, k: win._run_autopilot(s, k, ("same", None, None))
         return win
 
     def _open(self, win, source, found):

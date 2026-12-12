@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.16-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.17-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -96,16 +96,16 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.16:** six new account themes in two-colour gradients (sunset, lagoon, cosmic, aurora, flame, candy), made so no two icons look alike even small on the taskbar · a new account takes a theme no other account has, and the theme picker shows each tile and who already has it · menu lines that mix Arabic with English names read in the right order · saving settings while the app reads them no longer fails with "Access is denied".
+**New in 1.0.17:** one default move everywhere: the move button on each window and the history menu now move the way you set (the same session in full, unless you chose a summary) · a move started while another is running waits its turn instead of being dropped · **Autopilot** (off, asks me, automatic) and **Move settings…** are in the tray, tools, history, window-button and account menus.
 
-**In 1.0.15:** **Tidy sessions** never takes a session for dead when Claude Code carried it on under a new id (after a compact or a resume) · if Windows could not start the account read for a moment, the numbers no longer stay frozen until a restart.
+**In 1.0.16:** six new account themes in two-colour gradients (sunset, lagoon, cosmic, aurora, flame, candy), made so no two icons look alike even small on the taskbar · a new account takes a theme no other account has, and the theme picker shows each tile and who already has it · menu lines that mix Arabic with English names read in the right order · saving settings while the app reads them no longer fails with "Access is denied".
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.16.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.17.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
