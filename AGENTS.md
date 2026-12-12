@@ -116,7 +116,9 @@ window would not open on a user's PC.
 - **Start Claude through `detached.spawn`, never with a bare `subprocess.Popen`.** A Claude the studio
   starts directly hangs under the studio's process: Task Manager groups every account under it and
   "End task" ends them all. `studio.pyw --spawn-detached` is the relay; keep that check above every
-  other import there.
+  other import there. The relay also leaves the caller's Windows job (CREATE_BREAKAWAY_FROM_JOB, or
+  through the shell when the job refuses): a Claude started from inside a Claude Code session would
+  otherwise die with the window that hosts that session.
 - **Close Claude through `studio_core.close_account`, never with a bare `taskkill`.** It first asks Claude
   to quit the way Windows does at sign-out (`end_session_close`: WM_QUERYENDSESSION, then WM_ENDSESSION
   with ENDSESSION_CLOSEAPP), so Chromium writes its cookies and quits in about half a second; force is

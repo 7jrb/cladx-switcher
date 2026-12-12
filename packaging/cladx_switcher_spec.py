@@ -34,7 +34,7 @@ for name in ("studio_emblem.png", "empty_state.png", "relay_orb.png", "tray_mark
     datas.append((str(ROOT / "assets" / name), "assets"))
 
 hidden = ["crash_log", "shared_sessions", "studio_features", "studio_extras", "studio_dialogs", "updates", "global_hotkeys",
-          "window_titles", "claude_notices", "detached", "move_all", "diagnostics", "auto_report", "tidy_sessions",
+          "window_titles", "claude_notices", "detached", "shell_link", "move_all", "diagnostics", "auto_report", "tidy_sessions",
           "limit_watch", "usage_history", "warmup", "warmup_dialog", "token_usage", "token_dialog", "glass", "command_palette", "claude_finder",
           "motion", "motion_fx", "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtSvg"]
 excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
@@ -42,7 +42,7 @@ excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", 
 
 app_a = Analysis([str(ROOT / "studio.pyw")], pathex=[str(ROOT / "app")], datas=datas,           # noqa: F821
                  hiddenimports=hidden, excludes=excludes, noarchive=False)
-cli_a = Analysis([str(ROOT / "cladx.py")], pathex=[str(ROOT / "app")], hiddenimports=["studio_features"],  # noqa: F821
+cli_a = Analysis([str(ROOT / "cladx.py")], pathex=[str(ROOT / "app")], hiddenimports=["studio_features", "shell_link"],  # noqa: F821
                  excludes=excludes, noarchive=False)
 
 # Qt modules the app never loads (WebEngine alone is ~200 MB). Dropped from both programs.

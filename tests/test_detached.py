@@ -68,5 +68,49 @@ class RelayTests(unittest.TestCase):
         self.assertNotEqual(int(parent), os.getpid())          # started by the relay, not by us
 
 
+class OutsideTheJobTests(unittest.TestCase):
+    """A Claude started from inside a Claude Code session must not die with that session's window."""
+
+    def _file(self, payload: dict) -> str:
+        fd, path = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+        self.addCleanup(lambda: [os.path.exists(x) and os.remove(x) for x in (path, path + ".taken")])
+        return path
+
+    def test_the_relay_takes_its_launch_from_a_file_once_and_applies_the_environment(self):
+        path = self._file({"args": ["C:/c/claude.exe", "--user-data-dir=D:/p"], "env": {"LOCALAPPDATA": "D:/p/l"}})
+        with mock.patch.object(detached.subprocess, "Popen") as popen:
+            self.assertEqual(detached.relay("@" + path), 0)
+            self.assertEqual(detached.relay("@" + path), 3)          # taken: a second relay does nothing
+        popen.assert_called_once()
+        self.assertEqual(popen.call_args.args[0], ["C:/c/claude.exe", "--user-data-dir=D:/p"])
+        self.assertEqual(popen.call_args.kwargs["env"]["LOCALAPPDATA"], "D:/p/l")
+        self.assertFalse(os.path.exists(path))
+
+    def test_a_job_that_keeps_its_programs_sends_the_launch_through_the_shell(self):
+        with mock.patch.object(detached.subprocess, "Popen", side_effect=PermissionError(13, "denied")) as popen,                 mock.patch.object(detached, "spawn_via_shell", return_value=True) as shell:
+            detached.spawn(["C:/c/claude.exe"], {"X": "1"})
+        self.assertTrue(popen.call_args.kwargs["creationflags"] & detached._BREAKAWAY)
+        shell.assert_called_once_with(["C:/c/claude.exe"], {"X": "1"})
+        self.assertEqual(popen.call_count, 1)                         # not started a second time
+
+    def test_a_shell_that_never_opened_it_gives_the_launch_back(self):
+        opened = []
+        started = detached.spawn_via_shell(["C:/c/claude.exe"], dict(os.environ, X="1"), wait=0.2,
+                                           opener=opened.append)
+        self.assertFalse(started)                                     # nothing took it: the caller starts it
+        self.assertEqual(len(opened), 1)
+        self.assertTrue(opened[0].endswith(".lnk"))
+        self.assertFalse(os.path.exists(opened[0]))                   # the shortcut is gone again
+        self.assertFalse(os.path.exists(opened[0][:-4] + ".json"))    # and the launch file with it
+
+    def test_a_shell_that_opened_it_counts_as_started(self):
+        def open_and_relay(lnk: str) -> None:
+            with mock.patch.object(detached.subprocess, "Popen"):
+                detached.relay("@" + lnk[:-4] + ".json")
+        self.assertTrue(detached.spawn_via_shell(["C:/c/claude.exe"], None, wait=2, opener=open_and_relay))
+
+
 if __name__ == "__main__":
     unittest.main()
