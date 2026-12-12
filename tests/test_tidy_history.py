@@ -65,6 +65,17 @@ class TidyTests(test_move_all.MoveAllTests):
                           gone.file_path.name: "missing", empty.file_path.name: "empty"})
         self.assertEqual(items[twin_old.file_path.name].kept_in, "Dev")
 
+    def test_a_session_that_went_on_under_another_id_is_not_missing(self):
+        went_on = self.entry(1, days=0.1, lastAssistantCliSessionId="later-id", priorCliSessionIds=["old-id"])
+        gone = self.entry(2, days=0.1, priorCliSessionIds=["old-id-2"])
+        on_disk = {"later-id"}
+        with mock.patch.object(studio_core, "find_cli_jsonl_path",
+                               side_effect=lambda c, cwd: "x" if c in on_disk else None):
+            self.assertTrue(tidy_sessions._conversation_on_disk(went_on))
+            self.assertFalse(tidy_sessions._conversation_on_disk(gone))
+            items = tidy_sessions.plan([went_on, gone], {}, now=NOW, keep=5)
+        self.assertEqual([(i.session.title, i.reason) for i in items], [("T2", "missing")])
+
     def test_starred_answering_and_main_are_never_touched(self):
         starred = self.entry(1, days=9, size=10, isStarred=True)
         busy = self.entry(2, days=9, size=10)

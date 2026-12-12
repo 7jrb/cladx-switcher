@@ -4067,7 +4067,11 @@ class StudioWindow(QMainWindow):
         thread = threading.Thread(target=worker.run, name="account-read", daemon=True)
         self._refresh_thread = thread
         self._refresh_worker = worker
-        thread.start()
+        try:
+            thread.start()
+        except RuntimeError:                         # no thread to be had right now: the next poll tries
+            self._refresh_thread = self._refresh_worker = None    # again (never stuck as "reading")
+            self._set_refreshing(False)
 
     def _cleanup_refresh(self) -> None:
         if self._refresh_thread is not None:

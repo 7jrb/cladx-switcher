@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.14-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.15-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -96,16 +96,16 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.14:** **Tidy sessions** archives, in one click, what only clutters your accounts' lists: the same conversation in two accounts, sessions whose conversation is gone, starts you never carried on and all but the newest of each project (never deleted, never a starred or running one; one undo) · the history menu opens each folder with every session in it: go on, move one or the whole folder to another account, or archive from right there, and pin, hide, sort and size it as you like.
+**New in 1.0.15:** **Tidy sessions** never takes a session for dead when Claude Code carried it on under a new id (after a compact or a resume) · if Windows could not start the account read for a moment, the numbers no longer stay frozen until a restart.
 
-**In 1.0.13:** the app no longer closes by itself now and then (the account read ran on a thread Qt made and tore down every 8 seconds, which crashed about once in a few thousand reads, adding an account included) · moving every session of an account checks the other account afterwards and says how many arrived with their model and effort, and what did not · the check of open Claude windows no longer needs PowerShell (it failed with "Could not check which Claude instances are running") · optional automatic error reports, off until you say yes.
+**In 1.0.14:** **Tidy sessions** archives, in one click, what only clutters your accounts' lists: the same conversation in two accounts, sessions whose conversation is gone, starts you never carried on and all but the newest of each project (never deleted, never a starred or running one; one undo) · the history menu opens each folder with every session in it: go on, move one or the whole folder to another account, or archive from right there, and pin, hide, sort and size it as you like.
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.14.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.15.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

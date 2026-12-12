@@ -84,6 +84,17 @@ def _project(sess) -> str:
         return str(sess.cwd or "")
 
 
+def _conversation_on_disk(sess) -> bool:
+    """Its conversation is on this PC, under its own id or one it went on under (Claude Code starts
+    a new id after a compact or a resume: the entry keeps them as lastAssistantCliSessionId and
+    priorCliSessionIds). "Missing" only when none of them has a file."""
+    data = _entry(sess)
+    ids = [sess.cli_session_id, data.get("lastAssistantCliSessionId")]
+    prior = data.get("priorCliSessionIds")
+    ids += list(prior) if isinstance(prior, (list, dict)) else []
+    return any(isinstance(c, str) and c and studio_core.find_cli_jsonl_path(c, sess.cwd) is not None for c in ids)
+
+
 def plan(sessions: list | None = None, runs: dict | None = None, *, now: float | None = None,
          exists=None, keep: int | None = None) -> list[Item]:
     """What a tidy would archive, with why. Reads only."""
@@ -91,7 +102,7 @@ def plan(sessions: list | None = None, runs: dict | None = None, *, now: float |
     keep = keep_per_project() if keep is None else keep
     sessions = studio_core.list_code_sessions(include_metrics=True) if sessions is None else sessions
     runs = studio_core.running_sessions() if runs is None else runs
-    exists = exists or (lambda s: studio_core.find_cli_jsonl_path(s.cli_session_id, s.cwd) is not None)
+    exists = exists or _conversation_on_disk
     idle = IDLE_DAYS * 86400
 
     pool = []
