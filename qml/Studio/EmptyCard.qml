@@ -45,10 +45,10 @@ Item {
     Column {
         anchors { right: parent.right; rightMargin: 18; left: pic.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
         spacing: 8
-        Text { width: parent.width; horizontalAlignment: Text.AlignRight; text: e.title; elide: Text.ElideRight
+        CutText { width: parent.width; horizontalAlignment: Text.AlignRight; full: e.title
                color: Theme.ink; font.pixelSize: 15; font.weight: Font.DemiBold; font.family: Theme.display }
         Text { width: parent.width; horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap
-               maximumLineCount: 3; elide: Text.ElideRight
+               maximumLineCount: 3      // not cut with Qt's elide (see CutText)
                text: e.body
                color: Theme.inkMuted; font.pixelSize: 12 }
         GlassButton { anchors.right: parent.right; kind: "primary"; icon: "plus"; text: e.button; height: 36; onClicked: e.addClicked() }

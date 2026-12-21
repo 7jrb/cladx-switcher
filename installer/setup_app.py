@@ -33,7 +33,7 @@ import install_core  # noqa: E402
 try:
     from updates import STUDIO_VERSION as VERSION      # one version number for the app and its setup
 except Exception:                                      # pragma: no cover - frozen without updates
-    VERSION = "1.0.21"
+    VERSION = "1.0.22"
 BRAND_FONTS = ("thmanyah sans", "Segoe UI Variable Display", "Segoe UI")
 
 

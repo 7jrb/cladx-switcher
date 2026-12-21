@@ -88,6 +88,10 @@ def main() -> None:
         win.resize(w, h)
         win.show()
 
+        if "--claude-update" in sys.argv:      # the bar while Claude Desktop is updated: waiting, installing, stuck
+            stage = sys.argv[sys.argv.index("--claude-update") + 1]
+            win.claude_updater._on_stage(stage, ["Work", "Dev"] if stage == "waiting" else [])
+
         def grab():
             win._view.grabWindow().save(str(out))
             print("saved", out)

@@ -60,7 +60,7 @@
   "pin_d": "Bloqueie o app com um PIN que nunca sai do seu PC. Exporte e importe suas configurações.",
   "float_h": "Barra flutuante e atalhos",
   "float_d": "Uma barra sempre visível, um menu na bandeja e <kbd translate=\"no\">Ctrl</kbd>+<kbd translate=\"no\">Alt</kbd>+<kbd translate=\"no\">1</kbd>…<kbd translate=\"no\">9</kbd> para trazer qualquer conta para a frente a partir de qualquer app.",
-  "also": "Também no app: uma biblioteca de sessões compartilhada opcional, sincronização da configuração entre contas, lembretes de limite próximo e de login, uma cor por conta na barra de tarefas e 10 idiomas, incluindo árabe.",
+  "also": "Também no app: uma biblioteca de sessões compartilhada opcional, sincronização da configuração entre contas, lembretes de limite próximo e de login, uma cor por conta na barra de tarefas, atualização do Claude Desktop com um clique e 10 idiomas, incluindo árabe.",
   "how_h": "Pronto em um minuto",
   "how_p": "Não precisa de permissão de administrador.",
   "s1_h": "Instale",
@@ -97,7 +97,7 @@
   "privacy_h": "Privacidade e segurança",
   "privacy_alt": "Cartões de contas protegidos sob uma cúpula de vidro com um escudo na frente; nada sai dela",
   "pr1_t": "Só local",
-  "pr1_d": "Sem telemetria e sem servidor nosso. Cada conta só conversa com o claude.ai, por si mesma.",
+  "pr1_d": "Sem telemetria e sem servidor nosso. Cada conta só conversa com o próprio serviço: claude.ai para o Claude e chatgpt.com para o ChatGPT. Os relatórios de erro só chegam ao desenvolvedor se você os ativar.",
   "pr2_t": "As credenciais ficam onde estão",
   "pr2_d": "Os dados de login nunca são impressos, registrados ou exportados.",
   "pr3_t": "A Main está protegida",
@@ -116,7 +116,7 @@
   "q5": "Funciona com o Claude Code?",
   "a5": "Sim. Ele lista suas sessões do Claude Code, move entre contas, conta os tokens e adiciona o comando <code translate=\"no\">cladx statusline</code> para a barra de status do Claude Code.",
   "q6": "É seguro? Ele envia meus dados para algum lugar?",
-  "a6": "Tudo roda no seu PC. Não há telemetria nem servidor nosso; cada conta só conversa com o claude.ai, por si mesma. Os dados de login nunca são registrados nem exportados, e o código-fonte é aberto.",
+  "a6": "Tudo roda no seu PC. Não há telemetria nem servidor nosso; cada conta só conversa com o próprio serviço: claude.ai para o Claude e chatgpt.com para o ChatGPT. Os relatórios de erro só chegam ao desenvolvedor se você os ativar. Os dados de login nunca são registrados nem exportados, e o código-fonte é aberto.",
   "q7": "Por que o Windows diz “O Windows protegeu o computador”?",
   "a7": "O instalador é novo e ainda não tem assinatura de código, então o Windows SmartScreen não o reconhece. Escolha <strong>Mais informações</strong> e depois <strong>Executar assim mesmo</strong>. O código-fonte e as somas SHA-256 de cada download estão publicados no GitHub.",
   "q8": "É gratuito? Funciona no macOS ou no Linux?",
@@ -129,5 +129,7 @@
   "foot_releases": "Versões",
   "foot_integrations": "Integrações",
   "foot_security": "Segurança",
-  "foot_small": "Licença GPL-3.0, inclusive para os arquivos do logotipo; o nome e o logotipo do Cladx Switcher continuam sendo marcas do autor. O Cladx Switcher é um projeto independente, sem vínculo com a Anthropic e sem o endosso dela. “Claude” é uma marca da Anthropic, PBC."
+  "foot_small": "Licença GPL-3.0, inclusive para os arquivos do logotipo; o nome e o logotipo do Cladx Switcher continuam sendo marcas do autor. O Cladx Switcher é um projeto independente, sem vínculo com a Anthropic e sem o endosso dela. “Claude” é uma marca da Anthropic, PBC.",
+  "q10": "Funciona também com contas do ChatGPT?",
+  "a10": "Sim. Adicione contas do ChatGPT e cada uma abre na própria janela do ChatGPT, todas ao mesmo tempo, com os limites de 5 horas e semanal. Você pode copiar conversas e projetos de uma conta para outra e desfazer a última transferência. O seu próprio ChatGPT é apenas lido."
 }

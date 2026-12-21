@@ -286,9 +286,27 @@ class ArchiveTests(unittest.TestCase):
     def test_what_the_source_window_needs(self) -> None:
         self.assertEqual(self._archive(windows={}, runs=[], turn=False), "done")
         self.assertIs(self._data()["isArchived"], True)
+        studio_core.set_session_archived(self.entry, False)
         idle_elsewhere = [studio_core.SessionRun("Dev", True)]       # answering in another account: fine
-        self.assertEqual(self._archive(windows={"Work": [1]}, runs=idle_elsewhere, turn=False), "restart")
-        self.assertEqual(self._archive(windows={"Work": [1]}, runs=[], turn=True), "later")
+        # the source window is open: never touched, the archive waits for it to close
+        self.assertEqual(self._archive(windows={"Work": [1]}, runs=idle_elsewhere, turn=False), "pending")
+        self.assertIs(self._data()["isArchived"], False)
+        self.assertEqual([r["key"] for r in studio_core.pending_archives()], ["Work"])
+        with mock.patch.object(studio_core, "find_profile_windows", return_value={"Work": [1]}):
+            self.assertEqual(studio_core.apply_pending_archives(), 0)        # still open: nothing written
+        self.assertIs(self._data()["isArchived"], False)
+        with mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+            self.assertEqual(studio_core.apply_pending_archives(), 1)        # closed: archived for its next start
+        self.assertIs(self._data()["isArchived"], True)
+        self.assertEqual(studio_core.pending_archives(), [])
+
+    def test_undo_before_the_window_closed_drops_the_waiting_archive(self) -> None:
+        self.assertEqual(self._archive(windows={"Work": [1]}, runs=[], turn=False), "pending")
+        studio_core.set_session_archived(self.entry, False)                  # what undo_relay does
+        self.assertEqual(studio_core.pending_archives(), [])
+        with mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+            self.assertEqual(studio_core.apply_pending_archives(), 0)
+        self.assertIs(self._data()["isArchived"], False)
 
     def test_the_restart_rewrites_the_archive_while_the_window_is_closed(self) -> None:
         studio_core.set_session_archived(self.entry, True)
@@ -335,7 +353,7 @@ class ArchiveTests(unittest.TestCase):
     def test_the_ui_archives_only_when_asked_and_once_the_target_has_it(self) -> None:
         import studio_ui
 
-        with mock.patch.object(studio_core, "archive_left_session", return_value="restart") as archive:
+        with mock.patch.object(studio_core, "archive_left_session", return_value="pending") as archive:
             res: dict = {}
             studio_core.archive_on_move()                                       # on by default, once
             studio_core.set_studio_pref("relay_archive_source", False)          # the owner turned it off
@@ -345,15 +363,11 @@ class ArchiveTests(unittest.TestCase):
             studio_ui.archive_old_session(self._session(), res, "not_opened")   # the target does not have it
             self.assertEqual(res, {})
             studio_ui.archive_old_session(self._session(), res, "opened")
-            self.assertEqual(res, {"archive": "restart"})
+            self.assertEqual(res, {"archive": "pending"})
         archive.assert_called_once()
-        with mock.patch.object(studio_ui, "_restart_in_background") as restart, \
-                mock.patch.object(studio_core, "front_again") as front:
+        with mock.patch.object(studio_ui, "_restart_in_background") as restart:
             note = studio_ui.finish_archive(None, self._session(), "Dev", res, "Work")
-            key, between, then = restart.call_args.args[1:]
-            self.assertEqual(key, "Work")
-            then()
-        front.assert_called_once_with("Work", "Dev")
+        restart.assert_not_called()                                   # a move never closes a window
         self.assertIn("Work", note)
         self.assertIn("x", studio_ui.finish_archive(None, self._session(), "Dev", {"archive_error": "x"}, "Work"))
         self.assertEqual(studio_ui.finish_archive(None, self._session(), "Dev", {}, "Work"), "")

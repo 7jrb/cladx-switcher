@@ -9,7 +9,8 @@ Rectangle {
     id: root
     color: Theme.canvas
     readonly property var accounts: studio.accounts
-    readonly property var cards: accounts.length <= 1 ? accounts.concat([{ empty: true }]) : accounts
+    // "add your second account" only when there is just one account, hidden ones counted
+    readonly property var cards: accounts.length + studio.hiddenCount <= 1 ? accounts.concat([{ empty: true }]) : accounts
     // English mirrors the whole layout (anchors, rows, grid, text alignment)
     LayoutMirroring.enabled: !studio.rtl
     LayoutMirroring.childrenInherit: true
@@ -118,7 +119,7 @@ Rectangle {
             GlassButton { icon: "search"; square: true; width: 50; height: 44; tip: root.t("أوامر سريعة  (Ctrl+K)")
                           onClicked: studio.palette() }
             GlassButton { icon: "sliders"; text: header.compact ? "" : root.t("أدوات")
-                          tip: root.t("الإعدادات، سجل الاستهلاك، التوكنز، البحث في المحادثات، التسخين، الشريط العائم…"); square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toolsMenu() }
+                          tip: root.t("الإعدادات، حسابات ChatGPT، سجل الاستهلاك، التوكنز، البحث في المحادثات، التسخين، الشريط العائم…"); square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.toolsMenu() }
             GlassButton { icon: "clock"; text: header.compact ? "" : root.t("آخر نشاط"); tip: header.compact ? root.t("آخر نشاط") : root.t("الجلسات التي اشتغلت عليها مؤخراً، واضغط واحدة لتفتحها في حسابها")
                           square: header.compact; width: header.compact ? 50 : implicitWidth; height: 44; onClicked: studio.recentActivity() }
             GlassButton { icon: "relay"; text: root.t("نقل الجلسات"); height: 44; onClicked: studio.openRelay() }
@@ -132,6 +133,7 @@ Rectangle {
     Item {
         id: banner
         objectName: "banner"
+        readonly property bool updating: studio.claudeUpdateText !== ""
         anchors { top: header.bottom; topMargin: 12; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18 }
         height: 58
         opacity: root.introDone ? 1 : 0
@@ -152,15 +154,15 @@ Rectangle {
         }
         // no Claude Desktop on this PC: the banner says so and offers install / locate / search again
         Text {
-            visible: studio.claudeMissing
+            visible: studio.claudeMissing && !banner.updating
             anchors { right: shield.left; rightMargin: 10; left: claudeActions.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
-            horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap; maximumLineCount: 2   // not cut with Qt's elide (see CutText)
             text: root.t("تطبيق Claude Desktop غير مثبت على هذا الجهاز. كل حساب يفتح فيه، فثبّته أو حدّد مكانه.")
             color: "#F2C9A8"; font.pixelSize: 13; font.weight: Font.DemiBold; lineHeight: 1.1
         }
         Row {
             id: claudeActions
-            visible: studio.claudeMissing
+            visible: studio.claudeMissing && !banner.updating
             anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 10; layoutDirection: Qt.LeftToRight
             GlassButton { kind: "primary"; height: 40
@@ -171,15 +173,40 @@ Rectangle {
             GlassButton { icon: "refresh"; square: true; width: 44; height: 40; tip: root.t("ابحث مرة ثانية")
                           onClicked: studio.findClaude() }
         }
+        // Claude Desktop is being updated: what is happening, and the way out while there is one
+        Text {
+            visible: banner.updating
+            anchors { right: shield.left; rightMargin: 10; left: updateAction.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
+            horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap; maximumLineCount: 2   // not cut with Qt's elide (see CutText)
+            text: studio.claudeUpdateText
+            color: "#E9D6B5"; font.pixelSize: 13; font.weight: Font.DemiBold; lineHeight: 1.1
+        }
+        Row {
+            id: updateAction
+            visible: banner.updating
+            anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
+            spacing: 10; layoutDirection: Qt.LeftToRight
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "refresh"; size: 18
+                RotationAnimation on rotation { running: banner.updating && studio.motion; loops: Animation.Infinite; from: 0; to: 360; duration: 900 }
+            }
+            GlassButton { visible: studio.claudeUpdateAction !== ""; text: studio.claudeUpdateAction; height: 40
+                          onClicked: studio.claudeUpdateAct() }
+        }
         FadeText {          // a new best account eases in instead of jumping
-            visible: !studio.claudeMissing
+            id: bestLine
+            visible: !studio.claudeMissing && !banner.updating
             anchors { right: shield.left; rightMargin: 10; left: bannerActions.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
-            horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-            text: studio.bestText; color: "#E9D6B5"; font.pixelSize: 13; font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignRight
+            // cut through TextMetrics, not elide (see CutText)
+            text: bestCut.elidedText.replace(/\u200d/g, ""); color: "#E9D6B5"; font.pixelSize: 13; font.weight: Font.DemiBold
+            TextMetrics { id: bestCut; font: bestLine.font; text: studio.bestText; elide: Text.ElideRight
+                          elideWidth: Math.max(1, bestLine.width) }
         }
         Row {
             id: bannerActions
-            visible: !studio.claudeMissing
+            visible: !studio.claudeMissing && !banner.updating
             anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 14; layoutDirection: Qt.LeftToRight
             GlassButton {   // fades in when a better account appears; keeps its label while fading out
@@ -213,11 +240,11 @@ Rectangle {
             id: sessBox
             anchors { right: parent.right; rightMargin: 16; top: parent.top; bottom: parent.bottom }
             width: Math.round(parent.width * 0.56)
-            Text {
+            CutText {
                 id: sessCap
                 anchors { right: parent.right; left: parent.left; top: parent.top; topMargin: 8 }
-                horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-                text: studio.sessions.length ? root.t("اسحب جلسة إلى بطاقة حساب لنقلها، أو اضغطها لخيارات النقل")
+                horizontalAlignment: Text.AlignRight
+                full: studio.sessions.length ? root.t("اسحب جلسة إلى بطاقة حساب لنقلها، أو اضغطها لخيارات النقل")
                                              : root.t("لا جلسات Code حديثة")
                 color: Theme.inkMuted; font.pixelSize: 11
             }
@@ -244,10 +271,10 @@ Rectangle {
                         }
                         Rectangle { id: chipDot; width: 8; height: 8; radius: 4; color: chip.modelData.color
                                     anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter } }
-                        Text {
+                        CutText {
                             anchors { right: chipDot.left; rightMargin: 7; left: parent.left; leftMargin: 11; verticalCenter: parent.verticalCenter }
-                            horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-                            text: chip.modelData.title; color: Theme.inkSoft; font.pixelSize: 12
+                            horizontalAlignment: Text.AlignRight
+                            full: chip.modelData.title; color: Theme.inkSoft; font.pixelSize: 12
                         }
                         MouseArea {
                             id: chipArea
@@ -283,11 +310,11 @@ Rectangle {
         Item {                                      // renewals in the next 24 hours
             id: timeBox
             anchors { left: parent.left; leftMargin: 18; right: sessBox.left; rightMargin: 30; top: parent.top; bottom: parent.bottom }
-            Text {
+            CutText {
                 id: leftCap
                 anchors { right: parent.right; left: parent.left; top: parent.top; topMargin: 8 }
-                horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-                text: studio.summary !== "" ? studio.summary : root.t("التجديدات خلال 24 ساعة")
+                horizontalAlignment: Text.AlignRight
+                full: studio.summary !== "" ? studio.summary : root.t("التجديدات خلال 24 ساعة")
                 color: "#E9D6B5"; font.pixelSize: 11; font.weight: Font.DemiBold
             }
             Item {
@@ -349,6 +376,28 @@ Rectangle {
         cellHeight: Theme.cardH + 18
         model: cardModel
         boundsBehavior: Flickable.StopAtBounds
+        // ended and free accounts set to "hidden" in Settings: how many, and a click shows them
+        footer: Item {
+            width: grid.width; height: studio.hiddenText !== "" ? 44 : 0
+            visible: studio.hiddenText !== ""
+            Row {
+                anchors.centerIn: parent; spacing: 10; layoutDirection: Qt.RightToLeft     // mirrored for English
+                Icon { name: "layers"; size: 14; color: Theme.inkFaint; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: studio.hiddenText; color: Theme.inkSoft; font.pixelSize: 12
+                       anchors.verticalCenter: parent.verticalCenter }
+                Rectangle {
+                    width: showText.implicitWidth + 24; height: 26; radius: 13
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: showArea.containsMouse ? Theme.glassTop : "transparent"
+                    border.color: showArea.containsMouse ? Theme.rimBest : Theme.rim
+                    Behavior on color { ColorAnimation { duration: Theme.fast } }
+                    Text { id: showText; anchors.centerIn: parent; text: studio.hiddenButton
+                           color: Theme.ink; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    MouseArea { id: showArea; anchors.fill: parent; hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor; onClicked: studio.toggleInactive() }
+                }
+            }
+        }
         delegate: Item {
             id: cell
             required property string key
@@ -356,12 +405,16 @@ Rectangle {
             required property int index
             required property bool fresh
             width: grid.cellWidth; height: grid.cellHeight
+            HoverHandler { id: cellHover }
             Loader {
                 x: 8; y: 8; width: parent.width - 16; height: Theme.cardH      // room above for the hover lift and glow
                 sourceComponent: cell.key === "__empty" ? emptyCard : accountCard
                 readonly property var acc: JSON.parse(cell.json)
                 readonly property int order: cell.index
                 readonly property bool fresh: cell.fresh
+                // an ended or free account: faded until the pointer is on it (studio_features.inactive_mode)
+                opacity: acc.dim && !cellHover.hovered && !dropZone.containsDrag ? 0.5 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } }
             }
             DropArea {                               // a session chip dropped here moves to this account
                 id: dropZone
@@ -451,9 +504,9 @@ Rectangle {
         Drag.hotSpot.x: width / 2; Drag.hotSpot.y: height / 2
         Rectangle { id: proxyDot; width: 8; height: 8; radius: 4; color: dragProxy.dot
                     anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter } }
-        Text { anchors { right: proxyDot.left; rightMargin: 7; left: parent.left; leftMargin: 11; verticalCenter: parent.verticalCenter }
-               horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-               text: dragProxy.title; color: Theme.ink; font.pixelSize: 12; font.weight: Font.DemiBold }
+        CutText { anchors { right: proxyDot.left; rightMargin: 7; left: parent.left; leftMargin: 11; verticalCenter: parent.verticalCenter }
+               horizontalAlignment: Text.AlignRight
+               full: dragProxy.title; color: Theme.ink; font.pixelSize: 12; font.weight: Font.DemiBold }
     }
 
     // ---- footer ----

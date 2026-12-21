@@ -684,6 +684,12 @@ def _row_reset(snap, label: str) -> tuple[float, datetime | None]:
     return 0.0, None
 
 
+def no_five_hour(snap) -> bool:
+    """A verified Ultra account has no 5-hour limit: there is no window to start early."""
+    labels = {row[0] for row in getattr(snap, "rows", None) or []}
+    return getattr(snap, "plan", "") == "Ultra" and "7d" in labels and "5h" not in labels
+
+
 def window_end(snap, state: dict | None = None) -> datetime | None:
     """When the account's current (or last) 5-hour window ends, as far as this PC knows.
 
@@ -738,7 +744,7 @@ def auto_targets(snaps: list, now: datetime | None = None, settings: dict | None
     now = now or datetime.now()
     state = auto_state()
     return [s for s in select_accounts(snaps, settings["accounts"], strict=False)
-            if auto_next(s, state.get(s.key), now) <= now]
+            if not no_five_hour(s) and auto_next(s, state.get(s.key), now) <= now]
 
 
 def auto_schedule(snaps: list, now: datetime | None = None, settings: dict | None = None) -> list[tuple]:
@@ -747,7 +753,7 @@ def auto_schedule(snaps: list, now: datetime | None = None, settings: dict | Non
     now = now or datetime.now()
     state = auto_state()
     out = [(s, auto_next(s, state.get(s.key), now))
-           for s in select_accounts(snaps, settings["accounts"], strict=False)]
+           for s in select_accounts(snaps, settings["accounts"], strict=False) if not no_five_hour(s)]
     return sorted(out, key=lambda pair: pair[1])
 
 

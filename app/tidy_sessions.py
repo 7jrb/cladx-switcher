@@ -24,6 +24,8 @@ import time
 import uuid
 from dataclasses import dataclass
 
+import claude_hold
+import session_format
 import studio_core
 from i18n import tr
 
@@ -155,11 +157,13 @@ def plan(sessions: list | None = None, runs: dict | None = None, *, now: float |
     return out
 
 
+@claude_hold.guarded
 def run(items: list[Item]) -> dict:
     """Archive these items, account by account, each while its window is closed (see the module
     note). Returns {"archived": n, "by_account": {key: n}, "later": [keys], "batch": id}."""
     import move_all
 
+    session_format.require()                 # before any window is closed for it
     by_account: dict[str, list[Item]] = {}
     for item in items:
         if item.session.source_key != studio_core.MAIN_KEY:
@@ -209,11 +213,13 @@ def last_batch() -> str:
     return max(batches, key=lambda b: batches[b].get("at", 0))
 
 
+@claude_hold.guarded
 def undo(batch: str) -> dict:
     """Bring a tidy's sessions back into their lists, each account while its window is closed."""
     import move_all
     from pathlib import Path
 
+    session_format.require()
     batches = studio_core.get_studio_pref(BATCH_PREF, {}) or {}
     paths = [Path(p) for p in (batches.get(batch) or {}).get("paths", [])] if isinstance(batches, dict) else []
     by_account: dict[str, list[Path]] = {}

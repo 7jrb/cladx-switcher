@@ -16,7 +16,6 @@ Adding a language: copy locales/de.json, translate the values, add the code to L
 from __future__ import annotations
 
 import json
-import unicodedata
 
 import paths
 
@@ -129,25 +128,10 @@ def tr(text: str, *args) -> str:
     else:
         english = EN.get(text, text)
         out = english if lang == "en" else catalog(lang).get(english, english)
-    return lead_direction(out.format(*args)) if args else out
-
-
-_LRM, _RLM = "‎", "‏"
-
-
-def lead_direction(text: str) -> str:
-    """A filled-in sentence that starts with a name in the other script (an Arabic session title in
-    an English line, an English account name in an Arabic one) would be laid out in that script's
-    direction: Qt takes a line's direction from its first letter, which put the full stop and the
-    quotes at the wrong end. An invisible mark in front keeps the interface language's direction."""
-    rtl = is_rtl()
-    for ch in text:
-        kind = unicodedata.bidirectional(ch)
-        if kind == "L":
-            return _RLM + text if rtl else text
-        if kind in ("R", "AL"):
-            return text if rtl else _LRM + text
-    return text
+    # No direction mark in front: the UI font has none, and drawing one makes Qt open every font on
+    # the PC (about 30 MB that stays). A sentence that would start with a name starts with a word of
+    # its own language instead ("الجلسة «{0}» …"), so Qt lays it out the interface's way.
+    return out.format(*args) if args else out
 
 
 EN: dict[str, str] = {
@@ -178,7 +162,7 @@ EN: dict[str, str] = {
     "يتجدد {0}": "Resets {0}",
     "الحد الأسبوعي": "Weekly limit",
     "حد الـ 5 ساعات": "5-hour limit",
-    "{0}: مستخدم {1:.0f}% • يتجدد {2}": "{0}: {1:.0f}% used • resets {2}",
+    "{0}: مستخدم %{1:.0f} • يتجدد {2}": "{0}: {1:.0f}% used • resets {2}",
     "أسبوعي": "Weekly",
     "5 ساعات": "5 hours",
     # --- account menu / tools ---
@@ -411,7 +395,7 @@ EN.update({
     'الجلسة الأصلية استمرت بعدها، فالنسخة قديمة.': 'The original session kept going after that, so the copy is out of date.',
     'نقلها من جديد بملخص محدّث؟': 'Move it again with an up-to-date summary?',
     'نقل من جديد': 'Move again',
-    '«{0}» صارت في: {1}.': '“{0}” is now in: {1}.',
+    'الجلسة «{0}» صارت في: {1}.': '“{0}” is now in: {1}.',
     '{0} جلسات صارت في: {1}.': '{0} sessions are now in: {1}.',
     'مكتبة الجلسات المشتركة': 'Shared session library',
     'تظهر عند فتح الحساب أو إعادة تشغيله.': 'They show when the account is opened or restarted.',
@@ -491,13 +475,13 @@ EN.update({
     "الجلسة نفسها كاملة · بلا نسخ": "Same session, in full · nothing copied",
     "نُقلت «{0}» إلى {1} وفُتحت هناك.": "Moved “{0}” to {1} and opened it there.",
     "الجلسة نفسها": "Same session",
-    "«{0}» مفتوحة الآن في {1}.": "“{0}” is now open in {1}.",
+    "الجلسة «{0}» مفتوحة الآن في {1}.": "“{0}” is now open in {1}.",
     "الجلسة مفتوحة الآن هناك. اكتب «أكمل» لتتابع.": "It is open there now. Type “continue” to carry on.",
     "ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.": "It is still open in {0} too: carry on in {1} only, so it does not split.",
     "فتح الموجودة": "Open the existing one",
     "ستكمل «{0}» في {1}: المحادثة نفسها كاملة، بلا نسخ.": "“{0}” will carry on in {1}: the same conversation in full, nothing copied.",
     "أول رسالة هناك تقرأها كلها (نحو {0:,} توكن).": "Its first message there re-reads all of it (about {0:,} tokens).",
-    "«{0}» تعمل الآن في {1}. انتظر حتى تنتهي أو أوقفها، ثم انقلها.": "“{0}” is running in {1} right now. Wait for it to finish or stop it, then move it.",
+    "الجلسة «{0}» تعمل الآن في {1}. انتظر حتى تنتهي أو أوقفها، ثم انقلها.": "“{0}” is running in {1} right now. Wait for it to finish or stop it, then move it.",
     "الطرفية": "the terminal",
     "رقم الجلسة غير صالح.": "Invalid session ID.",
     "لم يتم العثور على سجل المحادثة المحلي (.jsonl) لهذه الجلسة.": "The local conversation file (.jsonl) for this session was not found.",
@@ -506,7 +490,7 @@ EN.update({
     'هذا ما سيبدأ به الحساب الجديد. عدّله إن أردت، ثم انقل.': 'This is what the other account starts from. Edit it if you like, then move.',
     'رجوع': 'Back',
     'اختر جلسة من القائمة.': 'Pick a session from the list.',
-    '«{0}» إلى {1}': '“{0}” to {1}',
+    'الجلسة «{0}» إلى {1}': '“{0}” to {1}',
     'تم': 'Done',
     'الإعدادات': 'Settings',
     'سجل الاستهلاك': 'Usage history',
@@ -569,11 +553,11 @@ EN.update({
     'ستُحذف نسخة «{0}» من الحساب الذي نُقلت إليه. الجلسة الأصلية تبقى كما هي.':
         'The copy of “{0}” will be removed from the account it was moved to. The original session stays as it is.',
     '{0} وصل إلى حده': '{0} hit its limit',
-    '«{0}» توقفت، ولا يوجد حساب آخر برصيد الآن.': '“{0}” stopped and no other account has quota right now.',
-    '«{0}» توقفت. اضغط هنا لنقلها إلى {1} وإكمالها.': '“{0}” stopped. Click here to move it to {1} and continue.',
+    'الجلسة «{0}» توقفت، ولا يوجد حساب آخر برصيد الآن.': '“{0}” stopped and no other account has quota right now.',
+    'الجلسة «{0}» توقفت. اضغط هنا لنقلها إلى {1} وإكمالها.': '“{0}” stopped. Click here to move it to {1} and continue.',
     '{0} متاح من جديد': '{0} is available again',
-    'تجدد الحد، والمستخدم الآن {0:.0f}%.': 'The limit reset; {0:.0f}% used now.',
-    'استُهلك {0:.0f}% من حد {1}.': '{0:.0f}% of the {1} limit used.',
+    'تجدد الحد، والمستخدم الآن %{0:.0f}.': 'The limit reset; {0:.0f}% used now.',
+    'استُهلك %{0:.0f} من حد {1}.': '{0:.0f}% of the {1} limit used.',
     'الأنسب الآن: {0}.': 'Best now: {0}.',
     '{0} قريب من الحد': '{0} is close to its limit',
     'إشعارات الحد: قرب الحد، وتوقف جلسة، وعودة الرصيد': 'Limit notifications: near the limit, a stopped session, quota back',
@@ -589,8 +573,8 @@ EN.update({
 # --- autopilot, forecast, work modes, search, PIN, backup, welcome guide --- #
 EN.update({
     'انقل جلستي الحالية الآن': 'Move my current session now',
-    '«{0}» توقفت في {1}. ستُنقل إلى {2} وتُفتح هناك خلال {3} ثوانٍ.': '“{0}” stopped on {1}. It moves to {2} and opens there in {3} seconds.',
-    '«{0}» توقفت في {1}. انقلها إلى {2} وأكمل من حيث وقفت؟': '“{0}” stopped on {1}. Move it to {2} and continue where you left off?',
+    'الجلسة «{0}» توقفت في {1}. ستُنقل إلى {2} وتُفتح هناك خلال {3} ثوانٍ.': '“{0}” stopped on {1}. It moves to {2} and opens there in {3} seconds.',
+    'الجلسة «{0}» توقفت في {1}. انقلها إلى {2} وأكمل من حيث وقفت؟': '“{0}” stopped on {1}. Move it to {2} and continue where you left off?',
     'انقلها الآن': 'Move it now',
     'وصل للحد': 'Limit reached',
     'انقل وأكمل': 'Move & continue',
@@ -723,9 +707,9 @@ EN.update({
     'اختر مستوى الأتمتة': 'Choose how much to automate',
     'عند توقف جلسة عند الحد': 'When a session hits its limit',
     'ابدأ': 'Start',
-    '{0}: مفتوح، أغلقه ثم أعد المحاولة': '{0}: open, close it and try again',
-    '{0}: أُضيف {1} خادم MCP و{2} إضافة': '{0}: added {1} MCP servers and {2} extensions',
-    '{0}: محدّث مسبقاً': '{0}: already up to date',
+    'الحساب {0}: مفتوح، أغلقه ثم أعد المحاولة': '{0}: open, close it and try again',
+    'الحساب {0}: أُضيف {1} خادم MCP و{2} إضافة': '{0}: added {1} MCP servers and {2} extensions',
+    'الحساب {0}: محدّث مسبقاً': '{0}: already up to date',
     'اكتب اسماً واختر حساباً واحداً على الأقل.': 'Type a name and pick at least one account.',
     'الرمز من 4 إلى 8 أرقام.': 'The PIN is 4 to 8 digits.',
     'رمز غير صحيح.': 'Wrong PIN.',
@@ -833,15 +817,8 @@ EN.update({
     'ذكّرني قبل انتهاء الاشتراك بثلاثة أيام': 'Remind me three days before a plan ends',
     'الدفع متأخر — الاشتراك معلّق': 'Payment overdue — plan on hold',
     'الاشتراك غير مدفوع': 'Plan unpaid',
-    'الاشتراك يتجدد اليوم': 'Plan renews today',
-    'التجربة تتحول لاشتراك بعد {0} يوم ({1})': 'Trial becomes paid in {0} days ({1})',
-    'الاشتراك يتجدد بعد {0} يوم ({1})': 'Plan renews in {0} days ({1})',
     'انتهت التجربة': 'Trial ended',
     'انتهى الاشتراك': 'Plan ended',
-    'التجربة تنتهي اليوم': 'Trial ends today',
-    'الاشتراك ينتهي اليوم': 'Plan ends today',
-    'التجربة تنتهي بعد {0} يوم ({1})': 'Trial ends in {0} days ({1})',
-    'الاشتراك ينتهي بعد {0} يوم ({1})': 'Plan ends in {0} days ({1})',
     'الاشتراك': 'Plan',
     'التجربة': 'Trial',
     'انتهى': 'Ended',
@@ -849,6 +826,15 @@ EN.update({
     'يتجدد': 'renews',
     'يوم للتجربة': 'days of trial',
     'يوم للاشتراك': 'days of plan',
+    'الحسابات المنتهية والمجانية': 'Ended and free accounts',
+    'أسفل القائمة، باهتة': 'At the bottom, faded',
+    'مخفية': 'Hidden',
+    'مثل أي حساب': 'Like any account',
+    'حساب انتهى اشتراكه أو تجربته، أو خطته مجانية (بلا Claude Code). لا يُرشَّح «الأنسب الآن» ولا ينقل إليه الطيار الآلي في كل الحالات. يتغيّر مكان بطاقته فقط: جلساته وتوكنزه وسجل استهلاكه تبقى كما هي.': 'An account whose plan or trial ended, or whose plan is Free (no Claude Code). In every case it is never "Best now" and autopilot never moves work to it. Only where its card goes changes: its sessions, tokens and usage history stay as they are.',
+    'حسابات منتهية أو مجانية: {0}': 'Ended or free accounts: {0}',
+    'ظاهرة الآن': 'shown now',
+    'إظهار': 'Show',
+    'إخفاء': 'Hide',
     'يوم للتجديد': 'days to renewal',
     'تاريخ الاشتراك يُقرأ عند إغلاق نافذة هذا الحساب':
         "The plan date is read once this account's window is closed",
@@ -879,7 +865,7 @@ EN.update({
     'وقبل ذلك، حين يقترب حساب من حده وفيه جلسة تعمل، يعرض عليك نقلها قبل أن تتوقف.': 'And before that, when an account nears its limit while a session works there, it offers to move it before it stops.',
     'أفلت هنا لنقلها': 'Drop here to move it',
     'أوامر سريعة  (Ctrl+K)': 'Quick commands  (Ctrl+K)',
-    '{0} · {1}: يتجدد {2} (المستخدم {3:.0f}%)': '{0} · {1}: renews {2} ({3:.0f}% used)',
+    'الحساب {0} · {1}: يتجدد {2} (المستخدم %{3:.0f})': '{0} · {1}: renews {2} ({3:.0f}% used)',
     'الجلسة «{0}» في {1} أصلاً.': '“{0}” is already on {1}.',
     'أوامر سريعة': 'Quick commands',
     'اكتب اسم حساب أو أمر أو جلسة…': 'Type an account, a command or a session…',
@@ -914,10 +900,10 @@ EN.update({    # relay that waits, the corner card's account picker, window name
     'تابع من حيث توقفت': 'Continue where you left off',
     'انقلها عند انتهائها': 'Move when it finishes',
     'بانتظار انتهاء الجلسة': 'Waiting for the session to finish',
-    '«{0}» تعمل الآن في {1}. ستنتقل إلى {2} كاملة وحدها حين تنتهي من ردّها.': '“{0}” is running in {1}. It moves to {2} in full by itself as soon as it finishes its answer.',
+    'الجلسة «{0}» تعمل الآن في {1}. ستنتقل إلى {2} كاملة وحدها حين تنتهي من ردّها.': '“{0}” is running in {1}. It moves to {2} in full by itself as soon as it finishes its answer.',
     'أُلغي النقل المنتظر': 'Waiting move cancelled',
-    '«{0}» ما زالت تعمل بعد ساعات. انقلها بنفسك حين تنتهي.': '“{0}” is still running after hours. Move it yourself when it finishes.',
-    '«{0}» تعمل الآن في {1}. «انقلها عند انتهائها» ينقلها كاملة وحدها حين تنتهي من ردّها، أو اختر ملخصاً مضغوطاً لتنقلها الآن.': '“{0}” is running in {1} right now. “Move when it finishes” moves it in full by itself once it finishes its answer, or pick a compact summary to move it now.',
+    'الجلسة «{0}» ما زالت تعمل بعد ساعات. انقلها بنفسك حين تنتهي.': '“{0}” is still running after hours. Move it yourself when it finishes.',
+    'الجلسة «{0}» تعمل الآن في {1}. «انقلها عند انتهائها» ينقلها كاملة وحدها حين تنتهي من ردّها، أو اختر ملخصاً مضغوطاً لتنقلها الآن.': '“{0}” is running in {1} right now. “Move when it finishes” moves it in full by itself once it finishes its answer, or pick a compact summary to move it now.',
     'اسم الحساب على نافذة Claude الخاصة به': "The account's name on its Claude window",
     'يسري على نافذة النقل والطيار الآلي وبطاقة الإشعار والسحب إلى بطاقة. الجلسة نفسها كاملة تنتظر حتى تنتهي الجلسة من ردّها إن كانت تعمل.': 'Used by the relay window, autopilot, the notification card and drag-and-drop. “Same session, in full” waits for a running session to finish its answer.',
     'شارة صغيرة بلون الحساب واسمه أعلى كل نافذة، فلا تخلط بين النوافذ المفتوحة.': "A small tag in the account's colour with its name at the top of each window, so open windows are never mixed up.",
@@ -937,8 +923,8 @@ EN.update({    # card order: the account to use first on top
         'First an account whose plan ends within a week with plenty left, then one whose weekly window '
         'renews within two days with quota unused, then the rest by the nearest renewal. An account about '
         'to end with almost nothing left (under 10%) gets no priority. Ctrl+Alt+1…9 keep the fixed order.',
-    'استخدمه قبل انتهاء الاشتراك: باقٍ {0:.0f}%': 'Use it before the plan ends: {0:.0f}% left',
-    'الأسبوعي يتجدد قريباً: باقٍ {0:.0f}% غير مستخدم': 'Weekly renews soon: {0:.0f}% unused',
+    'استخدمه قبل انتهاء الاشتراك: باقٍ %{0:.0f}': 'Use it before the plan ends: {0:.0f}% left',
+    'الأسبوعي يتجدد قريباً: باقٍ %{0:.0f} غير مستخدم': 'Weekly renews soon: {0:.0f}% unused',
 })
 
 EN.update({    # the "move" button on each Claude window
@@ -986,14 +972,14 @@ EN.update({    # conversation search: open the session itself
 })
 
 EN.update({    # session relay: what each account has left of its 5h and 7d limits
-    '{0}: متبقي {1:.0f}%': '{0}: {1:.0f}% left',
+    '{0}: متبقي %{1:.0f}': '{0}: {1:.0f}% left',
     '{0}: لم يُقرأ بعد': '{0}: not read yet',
 })
 
 EN.update({    # a Code session finished its answer: the studio's own notice, with the account
     'انتهت «{0}»': '“{0}” finished',
     'انتهت جلسة': 'A session finished',
-    '«{0}» تنتظرك': '“{0}” is waiting for you',
+    'الجلسة «{0}» تنتظرك': '“{0}” is waiting for you',
     'جلسة تنتظرك': 'A session is waiting for you',
     'في {0}. اضغط هنا لفتحها.': 'In {0}. Click here to open it.',
     'أشعرني حين تنتهي جلسة Code من ردّها أو تنتظرني': 'Notify me when a Code session finishes its answer or waits for me',
@@ -1021,7 +1007,7 @@ EN.update({    # the account's name as its Claude window title (window_titles)
 EN.update({    # one-click update (self_update): the Update button, its notice and its errors
     'حدّث إلى {0}': 'Update to {0}',
     'اضغط هنا للتحديث الآن.': 'Click here to update now.',
-    'جارٍ التنزيل {0}%': 'Downloading {0}%',
+    'جارٍ التنزيل %{0}': 'Downloading {0}%',
     'جارٍ التحديث…': 'Updating…',
     'تعذّر التحديث': 'Could not update',
     'لم يتغيّر شيء. حاول مرة ثانية، أو نزّل الإصدار من صفحته.': 'Nothing was changed. Try again, or download the release from its page.',
@@ -1037,7 +1023,7 @@ EN.update({    # one-click update (self_update): the Update button, its notice a
 })
 
 EN.update({    # a quota ring whose window already renewed: no reset time
-    '{0}: مستخدم {1:.0f}%': '{0}: {1:.0f}% used',
+    '{0}: مستخدم %{1:.0f}': '{0}: {1:.0f}% used',
 })
 
 EN.update({    # move every session of an account to another one (move_all)
@@ -1192,12 +1178,12 @@ EN.update({    # the default move, the move queue and the autopilot menu
     'يسألني: نافذة صغيرة حين تتوقف جلسة عند الحد': 'Asks me: a small window when a session stops at its limit',
     'تلقائي: ينقلها للحساب الأنسب بعد عدّ تنازلي': 'Automatic: moves it to the best account after a countdown',
     'النقل التالي في الدور': 'Next move in line',
-    '«{0}» تنتقل حين ينتهي النقل الجاري.': '“{0}” moves once the current move is done.',
+    'الجلسة «{0}» تنتقل حين ينتهي النقل الجاري.': '“{0}” moves once the current move is done.',
     'لم تصل الجلسة إلى {0}. جرّب من «نقل الجلسات…».': 'The session did not reach {0}. Try from “Move sessions…”.',
 })
 
 EN.update({    # tray, account menu and rescue (phase 1 of the clean-up)
-    'باقي {0}%': '{0}% left',
+    'باقي %{0}': '{0}% left',
     'ممتلئ · يتجدد {0}': 'Full · renews {0}',
     'افتح لوحة التحكم': 'Open the studio',
     'الحسابات ({0})': 'Accounts ({0})',
@@ -1236,5 +1222,162 @@ EN.update({    # settings sections and clearer labels (phase 3)
 })
 
 EN.update({    # usability review follow-ups
-    'الإعدادات، سجل الاستهلاك، التوكنز، البحث في المحادثات، التسخين، الشريط العائم…': 'Settings, usage history, tokens, chat search, warm-up, the floating bar…',
+    'الإعدادات، حسابات ChatGPT، سجل الاستهلاك، التوكنز، البحث في المحادثات، التسخين، الشريط العائم…': 'Settings, ChatGPT accounts, usage history, tokens, chat search, warm-up, the floating bar…',
+})
+EN.update({    # unified chat: context, actions, notifications, branch, panels, Ultracode
+    'والقديمة تُؤرشف في {0} حين تُغلق نافذته، فلا تظهر في قائمته بعدها.': 'The old one is archived in {0} once its window is closed, so it no longer shows in its list.',
+})
+EN.update({    # unified chat: context, actions, notifications, branch, panels, Ultracode
+    'تنتقل إلى {0} حين تنتهي من ردّها': 'Moves to {0} when it finishes answering',
+    'ألغِ هذا النقل': 'Cancel this move',
+    'الجلسة «{0}» تبقى في حسابها.': 'The session “{0}” stays in its account.',
+})
+
+EN.update({    # ChatGPT accounts: each in its own window, their usage, moving chats and projects
+    'حسابات ChatGPT': 'ChatGPT accounts',
+    'إدارة حسابات ChatGPT…': 'Manage ChatGPT accounts…',
+    'نقل المحادثات والمشاريع…': 'Move chats and projects…',
+    'تعذر فتح ChatGPT': "Couldn't open ChatGPT",
+    'باقي %{0:.0f}': '{0:.0f}% left',
+    'نقل محادثات ChatGPT ومشاريعه': 'Move ChatGPT chats and projects',
+    'الحساب الأساسي': 'Main account',
+    'اسم غير صالح. استخدم حروفاً وأرقاماً بدون الرموز \\ / : * ? " < > |': 'Invalid name. Use letters and numbers without \\ / : * ? " < > |',
+    'يوجد حساب ChatGPT بهذا الاسم.': 'A ChatGPT account with this name already exists.',
+    'الحساب الأساسي لا يُحذف من هنا أبداً.': 'The main account is never deleted from here.',
+    'الحساب غير موجود.': "The account doesn't exist.",
+    'أغلق نافذة هذا الحساب أولاً.': "Close this account's window first.",
+    'تعذر نقل مجلد الحساب إلى سلة المحذوفات. أغلق كل ما يستخدمه وجرّب مرة ثانية.': "Couldn't move the account's folder to the Recycle Bin. Close anything that uses it and try again.",
+    'تطبيق ChatGPT غير مثبت على هذا الجهاز. ثبّته من Microsoft Store ثم جرّب مرة ثانية.': "The ChatGPT app isn't installed on this PC. Install it from the Microsoft Store, then try again.",
+    'نافذة {0} مفتوحة. أغلقها أولاً، ثم انقل.': "{0}'s window is open. Close it first, then move.",
+    'اختر حساباً آخر للنقل إليه.': 'Choose another account to move to.',
+    'الحساب الأساسي للقراءة فقط: انقل منه إلى حساب مضاف، لا إليه.': 'The main account is only read: move from it to an added account, not into it.',
+    'لا توجد محادثات في هذا الحساب بعد.': 'This account has no chats yet.',
+    'افتح الحساب الهدف مرة وسجّل دخوله أولاً، ثم انقل إليه.': 'Open the target account once and sign in first, then move to it.',
+    'يُنقل مجلد الحساب إلى سلة المحذوفات، وتقدر ترجعه منها. محادثاته المحفوظة على هذا الجهاز تذهب معه، وحسابك على ChatGPT نفسه لا يتأثر.': "The account's folder goes to the Recycle Bin, where you can restore it. Its chats saved on this PC go with it; your ChatGPT account itself is not affected.",
+    'أُزيلت من الحساب الهدف: {0}': 'Removed from the target account: {0}',
+    'حسابك الأساسي في ChatGPT يبقى كما هو. الحساب المضاف تسجّل دخوله مرة واحدة في نافذته، ويبقى مسجّلاً.': 'Your main ChatGPT stays as it is. You sign in to an added account once, in its own window, and it stays signed in.',
+    'إضافة حساب ChatGPT': 'Add ChatGPT account',
+    'يقرأ الاستهلاك من جديد (مرة في الدقيقة على الأكثر لكل حساب).': 'Reads usage again (at most once a minute per account).',
+    'باقي %{0:.0f}، يتجدد {1}': '{0:.0f}% left, resets {1}',
+    'اسم للحساب، مثل Work. بعدها تنفتح نافذة ChatGPT جديدة تسجّل دخوله فيها (اختر «Use another account» إن ظهر لك حساب آخر):': 'A name for the account, such as Work. A new ChatGPT window then opens for you to sign in (choose “Use another account” if a different account shows up):',
+    'انفتحت نافذة ChatGPT للحساب الجديد: سجّل دخوله فيها، ويظهر استهلاكه هنا بعدها.': 'A ChatGPT window opened for the new account: sign in there, and its usage shows here afterwards.',
+    'نقل محادثات من هذا الحساب…': 'Move chats from this account…',
+    'تغيير الاسم…': 'Rename…',
+    'اسم الحساب': 'Account name',
+    'الاسم الذي يظهر هنا (اتركه فارغاً للرجوع للاسم الأصلي):': 'The name shown here (leave it empty to go back to the original name):',
+    'نقل المحادثات والمشاريع': 'Move chats and projects',
+    'ابحث في العناوين والمجلدات…': 'Search titles and folders…',
+    'المؤرشفة أيضاً': 'Archived too',
+    'لا محادثات في هذا الحساب بعد.': 'No chats in this account yet.',
+    'تبقى المحادثات في الحساب الأصلي أيضاً. إن كانت نافذة الحساب الهدف مفتوحة تُغلق لحظة النقل وتنفتح بعده، لأن ChatGPT يقرأ محادثاته عند فتحه.': "The chats stay in the original account too. If the target account's window is open, it closes for the move and opens again after, because ChatGPT reads its chats when it starts.",
+    'تراجع عن آخر نقل': 'Undo the last move',
+    'نافذة {0} مفتوحة': "{0}'s window is open",
+    'يقرأ ChatGPT محادثاته عند فتحه، فتُغلق نافذة هذا الحساب أثناء النقل ثم تنفتح من جديد. تأكد أن ما فيها من رد جارٍ قد انتهى.': "ChatGPT reads its chats when it starts, so this account's window closes during the move and then opens again. Make sure any answer in progress there has finished.",
+    'يقرأ ChatGPT محادثاته عند فتحه، فتُغلق نافذة هذا الحساب أثناء التراجع ثم تنفتح من جديد. تأكد أن ما فيها من رد جارٍ قد انتهى.': "ChatGPT reads its chats when it starts, so this account's window closes during the undo and then opens again. Make sure any answer in progress there has finished.",
+    'جارٍ النقل…': 'Moving…',
+    'المحادثات المنقولة: {0}': 'Chats moved: {0}',
+    'لم يتم النقل': 'Not moved',
+    'كل حساب في نافذة ChatGPT خاصة به، وكلها مفتوحة معاً': 'Each account in its own ChatGPT window, all open at once',
+    'مسجّل بنفس حساب {0}': 'Signed in with the same account as {0}',
+    'انتهى الدخول: افتح الحساب ليتجدد': 'Sign-in expired: open the account to renew it',
+    'وصل الحد': 'Limit reached',
+    'على هذا الجهاز': 'On this PC',
+    'هو ChatGPT المثبت عندك كما تفتحه من قائمة ابدأ. البرنامج يقرأ منه فقط ولا يغيّر فيه شيئاً.': 'This is the ChatGPT installed on this PC, as you open it from the Start menu. The app only reads from it and never changes anything in it.',
+    'يُقرأ الاستهلاك…': 'Reading usage…',
+    'تعذرت قراءة الاستهلاك الآن.': "Couldn't read usage right now.",
+    'إغلاق النافذة': 'Close window',
+    'لم تُغلق النافذة': "The window didn't close",
+    'أغلق نافذة {0} بنفسك من زر الإغلاق فيها.': "Close {0}'s window yourself with its close button.",
+    'حذف الحساب {0}؟': 'Delete the account {0}?',
+    'انقل محادثات ChatGPT ومشاريعه من حساب إلى آخر': 'Move ChatGPT chats and projects from one account to another',
+    'من:': 'From:',
+    'إلى:': 'To:',
+    'أضف حساب ChatGPT أولاً': 'Add a ChatGPT account first',
+    'المشاريع (كل مشروع مع محادثاته)': 'Projects (each with its chats)',
+    'المحادثات': 'Chats',
+    'آخر نشاط {1} في {0}': 'Last active {1}, in {0}',
+    'آخر نشاط اليوم في {0}': 'Last active today, in {0}',
+    'آخر نشاط أمس في {0}': 'Last active yesterday, in {0}',
+    'نقل ({0})': 'Move ({0})',
+    'آخر نقل: إلى {0}، {1}': 'Last move: to {0}, {1}',
+    'أغلق وتابع': 'Close and continue',
+    'لم تُغلق نافذة {0}. أغلقها بنفسك ثم جرّب مرة ثانية.': "{0}'s window didn't close. Close it yourself and try again.",
+    'المشاريع المضافة: {0}': 'Projects added: {0}',
+    'موجودة في الهدف من قبل: {0}': 'Already in the target: {0}',
+    'لم يُعثر على ملفها فلم تُنقل: {0}': "Not moved, their file wasn't found: {0}",
+    'تم النقل إلى {0}': 'Moved to {0}',
+    'تجدها في قائمة المحادثات عند فتح الحساب.': "You'll find them in the chat list when you open the account.",
+    'التراجع عن آخر نقل إلى {0}؟': 'Undo the last move to {0}?',
+    'تُشال من الحساب الهدف المحادثات والمشاريع التي أضافها النقل. أي محادثة أكملت فيها بعد النقل تبقى كما هي.': 'The chats and projects the move added are taken out of the target account. Any chat you continued after the move stays as it is.',
+    'بقيت لأنك أكملت فيها بعد النقل: {0}': 'Kept because you continued them after the move: {0}',
+    'لا حسابات بعد. اضغط «إضافة حساب ChatGPT» لتبدأ.': 'No accounts yet. Click “Add ChatGPT account” to start.',
+    'مفتوح: سجّل الدخول في نافذته': 'Open: sign in in its window',
+    'لم يُسجَّل الدخول بعد': 'Not signed in yet',
+    'افتح': 'Launch',
+    'تعذرت إضافة الحساب': "Couldn't add the account",
+    'تعذر فتح المجلد': "Couldn't open the folder",
+    'تعذر حذف الحساب': "Couldn't delete the account",
+    'تعذرت قراءة محادثات هذا الحساب: {0}': "Couldn't read this account's chats: {0}",
+    'محادثاته: {0}': 'Chats: {0}',
+    'مرتبط بمشروع على chatgpt.com في الحساب الأصلي: ينتقل المشروع بمجلداته وإعداداته، ويبقى ارتباطه الإلكتروني للحساب الأصلي.': 'Linked to a project on chatgpt.com in the original account: the project moves with its folders and settings, and its online link stays with the original account.',
+    '(مؤرشفة)': '(archived)',
+    'افتح الحساب': 'Open the account',
+    'معها محادثات مساعدة بدأتها: {0}': 'With helper chats it started: {0}',
+    'محادثة بلا عنوان': 'Untitled chat',
+})
+
+EN.update({    # ChatGPT accounts: Codex's default mode
+    'ابدأ Codex بوضع Full access في كل حساب مضاف': 'Start Codex in Full access in every added account',
+    'يُضبط عند فتح الحساب أو إغلاقه من البرنامج، ما لم تختر له وضعاً بنفسك في نافذته. Full access يعني أن Codex ينفّذ الأوامر ويعدّل الملفات دون أن يستأذنك. حسابك الأساسي لا يتغيّر.': 'Set when the app opens or closes the account, unless you picked a mode for it in its window yourself. Full access means Codex runs commands and edits files without asking you. Your main account is not changed.',
+})
+
+EN.update({    # Claude Desktop: its update from the app, and its session files after one
+    'الجلسة «{0}» تنتقل بعد أن ينتهي تحديث Claude.': '“{0}” moves once Claude is updated.',
+    'تحديث Claude…': 'Update Claude…',
+    'يُحدَّث Claude الآن. جرّب مرة ثانية بعد أن ينتهي التحديث.': 'Claude is being updated. Try again once the update is done.',
+    'أداة winget غير موجودة على هذا الجهاز. اختر ملف التثبيت بدلاً منها.': "winget isn't on this PC. Choose the installer file instead.",
+    'هذا الملف ليس موقّعاً من Anthropic، فلم يُشغَّل. نزّله من موقع Claude.': "This file isn't signed by Anthropic, so it wasn't run. Download it from Claude's website.",
+    'نبحث عن إصدار أحدث من Claude…': 'Looking for a newer Claude…',
+    'تحديث Claude إلى {0}': 'Update Claude to {0}',
+    'لا يوجد إصدار أحدث في winget': 'winget has no newer version',
+    'اختر ملفاً': 'Choose file',
+    'المثبّت الآن: {0}. قد يصل الإصدار الجديد إلى موقع Claude قبل winget: نزّله منه، ثم اختر ملفه هنا.': "Installed now: {0}. A new version can reach Claude's website before winget: download it there, then choose the file here.",
+    'تُغلق النوافذ المفتوحة ({0}) أثناء التحديث، ثم تُفتح من جديد. يبقى كل حساب مسجّلاً.': 'The open windows ({0}) close for the update and open again afterwards. Every account stays signed in.',
+    'توجد جلسات تعمل الآن في: {0}. يبدأ التحديث بعد أن تنتهي.': 'Sessions are working now in: {0}. The update starts once they finish.',
+    'لا توجد نوافذ مفتوحة، فيبدأ التحديث الآن.': 'No windows are open, so the update starts right away.',
+    'حدّث Claude': 'Update Claude',
+    'صفحة التحميل': 'Download page',
+    'ينتظر تحديث Claude أن تنتهي الجلسات في: {0}': 'The Claude update is waiting for sessions to finish in: {0}',
+    'يبدأ تحديث Claude بعد لحظات…': 'The Claude update starts in a moment…',
+    'تعذّر تحديث Claude': "Couldn't update Claude",
+    'لم تُفتح بعض الحسابات': "Some accounts didn't open",
+    'افتحها من بطاقاتها: {0}': 'Open them from their cards: {0}',
+    'تحدّث Claude إلى {0}، وحساباتك مفتوحة كما كانت.': 'Claude is updated to {0}, and your accounts are open as before.',
+    'لم تتغيّر نسخة Claude: لا يوجد إصدار أحدث.': "Claude's version didn't change: there is nothing newer.",
+    'لم يكتمل تحديث Claude. أعد تشغيل الجهاز ثم جرّب مرة ثانية.': "The Claude update didn't finish. Restart the PC, then try again.",
+    'أُلغي تحديث Claude. لم يتغيّر شيء.': 'Claude update cancelled. Nothing changed.',
+    'تحديث Claude': 'Claude update',
+    'نغلق نوافذ Claude لتثبيت التحديث…': 'Closing the Claude windows to install the update…',
+    'ما زال نقل جلسات جارياً. جرّب التحديث بعد أن ينتهي.': 'Sessions are still being moved. Try the update once that is done.',
+    'يُثبَّت تحديث Claude الآن. لا يُفتح أي حساب حتى ينتهي.': 'Installing the Claude update. No account opens until it is done.',
+    'لم يكتمل تثبيت تحديث Claude (الرمز {0}). بقيت النسخة السابقة كما هي.': "The Claude update wasn't installed (code {0}). The previous version is still in place.",
+    'طال التثبيت أكثر من المعتاد. انتظر، أو افتح حساباتك وأعد التحديث بعد إعادة تشغيل الجهاز.': 'This is taking longer than usual. Wait, or open your accounts and update again after restarting the PC.',
+    'افتح حساباتي': 'Open my accounts',
+    'نفتح حساباتك من جديد…': 'Opening your accounts again…',
+    'تحدّث Claude ولم يتأكد البرنامج بعد من شكل ملفات الجلسات. أرسل رسالة في أي جلسة Code، ثم جرّب مرة ثانية.': "Claude was updated and the app hasn't confirmed its session files yet. Send a message in any Code session, then try again.",
+    'غيّر تحديث Claude شكل ملفات الجلسات، فلا يكتب البرنامج فيها. انقل الجلسات واحدة واحدة، وحدّث Cladx Switcher حين يصدر إصدار جديد.': "A Claude update changed its session files, so the app doesn't write to them. Move sessions one at a time, and update Cladx Switcher when a new version is out.",
+})
+
+EN.update({    # the card: when a plan or trial ends, to the hour
+    'التجربة تنتهي: {0}': 'Trial ends: {0}',
+    'الاشتراك ينتهي: {0}': 'Plan ends: {0}',
+    'الاشتراك يتجدد: {0}': 'Plan renews: {0}',
+    'اليوم {0}': 'today {0}',
+    'غداً {0}': 'tomorrow {0}',
+    'بعد {0}': 'in {0}',
+    '{0} ي {1} س': '{0}d {1}h',
+    '{0} س': '{0}h',
+    '{0} د': '{0}m',
+    'ينتهي {0}': 'ends {0}',
+    'بعد التجربة يُخصم الاشتراك. إن لم ينجح الدفع، يصير الحساب مجانياً.': 'The plan is charged after the trial. If the payment fails, the account becomes free.',
 })

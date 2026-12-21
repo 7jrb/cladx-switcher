@@ -93,23 +93,16 @@ class MoveSettingsTests(unittest.TestCase):
         self.assertFalse(studio_core.prewrite_entry(self._source(), studio_core.MAIN_KEY, "m", "high"))
         self.assertEqual(studio_core.keep_session_settings(studio_core.MAIN_KEY, CLI, "m", "high"), "main")
 
-    def test_an_open_idle_window_is_restarted_with_the_values_written_while_closed(self):
+    def test_an_open_window_is_never_closed_for_model_and_effort(self):
         (self.dest / f"local_{CLI}.json").write_text(json.dumps({"cliSessionId": CLI, "model": "claude-opus-5-5"}),
                                                      encoding="utf-8")
-        order = []
-
-        def restart(key, between):
-            order.append(("closed", key))
-            between()
-            order.append(("reopened", key))
-
-        with mock.patch.object(studio_core, "window_plan", return_value="restart"), \
-                mock.patch.object(studio_core, "restart_account", side_effect=restart), \
-                mock.patch.object(studio_core, "open_session_in_account") as opened:
-            self.assertEqual(studio_core.keep_session_settings("Dev", CLI, "claude-opus-5", "xhigh"), "kept")
-        self.assertEqual(order, [("closed", "Dev"), ("reopened", "Dev")])
-        self.assertEqual((self._dest()["model"], self._dest()["effort"]), ("claude-opus-5", "xhigh"))
-        opened.assert_called_once_with("Dev", CLI)                      # back on the moved session
+        before = (self.dest / f"local_{CLI}.json").read_text(encoding="utf-8")
+        with mock.patch.object(studio_core, "window_plan", return_value="restart"),                 mock.patch.object(studio_core, "restart_account") as restart,                 mock.patch.object(studio_core, "open_session_in_account") as opened:
+            self.assertEqual(studio_core.keep_session_settings("Dev", CLI, "claude-opus-5", "xhigh"), "later")
+        restart.assert_not_called()                                      # the owner's choice: never closed
+        opened.assert_not_called()
+        self.assertEqual((self.dest / f"local_{CLI}.json").read_text(encoding="utf-8"), before)   # nothing written into it
+        self.assertIn("xhigh", studio_core.settings_note("claude-opus-5", "xhigh", "later"))
 
     def test_no_restart_when_it_already_has_them(self):
         (self.dest / f"local_{CLI}.json").write_text(

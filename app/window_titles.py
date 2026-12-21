@@ -106,7 +106,8 @@ def shorten(name: str) -> str:
     return name if len(name) <= MAX_TITLE else name[:MAX_TITLE - 1].rstrip() + "…"
 
 
-def rename(windows: dict, names: dict[str, str], known: dict[int, str]) -> tuple[dict[int, str], set]:
+def rename(windows: dict, names: dict[str, str], known: dict[int, str], *,
+           default_title: str = "", is_app_window=None) -> tuple[dict[int, str], set]:
     """Title each account window with its account's name.
 
     `windows`: {window key: [hwnd]} from studio_core.find_profile_windows. `names`: {window key:
@@ -125,7 +126,7 @@ def rename(windows: dict, names: dict[str, str], known: dict[int, str]) -> tuple
             continue
         for raw in hwnds or []:
             hwnd = int(raw)
-            if not window_badges.app_window(hwnd):
+            if not (is_app_window or window_badges.app_window)(hwnd):
                 continue
             was = title_of(hwnd)
             if not was:
@@ -133,7 +134,7 @@ def rename(windows: dict, names: dict[str, str], known: dict[int, str]) -> tuple
             if was == name:
                 titled.add(hwnd)
                 if hwnd not in known and hwnd not in before:
-                    before[hwnd] = engine.CLAUDE.display      # renamed by a run that was cut short
+                    before[hwnd] = default_title or engine.CLAUDE.display   # renamed by a run cut short
                 continue
             if hwnd not in known and hwnd not in before:
                 before[hwnd] = was               # what Claude called it, to put back later
@@ -151,10 +152,12 @@ class WindowTitles(QObject):
 
     _done = Signal(object)
 
-    def __init__(self, parent: QObject, labels, find_windows):
+    def __init__(self, parent: QObject, labels, find_windows, *, default_title: str = "", is_app_window=None):
         super().__init__(parent)
         self._labels = labels
         self._find_windows = find_windows
+        self._default = default_title            # the app's own title ("Claude", "ChatGPT")
+        self._is_app_window = is_app_window      # its real window (ChatGPT draws its own title bar)
         self._was: dict[int, str] = {}           # window -> the title Claude had given it
         self._busy = False
         self._done.connect(self._record)
@@ -201,7 +204,8 @@ class WindowTitles(QObject):
         def work() -> None:
             result = None
             try:
-                result = rename(self._find_windows(), names, known)
+                result = rename(self._find_windows(), names, known, default_title=self._default,
+                                is_app_window=self._is_app_window)
             except Exception:  # noqa: BLE001 - a missed pass only waits for the next one
                 pass
             self._done.emit(result)

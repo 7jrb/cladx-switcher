@@ -107,6 +107,19 @@ class CountdownTests(unittest.TestCase):
         self.assertNotEqual(big, "-2")
 
 
+    def test_the_card_is_painted_again_as_the_hours_run_down(self):
+        import studio_ui
+
+        now = 1_797_000_000.0
+        with mock.patch.object(studio_ui.time, "time", return_value=now), \
+                mock.patch.object(studio_ui.studio_core, "days_until", return_value=0):
+            tick = [studio_ui._plan_tick(now + s) for s in (5 * 3600 + 60, 5 * 3600 + 30, 4 * 3600, 1800, 1700, -5)]
+        left = [t[2] for t in tick]
+        self.assertEqual(left[0], left[1])                          # not on every look
+        self.assertEqual(len(set(left)), 5)
+        self.assertEqual(studio_ui._plan_tick(0.0), ())
+
+
 class NewAccountWarmupTests(_Meta):
     def test_a_new_account_joins_a_picked_list(self):
         studio_core.set_studio_pref("warmup", {"enabled": True, "mode": "auto", "accounts": ["Work"]})

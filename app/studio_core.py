@@ -38,9 +38,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+import claude_hold
 import detached
 import engine
 import paths
+import session_format
 import shell_link
 import taskbar_tagger
 import usage
@@ -84,7 +86,7 @@ class AccountSnapshot:
     usage_fetched: bool = False
     login_expires: float = 0.0          # epoch s when a new sign-in is needed; 0 = unknown
     user_note: str = ""                 # the user's own label, e.g. "Personal", "Client X"
-    plan: str = ""                      # subscription read from the account profile: "Pro", "Max 20x", "Team"...
+    plan: str = ""                      # subscription read from the account profile: "Pro", "Ultra", "Team"...
     sub_status: str = ""                # billing state: "active", "trialing", "past_due", "canceled"... "" = unknown
     sub_ends: float = 0.0               # epoch s of the next renewal, or of the end of paid access; 0 = unknown
     sub_renews: bool = False            # True: sub_ends is a renewal; False: the plan stops then
@@ -902,7 +904,8 @@ _OAUTH_SUB_STATUS: dict[str, str] = {}                          # key -> organiz
 
 
 def plan_from_profile(prof: object) -> str:
-    """Subscription label from /api/oauth/profile: "Pro", "Max 5x", "Max 20x", "Team", "Enterprise" or ""."""
+    """Subscription label from /api/oauth/profile: "Pro", "Max 5x", "Ultra", "Team", "Enterprise"
+    or "". Ultra is the name of Max 20x since 2026-10-30; an account may still answer with the old tier."""
     if not isinstance(prof, dict):
         return ""
     org = prof.get("organization") if isinstance(prof.get("organization"), dict) else {}
@@ -913,8 +916,10 @@ def plan_from_profile(prof: object) -> str:
         return "Enterprise"
     if "team" in kind:
         return "Team"
+    if "ultra" in kind or "ultra" in tier or acct.get("has_claude_ultra"):
+        return "Ultra"
     if "max" in kind or "max" in tier or acct.get("has_claude_max"):
-        return "Max 20x" if "20x" in tier else "Max 5x" if "5x" in tier else "Max"
+        return "Ultra" if "20x" in tier else "Max 5x" if "5x" in tier else "Max"
     if "pro" in kind or acct.get("has_claude_pro"):
         return "Pro"
     if "free" in kind:
@@ -1334,6 +1339,11 @@ def _apply_subscriptions(snapshots: list[AccountSnapshot], meta: dict) -> None:
         ends = entry.get("ends")
         snap.sub_ends = float(ends) if isinstance(ends, (int, float)) and ends > 0 else 0.0
         snap.sub_renews = bool(entry.get("renews")) and snap.sub_ends > 0
+        if snap.sub_renews and state in ("canceled", "cancelled") and (snap.plan or "").lower() == "free":
+            # The renewal saved while it was paid never came: the plan stopped, and its billing page
+            # no longer answers. When is not known, only that it was still running at the last read.
+            snap.sub_renews = False
+            snap.sub_ends = min(snap.sub_ends, float(entry.get("at") or 0.0) or snap.sub_ends)
         snap.sub_manual = False
         snap.sub_wait = "" if snap.sub_ends else str(entry.get("error") or "")
 
@@ -1482,6 +1492,7 @@ def focus_or_launch_account(key: str, *, minimize_others: bool | None = None) ->
     return "launched"
 
 
+@claude_hold.guarded
 def restart_account(key: str, between: Callable[[], object] | None = None) -> None:
     """Safely close and relaunch an isolated account window (Main is protected).
 
@@ -1544,11 +1555,25 @@ def account_bottleneck(snap: AccountSnapshot) -> tuple[float, str, str]:
     return best
 
 
+def plan_inactive(snap: AccountSnapshot, now: float | None = None) -> str:
+    """Why an account cannot carry work now, or "" when it can:
+    "ended": its plan or trial stopped on a date that has passed and does not renew;
+    "free": no paid plan (no Claude Code, small limits), so its 0% is not room.
+    Only what is read or set for it counts: an unknown plan or date is never inactive."""
+    ends = float(getattr(snap, "sub_ends", 0.0) or 0.0)
+    if ends and not getattr(snap, "sub_renews", False) and ends <= (time.time() if now is None else now):
+        return "ended"
+    if str(getattr(snap, "plan", "") or "").strip().lower() == "free":
+        return "free"
+    return ""
+
+
 def pick_best_account(snapshots: list[AccountSnapshot]) -> AccountSnapshot | None:
-    """Recommend the signed-in account with the most remaining quota headroom."""
+    """Recommend the signed-in account with the most remaining quota headroom. An ended or free
+    account (plan_inactive) is never recommended: it shows 0% because it cannot be used."""
     candidates: list[tuple[tuple[int, float, float, int], AccountSnapshot]] = []
     for s in snapshots:
-        if not s.signed_in or not s.rows:
+        if not s.signed_in or not s.rows or plan_inactive(s):
             continue
         p5 = next((float(p) for l, p, _ in s.rows if l == "5h"), 0.0)
         p7 = next((float(p) for l, p, _ in s.rows if l == "7d"), 0.0)
@@ -2611,6 +2636,8 @@ def relay_code_session(session: CodeSessionEntry, target_key: str) -> str:
     """
     if target_key == MAIN_KEY:
         raise ValueError(tr('حماية: لا نكتب في الحساب الرئيسي.'))
+    if not session_format.writable():
+        return "format_changed"
     _, _, dest_org_dir = _resolve_target_session_dir(session, target_key)
     dest_file = dest_org_dir / session.filename
     if dest_file.exists():
@@ -2647,6 +2674,7 @@ def relay_code_session(session: CodeSessionEntry, target_key: str) -> str:
     return "copied"
 
 
+@claude_hold.guarded
 def compact_relay_code_session(
     session: CodeSessionEntry,
     target_key: str,
@@ -2789,7 +2817,7 @@ def compact_relay_code_session(
     jsonl_payload = "\n".join(json.dumps(r, ensure_ascii=False) for r in out_records) + "\n"
     engine._write_atomic(new_jsonl_path, jsonl_payload.encode("utf-8"))
 
-    new_meta = dict(src_meta)
+    new_meta = session_format.portable(src_meta)
     for stale_key in (
         "remoteMcpServersConfig",
         "promptAppendSnapshot",
@@ -2836,6 +2864,7 @@ def compact_relay_code_session(
 
     dest_file = dest_org_dir / f"local_{new_local_uuid}.json"
     if write_entry:
+        session_format.require()
         engine._write_atomic(dest_file, json.dumps(new_meta, ensure_ascii=False, indent=2).encode("utf-8"))
 
     def _record_relay(meta: dict) -> None:
@@ -2902,6 +2931,8 @@ def undo_relay(entry: dict) -> bool:
     """Remove a moved copy the studio created (never the original session), and bring the
     original back from the archive if the move archived it. A "resume" move made no copy:
     undoing it only brings the original back, and the move stays in the history."""
+    if entry.get("archived_source") and all(r.get("file") != entry.get("source_file") for r in pending_archives()):
+        session_format.require()              # nothing half undone while Claude's files are left alone
     resume = entry.get("mode") == "resume"
     removed = False if resume else _remove_copy_files(entry)
     if entry.get("archived_source") and entry.get("source_file"):
@@ -3052,9 +3083,10 @@ def busy_where(runs: list[SessionRun]) -> str:
 
 
 def busy_message(title: str, where: str) -> str:
-    return tr('«{0}» تعمل الآن في {1}. انتظر حتى تنتهي أو أوقفها، ثم انقلها.', title, where)
+    return tr('الجلسة «{0}» تعمل الآن في {1}. انتظر حتى تنتهي أو أوقفها، ثم انقلها.', title, where)
 
 
+@claude_hold.guarded
 def open_link_in_account(key: str, url: str) -> None:
     """Hand a claude:// link to one account's Claude Desktop. A running window takes it at once
     (Windows passes it to the open instance); a closed account starts with it."""
@@ -3114,6 +3146,7 @@ def _wait_for_entry(key: str, cli_session_id: str, timeout: float) -> bool:
         time.sleep(0.5)
 
 
+@claude_hold.guarded
 def deliver_session(key: str, cli_session_id: str, fallback: Callable[[], bool] | None = None,
                     *, timeout: float = IMPORT_WAIT_SECONDS) -> str:
     """Open a conversation in `key` through the resume link, and check that its Desktop took it.
@@ -3224,7 +3257,7 @@ def settings_match(key: str, cli_session_id: str, model: str, effort: str) -> bo
 def set_entry_settings(key: str, cli_session_id: str, model: str, effort: str) -> bool:
     """Write the model and effort into this conversation's entry in `key`. Only while that window is
     closed (it would write its own copy over this one). Never Main."""
-    if key == MAIN_KEY or not (model or effort):
+    if key == MAIN_KEY or not (model or effort) or not session_format.writable():
         return False
     path = _entry_for(key, cli_session_id)
     if path is None:
@@ -3248,7 +3281,7 @@ def prewrite_entry(session: CodeSessionEntry, target_key: str, model: str, effor
     named and keyed as Desktop names it (local_<conversation>), with the session's model and effort.
     Desktop then finds it as it starts and the link only opens it. Add-only: an entry already there
     is updated in place; one the owner deleted in that account is respected (returns False)."""
-    if target_key == MAIN_KEY or not session.cli_session_id:
+    if target_key == MAIN_KEY or not session.cli_session_id or not session_format.writable():
         return False
     existing = _entry_for(target_key, session.cli_session_id)
     if existing is not None:                   # it goes on there now: out of that account's archive too
@@ -3271,6 +3304,7 @@ def prewrite_entry(session: CodeSessionEntry, target_key: str, model: str, effor
         return False
     if not isinstance(data, dict):
         return False
+    data = session_format.portable(data)
     for stale in _STALE_ENTRY_KEYS:
         data.pop(stale, None)
     now_ms = int(time.time() * 1000)
@@ -3288,22 +3322,20 @@ def prewrite_entry(session: CodeSessionEntry, target_key: str, model: str, effor
 
 def keep_session_settings(key: str, cli_session_id: str, model: str, effort: str) -> str:
     """After a move that an open window took through the link, make its entry carry the session's
-    model and effort. "kept" (already right, or set during a short restart of that idle window),
-    "later" (a session there is answering: never cut short), "main" (never written to), or ""
-    when there is nothing to carry."""
+    model and effort. "kept" (already right, or written while that window was closed), "later"
+    (its window is open: it is never closed for this, the move's message says what to pick), "main"
+    (never written to), or "" when there is nothing to carry."""
     if not (model or effort):
         return ""
     if settings_match(key, cli_session_id, model, effort):
         return "kept"
     if key == MAIN_KEY:
         return "main"
-    plan = window_plan(key)
-    if plan == "later":
+    if window_plan(key) != "done" or not session_format.writable():
+        # The window is open: never closed for this (the owner's choice). Desktop reads entries only
+        # when it starts and writes its own over them, so nothing is written into an open one: the
+        # session goes on at Desktop's starting effort and the move's message names what to pick.
         return "later"
-    if plan == "restart":
-        restart_account(key, between=lambda: set_entry_settings(key, cli_session_id, model, effort))
-        open_session_in_account(key, cli_session_id)           # back on the moved session
-        return "kept"
     return "kept" if set_entry_settings(key, cli_session_id, model, effort) else ""
 
 
@@ -3315,6 +3347,7 @@ def settings_note(model: str, effort: str, kept: str) -> str:
     return tr('اختر في نافذته: {0} (الموديل والجهد الذي كانت تعمل به).', pick)
 
 
+@claude_hold.guarded
 def deliver_compact(res: dict, target_key: str, *, timeout: float = IMPORT_WAIT_SECONDS) -> tuple[str, str]:
     """Open a compact copy (compact_relay_code_session with write_entry=False) in `target_key`, on the
     model and effort it was made with. (delivery as deliver_session says it, keep_session_settings).
@@ -3334,7 +3367,7 @@ def deliver_compact(res: dict, target_key: str, *, timeout: float = IMPORT_WAIT_
 def write_relay_entry(res: dict) -> bool:
     """Fallback for a compact relay made with write_entry=False: write the list entry it skipped."""
     entry, dest = res.get("entry"), res.get("dest_file")
-    if not isinstance(entry, dict) or not dest:
+    if not isinstance(entry, dict) or not dest or not session_format.writable():
         return False
     path = Path(str(dest))
     if not path.exists():
@@ -3342,6 +3375,7 @@ def write_relay_entry(res: dict) -> bool:
     return True
 
 
+@claude_hold.guarded
 def resume_in_account(session: CodeSessionEntry, target_key: str, *,
                       timeout: float = IMPORT_WAIT_SECONDS) -> dict[str, object]:
     """Continue the same conversation in another account, with nothing copied.
@@ -3396,7 +3430,13 @@ ARCHIVE_INDEX = "archived-sessions.idx"
 
 
 def set_session_archived(path: Path, archived: bool) -> bool:
-    """Archive (or bring back) one Code session entry in its own account. False if it already was."""
+    """Archive (or bring back) one Code session entry in its own account. False if it already was.
+    Raises session_format.FormatChanged (a ValueError) while Claude's files are not written to."""
+    if not archived and any(r.get("file") == str(path) for r in pending_archives()):
+        _set_pending_archive("", path, False)          # brought back before its window closed: never archived
+        if not session_format.writable():
+            return False
+    session_format.require()
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not str(data.get("sessionId") or path.stem).startswith("local_"):
         raise ValueError(tr('ملف الجلسة غير صالح.'))
@@ -3448,18 +3488,67 @@ def archive_left_session(session: CodeSessionEntry) -> str:
     "main": not touched, Main is never written to (archive it there by hand).
     "running": not touched, it is answering in that account and its window would write over it.
     "done": archived; that account's window is closed, so its list no longer shows it.
-    "later": archived, but that window is open with another session answering, so the window is
-             left alone and drops it from its list on its next restart.
-    "restart": nothing is answering there: call restart_account(key, between=archive_later(session))
-               so the archive is written while the window is closed and it opens without it."""
+    "pending": that window is open and is never closed for this: the archive waits in the studio's
+               list and is written once that window is closed (apply_pending_archives), so it opens
+               without it. Desktop keeps its list in memory and saves it on close, so an archive
+               written while it is open would neither show nor last."""
     key = session.source_key
     if key == MAIN_KEY:
         return "main"
     if any(r.key == key and r.busy for r in session_runs(session.cli_session_id)):
         return "running"
-    set_session_archived(session.file_path, True)
     _note_archived(session)
-    return window_plan(key)
+    if find_profile_windows().get(key) or not session_format.writable():
+        _set_pending_archive(key, session.file_path, True)
+        return "pending"
+    set_session_archived(session.file_path, True)
+    return "done"
+
+
+# The archives waiting for their account's window to close (studio_meta "archive_pending").
+_PENDING_ARCHIVES = "archive_pending"
+
+
+def _set_pending_archive(key: str, path: Path, wanted: bool) -> None:
+    def _apply(meta: dict) -> None:
+        rows = [r for r in meta.get(_PENDING_ARCHIVES) or [] if isinstance(r, dict) and r.get("file") != str(path)]
+        if wanted:
+            rows.append({"key": key, "file": str(path), "ts": time.time()})
+        if rows:
+            meta[_PENDING_ARCHIVES] = rows
+        else:
+            meta.pop(_PENDING_ARCHIVES, None)
+
+    _mutate_studio_meta(_apply)
+
+
+def pending_archives() -> list[dict]:
+    rows = load_studio_meta().get(_PENDING_ARCHIVES)
+    return [r for r in rows if isinstance(r, dict) and r.get("key") and r.get("file")] if isinstance(rows, list) else []
+
+
+def apply_pending_archives() -> int:
+    """Archive the sessions moves left behind in accounts whose window was open then and is closed now
+    (the owner closed it, or it ended): the window opens next time without them. A session that went
+    away meanwhile is dropped from the list. Called from the studio's regular account read; cheap
+    when nothing waits. Returns how many were archived."""
+    rows = pending_archives()
+    if not rows or not session_format.writable():
+        return 0
+    windows = find_profile_windows()
+    done = 0
+    for row in rows:
+        key, path = str(row["key"]), Path(str(row["file"]))
+        if windows.get(key):
+            continue                                   # still open: never touched
+        try:
+            if path.is_file():
+                set_session_archived(path, True)
+                done += 1
+        except (OSError, ValueError):
+            pass
+        _set_pending_archive(key, path, False)
+    return done
 
 
 def window_plan(key: str) -> str:

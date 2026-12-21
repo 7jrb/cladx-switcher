@@ -313,8 +313,8 @@ class QuotaArcWidget(QWidget):
         title = tr('5 ساعات') if label == "5h" else (tr('أسبوعي') if label == "7d" else label)
         ahead = (usage._reset_seconds(reset_iso) or 0) > 0 if reset_iso else False     # renewed: no time
         name = tr('حد الـ 5 ساعات') if label == '5h' else tr('الحد الأسبوعي')
-        self.setToolTip(tr('{0}: مستخدم {1:.0f}% • يتجدد {2}', name, self._target_pct, humanize_reset_ar(reset_iso))
-                        if ahead else tr('{0}: مستخدم {1:.0f}%', name, self._target_pct))
+        self.setToolTip(tr('{0}: مستخدم %{1:.0f} • يتجدد {2}', name, self._target_pct, humanize_reset_ar(reset_iso))
+                        if ahead else tr('{0}: مستخدم %{1:.0f}', name, self._target_pct))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 0, 4, 0)
@@ -424,7 +424,7 @@ def quota_windows_tooltip(windows) -> str:
         if used is None:
             lines.append(tr('{0}: لم يُقرأ بعد', name))
             continue
-        line = tr('{0}: متبقي {1:.0f}%', name, max(0.0, 100.0 - used))
+        line = tr('{0}: متبقي %{1:.0f}', name, max(0.0, 100.0 - used))
         ahead = (usage._reset_seconds(reset) or 0) > 0 if reset else False      # renewed: no time
         lines.append(line + (" • " + tr('يتجدد {0}', humanize_reset_ar(reset)) if ahead else ""))
     return "\n".join(lines)

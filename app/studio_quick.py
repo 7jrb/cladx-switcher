@@ -106,20 +106,80 @@ def login_status(expires: float, now: float | None = None) -> tuple[str, bool]:
 SUB_WARN_DAYS = 5
 
 
+def _is_trial(snap: studio_core.AccountSnapshot) -> bool:
+    return (snap.sub_status or "").lower() == "trialing" and not snap.sub_manual
+
+
+def _plan_stops(snap: studio_core.AccountSnapshot) -> bool:
+    """The date is an end, not a renewal. A trial always counts as one: claude.ai names a next charge
+    for it, but whether that charge goes through is only known afterwards."""
+    return not snap.sub_renews or _is_trial(snap)
+
+
+def _knows_hour(snap: studio_core.AccountSnapshot) -> bool:
+    """False for a date without a time: the owner's own, or a bare calendar date (usage._to_epoch
+    puts it at noon)."""
+    import datetime as _dt
+
+    at = _dt.datetime.fromtimestamp(snap.sub_ends)
+    return not snap.sub_manual and (at.hour, at.minute, at.second) != (12, 0, 0)
+
+
+def clock_text(epoch: float) -> str:
+    """The time of day the way this PC writes it: 5:32 ص / 5:32 AM, or 05:32."""
+    import datetime as _dt
+
+    from PySide6.QtCore import QLocale
+
+    at = _dt.datetime.fromtimestamp(epoch)
+    if "a" not in QLocale.system().timeFormat(QLocale.FormatType.ShortFormat).lower():
+        return at.strftime("%H:%M")
+    half = ("ص", "م") if i18n.current() == "ar" else ("AM", "PM")
+    return f"{at.hour % 12 or 12}:{at.minute:02d} {half[at.hour >= 12]}"
+
+
+def _time_left(seconds: float) -> str:
+    """4d 22h, 5h, or 38m: as fine as the card is repainted (studio_ui._plan_tick)."""
+    hours = int(seconds // 3600)
+    if hours >= 24:
+        return tr('{0} ي {1} س', hours // 24, hours % 24)
+    return tr('{0} س', hours) if hours else tr('{0} د', max(1, int(seconds // 60)))
+
+
+def _plan_when(snap: studio_core.AccountSnapshot, now: float) -> str:
+    """Today 5:32 AM / Tomorrow 9:21 PM / Thu 2026/12/24, 9:21 PM; no time when only the day is known."""
+    import datetime as _dt
+
+    days = studio_core.days_until(snap.sub_ends, now)
+    clock = clock_text(snap.sub_ends) if _knows_hour(snap) else ""
+    if days in (0, 1):
+        return (tr('اليوم {0}', clock) if days == 0 else tr('غداً {0}', clock)).strip()
+    # Slashes, not hyphens: in an Arabic line "/" keeps 2026/12/17 in order on its own, while
+    # 2026-12-17 shows as 17-12-2026. (Direction marks would also fix it, but the app font has no
+    # glyph for them and Qt then loads its whole fallback font chain, about 26 MB.)
+    at = _dt.datetime.fromtimestamp(snap.sub_ends)
+    week = (tr('الإثنين'), tr('الثلاثاء'), tr('الأربعاء'), tr('الخميس'), tr('الجمعة'), tr('السبت'), tr('الأحد'))
+    text = f"{week[at.weekday()]} {at:%Y/%m/%d}"
+    return text + (("، " if i18n.is_rtl() else ", ") + clock if clock else "")
+
+
 def subscription_countdown(snap: studio_core.AccountSnapshot, now: float | None = None) -> tuple[str, str, bool]:
     """(big, caption, warn) for the countdown in the card's corner: the days left of the plan, and
-    what happens then. ("—", "plan", False) when no date is known yet (the line under it says why)."""
+    what happens then; on the last day the hours left, and the time it happens. ("—", "plan", False)
+    when no date is known yet (the line under it says why)."""
     if not snap.sub_ends:
         return "—", tr('الاشتراك'), False
     now = time.time() if now is None else now
-    days = studio_core.days_until(snap.sub_ends, now)
-    ending = not snap.sub_renews
-    trial = (snap.sub_status or "").lower() == "trialing" and not snap.sub_manual
-    if ending and (days < 0 or (days == 0 and snap.sub_ends <= now)):
+    days, left = studio_core.days_until(snap.sub_ends, now), snap.sub_ends - now
+    stops, trial = _plan_stops(snap), _is_trial(snap)
+    if stops and left <= 0:
         return tr('انتهى'), tr('التجربة') if trial else tr('الاشتراك'), True
+    if 0 < left < 86400 and _knows_hour(snap):
+        clock = clock_text(snap.sub_ends)
+        return _time_left(left), tr('ينتهي {0}', clock) if stops else tr('يتجدد {0}', clock), stops
     if days <= 0:
-        return tr('اليوم'), tr('ينتهي') if ending else tr('يتجدد'), ending
-    if ending:
+        return tr('اليوم'), tr('ينتهي') if stops else tr('يتجدد'), stops
+    if stops:
         return str(days), tr('يوم للتجربة') if trial else tr('يوم للاشتراك'), days <= SUB_WARN_DAYS
     return str(days), tr('يوم للتجديد'), False
 
@@ -142,9 +202,8 @@ def _payment_problem(state: str) -> str:
 def subscription_status(snap: studio_core.AccountSnapshot, now: float | None = None) -> tuple[str, bool]:
     """(text, warn) for when the plan renews or stops; ('', False) when nothing is known.
 
-    A plan that renews only says when; one that stops (cancelled, a trial with no card, or the
-    owner's own date) warns from SUB_WARN_DAYS days before."""
-    import datetime as _dt
+    A plan that renews only says when; one that stops (cancelled, a trial, or the owner's own date)
+    warns from SUB_WARN_DAYS days before."""
     state = (snap.sub_status or "").lower()
     problem = "" if snap.sub_manual else _payment_problem(state)
     if problem:
@@ -157,24 +216,30 @@ def subscription_status(snap: studio_core.AccountSnapshot, now: float | None = N
         if snap.signed_in and snap.sub_wait == usage.CHALLENGE:
             return tr('claude.ai طلب تحققاً مؤقتاً، ويُعاد قراءة تاريخ الاشتراك خلال دقائق'), False
         return "", False
-    days = studio_core.days_until(snap.sub_ends, now)
-    # Slashes, not hyphens: in an Arabic line "/" keeps 2026/12/17 in order on its own, while
-    # 2026-12-17 shows as 17-12-2026. (Direction marks would also fix it, but the app font has no
-    # glyph for them and Qt then loads its whole fallback font chain, about 26 MB.)
-    date = _dt.date.fromtimestamp(snap.sub_ends).strftime("%Y/%m/%d")
-    trial = state == "trialing" and not snap.sub_manual
-    if snap.sub_renews:
-        if days <= 0:
-            return tr('الاشتراك يتجدد اليوم'), False
-        return (tr('التجربة تتحول لاشتراك بعد {0} يوم ({1})', days, date) if trial
-                else tr('الاشتراك يتجدد بعد {0} يوم ({1})', days, date)), False
-    if days < 0 or (days == 0 and snap.sub_ends <= (time.time() if now is None else now)):
-        return (tr('انتهت التجربة') if trial else tr('انتهى الاشتراك')), True
-    if days == 0:
-        return (tr('التجربة تنتهي اليوم') if trial else tr('الاشتراك ينتهي اليوم')), True
-    text = (tr('التجربة تنتهي بعد {0} يوم ({1})', days, date) if trial
-            else tr('الاشتراك ينتهي بعد {0} يوم ({1})', days, date))
-    return text, days <= SUB_WARN_DAYS
+    now = time.time() if now is None else now
+    left, trial = snap.sub_ends - now, _is_trial(snap)
+    line = subscription_line(snap, now)
+    if left <= 0:
+        return line, _plan_stops(snap)
+    if _knows_hour(snap):
+        line += " (" + tr('بعد {0}', _time_left(left)) + ")"
+    if trial and snap.sub_renews:
+        line += "\n" + tr('بعد التجربة يُخصم الاشتراك. إن لم ينجح الدفع، يصير الحساب مجانياً.')
+    return line, _plan_stops(snap) and studio_core.days_until(snap.sub_ends, now) <= SUB_WARN_DAYS
+
+
+def subscription_line(snap: studio_core.AccountSnapshot, now: float | None = None) -> str:
+    """One line: what happens to the plan, on which day and at what time; "" when no date is known."""
+    if not snap.sub_ends:
+        return ""
+    now = time.time() if now is None else now
+    trial = _is_trial(snap)
+    if not _plan_stops(snap):
+        return tr('الاشتراك يتجدد: {0}', _plan_when(snap, now))
+    if snap.sub_ends <= now:
+        return tr('انتهت التجربة') if trial else tr('انتهى الاشتراك')
+    when = _plan_when(snap, now)
+    return tr('التجربة تنتهي: {0}', when) if trial else tr('الاشتراك ينتهي: {0}', when)
 
 
 def _icon_url(snap: studio_core.AccountSnapshot) -> str:
@@ -192,9 +257,11 @@ def _icon_url(snap: studio_core.AccountSnapshot) -> str:
     return url.toString()
 
 
-def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) -> dict:
-    """Everything one card shows, as plain values QML can bind to."""
+def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None, *, dim: bool = True) -> dict:
+    """Everything one card shows, as plain values QML can bind to. `dim`: an ended or free account's
+    card is shown faded (the Settings choice "at the bottom" or "hidden"; not "like any account")."""
     worst, _, _ = studio_core.account_bottleneck(snap)
+    inactive = studio_core.plan_inactive(snap)
     _, avail, _ = studio_ui._format_quota_chip(snap)
     hint, hint_warn = _hint(snap)
     return {
@@ -212,6 +279,8 @@ def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) ->
         "signedIn": bool(snap.signed_in),
         "isMain": bool(snap.is_main),
         "best": snap.key == best_key,
+        "inactive": inactive,                         # "ended" | "free" | ""
+        "dim": bool(inactive) and dim,
         "rings": [
             {"label": lbl, "pct": float(pct), "reset": tr("يتجدد {0}", studio_widgets.humanize_reset_ar(rst))
              if (usage._reset_seconds(rst) or 0) > 0 else ""}          # a window that already renewed: no time
@@ -225,6 +294,7 @@ def snapshot_to_view(snap: studio_core.AccountSnapshot, best_key: str | None) ->
         "loginWarn": login_status(snap.login_expires)[1],
         "subText": subscription_status(snap)[0],
         "subWarn": subscription_status(snap)[1],
+        "subLine": subscription_line(snap) if subscription_countdown(snap)[2] else "",   # its line on the card
         "subDays": subscription_days(snap),           # -1 = no date yet
         "priority": studio_features.priority_reason(snap),   # why it is near the top, or ""
         "subBig": subscription_countdown(snap)[0],
@@ -278,7 +348,7 @@ def reset_timeline(snaps, now: float | None = None) -> list[dict]:
             out.append({"key": s.key, "name": s.display_name, "color": s.color_hex, "label": label,
                         "short": f"{studio_core.short_account_label(s)} {label}", "named": False,
                         "pct": float(pct), "pos": secs / span,
-                        "tip": tr('{0} · {1}: يتجدد {2} (المستخدم {3:.0f}%)', s.display_name, label,
+                        "tip": tr('الحساب {0} · {1}: يتجدد {2} (المستخدم %{3:.0f})', s.display_name, label,
                                   studio_widgets.humanize_reset_ar(iso), pct)})
     out.sort(key=lambda r: r["pos"])
     last = -1.0
@@ -331,9 +401,15 @@ class StudioBridge(QObject):
         self._summary = ""
         self._claude_missing = False
         self._claude_installing = False
+        self._claude_update_text = ""           # Claude Desktop is being updated (claude_update); "" = it is not
+        self._claude_update_action = ""
         self._update_text = ""                  # "" hides the Update button
         self._intro_played = False              # the window's opening reveal, once per run
         self._update_busy = False
+        self._hidden_count = 0                  # ended / free cards left out ("hidden" in Settings)
+        self._hidden_text = ""                  # the line under the cards about them; "" = no line
+        self._hidden_button = ""
+        self._dim_inactive = True               # their cards dimmed (all but "normal")
         self._auto_min = bool(studio_core.get_studio_pref("auto_minimize_others", True))
         self._lang = i18n.current()
         import motion
@@ -366,10 +442,20 @@ class StudioBridge(QObject):
     resets = Property("QVariantList", lambda self: self._resets, notify=changed)
     summary = Property(str, lambda self: self._summary, notify=changed)
     claudeMissing = Property(bool, lambda self: self._claude_missing, notify=changed)
+    claudeUpdateText = Property(str, lambda self: self._claude_update_text, notify=changed)
+    claudeUpdateAction = Property(str, lambda self: self._claude_update_action, notify=changed)
     claudeInstalling = Property(bool, lambda self: self._claude_installing, notify=changed)
     updateText = Property(str, lambda self: self._update_text, notify=changed)
     updateBusy = Property(bool, lambda self: self._update_busy, notify=changed)
     introPlayed = Property(bool, lambda self: self._intro_played, notify=changed)
+    hiddenCount = Property(int, lambda self: self._hidden_count, notify=changed)
+    hiddenText = Property(str, lambda self: self._hidden_text, notify=changed)
+    hiddenButton = Property(str, lambda self: self._hidden_button, notify=changed)
+
+    @Slot()
+    def toggleInactive(self) -> None:  # noqa: N802 - QML naming
+        """The line under the cards: show or hide the ended and free accounts."""
+        self._win.toggle_inactive()
 
     @Slot()
     def setIntroPlayed(self) -> None:  # noqa: N802 - QML naming
@@ -451,6 +537,11 @@ class StudioBridge(QObject):
     def findClaude(self) -> None:  # noqa: N802
         self._win.claude.check(manual=True)
 
+    # --- Claude Desktop's own update (claude_update) --- #
+    @Slot()
+    def claudeUpdateAct(self) -> None:  # noqa: N802
+        self._win.claude_updater.act()
+
     @Slot(str)
     def openSession(self, cli: str) -> None:  # noqa: N802
         """A session chip was clicked: the relay window, with that session picked."""
@@ -519,6 +610,12 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         self.claude.changed.connect(lambda: self.bridge.set(claude_missing=self.claude.missing,
                                                             claude_installing=self.claude.installing))
         self.claude.check()
+        import claude_update
+
+        self.claude_updater = claude_update.ClaudeUpdater(self)
+        self.claude_updater.changed.connect(
+            lambda: self.bridge.set(claude_update_text=self.claude_updater.text,
+                                    claude_update_action=self.claude_updater.action))
         # Qt Quick's GPU path costs ~160 MB in the graphics driver even for an empty window; the
         # software renderer draws the same frames (they are images) for ~50 MB. No shader effects
         # are used anywhere in qml/, so nothing is lost.
@@ -707,14 +804,35 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         snaps = list(self._snapshots)
         if getattr(self, "_dragging", False) and getattr(self, "_shown_order", None):
             pos = {k: i for i, k in enumerate(self._shown_order)}
-            return sorted(snaps, key=lambda s: pos.get(s.key, len(pos)))
-        if studio_core.get_studio_pref(studio_features.ORDER_PREF, True):
-            snaps = studio_features.use_first_order(snaps)
+            return [s for s in sorted(snaps, key=lambda s: pos.get(s.key, len(pos))) if s.key in pos]
+        mode = studio_features.inactive_mode()
+        inactive = sum(1 for s in snaps if studio_core.plan_inactive(s))
+        showing = mode == "hidden" and getattr(self, "_show_inactive", False)
+        if showing:
+            mode = "bottom"                      # «show» on the hidden line: for this run, at the bottom
+        snaps, hidden = studio_features.arrange_cards(
+            snaps, smart=bool(studio_core.get_studio_pref(studio_features.ORDER_PREF, True)), mode=mode)
         self._shown_order = [s.key for s in snaps]
+        line = bool(inactive) and (bool(hidden) or showing)
+        self._card_extras = {                    # what _render_cards tells QML besides the cards
+            "hidden_count": len(hidden), "dim_inactive": mode != "normal",
+            "hidden_text": (tr('حسابات منتهية أو مجانية: {0}', inactive)
+                            + "  ·  " + (tr('ظاهرة الآن') if showing else tr('مخفية'))) if line else "",
+            "hidden_button": (tr('إخفاء') if showing else tr('إظهار')) if line else ""}
         return snaps
 
+    def toggle_inactive(self) -> None:
+        """The line under the cards: show the hidden ended and free accounts, or hide them again."""
+        self._show_inactive = not getattr(self, "_show_inactive", False)
+        if self._snapshots:
+            self._render_cards()
+
     def _render_cards(self, *, animate_gauges: bool = False) -> None:
-        self.bridge.set(accounts=[snapshot_to_view(s, self._best_key) for s in self._card_order()])
+        cards = self._card_order()
+        extras = getattr(self, "_card_extras", {})
+        self.bridge.set(**extras)                # the hidden count first: the grid reads it with the cards
+        dim = extras.get("dim_inactive", True)
+        self.bridge.set(accounts=[snapshot_to_view(s, self._best_key, dim=dim) for s in cards])
         self._push_today()
 
     def set_dragging(self, on: bool) -> None:
@@ -761,10 +879,13 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         self._add(m, "layers", "#E9DFD2", tr('استهلاك التوكنز'), self._on_open_tokens, art="tokens")
         self._add(m, "search", "#E9DFD2", tr('البحث في المحادثات'), self._on_open_search, art="search")
         self._add(m, "relay", "#E9DFD2", tr('مزامنة الإعداد بين الحسابات'), self._on_open_sync, art="sync")
+        self._add(m, "tag", "#E9DFD2", tr('حسابات ChatGPT'), self._on_open_gpt, art="add_account")
         self._add(m, "layers", "#E9DFD2", tr('الشريط العائم'), self._toggle_floating)
         self._add(m, "clock", "#E9DFD2", tr('التسخين المجدول'), self._on_open_warmup, art="warmup")
         self._add_work_modes_menu(m)
         m.addSeparator()
+        if not self.claude_updater.active:
+            self._add(m, "refresh", "#E9DFD2", tr('تحديث Claude…'), self.claude_updater.start, art="sync")
         self._add(m, "pin", "#E9DFD2", tr('إنشاء اختصار على سطح المكتب'), self._on_create_shortcut, art="pin")
         self._add(m, "keyboard", "#E9DFD2", tr('اختصارات لوحة المفاتيح'), self._on_show_shortcuts, art="shortcuts")
         self._add(m, "sparkle", "#E9DFD2", tr('دليل البداية'), self._on_open_guide, art="guide")

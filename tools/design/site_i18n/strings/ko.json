@@ -60,7 +60,7 @@
   "pin_d": "PC 밖으로 나가지 않는 PIN으로 앱을 잠급니다. 설정은 내보내고 가져올 수 있습니다.",
   "float_h": "플로팅 바와 단축키",
   "float_d": "항상 위에 떠 있는 바, 트레이 메뉴, 그리고 어느 앱에서든 원하는 계정을 불러오는 <kbd translate=\"no\">Ctrl</kbd>+<kbd translate=\"no\">Alt</kbd>+<kbd translate=\"no\">1</kbd>…<kbd translate=\"no\">9</kbd>.",
-  "also": "앱에는 이 밖에도 선택형 공유 세션 라이브러리, 계정 간 설정 동기화, 한도 임박 및 로그인 알림, 작업 표시줄의 계정별 색상, 아랍어를 포함한 10개 언어가 있습니다.",
+  "also": "앱에는 이 밖에도 선택형 공유 세션 라이브러리, 계정 간 설정 동기화, 한도 임박 및 로그인 알림, 작업 표시줄의 계정별 색상, Claude Desktop 원클릭 업데이트, 아랍어를 포함한 10개 언어가 있습니다.",
   "how_h": "1분이면 준비 끝",
   "how_p": "관리자 권한이 필요 없습니다.",
   "s1_h": "설치",
@@ -97,7 +97,7 @@
   "privacy_h": "개인정보와 안전",
   "privacy_alt": "방패 뒤 유리 돔 안에 안전하게 담긴 계정 카드들, 밖으로 나가는 것은 없음",
   "pr1_t": "로컬에서만",
-  "pr1_d": "원격 측정도, 자체 서버도 없습니다. 각 계정은 자기 몫으로만 claude.ai와 통신합니다.",
+  "pr1_d": "원격 측정도, 자체 서버도 없습니다. 각 계정은 자기 서비스와만 통신합니다(Claude는 claude.ai, ChatGPT는 chatgpt.com). 오류 보고서는 직접 켠 경우에만 개발자에게 전송됩니다.",
   "pr2_t": "자격 증명은 그대로",
   "pr2_d": "로그인 정보는 출력하거나 기록하거나 내보내지 않습니다.",
   "pr3_t": "Main은 보호됩니다",
@@ -116,7 +116,7 @@
   "q5": "Claude Code와 함께 쓸 수 있나요?",
   "a5": "네. Claude Code 세션을 나열하고, 계정 사이에서 옮기고, 토큰을 세며, Claude Code 상태 표시줄용 <code translate=\"no\">cladx statusline</code> 명령을 추가합니다.",
   "q6": "안전한가요? 제 데이터를 어딘가로 보내나요?",
-  "a6": "모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 몫으로만 claude.ai와 통신합니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다.",
+  "a6": "모든 것이 내 PC에서 실행됩니다. 원격 측정도 자체 서버도 없고, 각 계정은 자기 서비스와만 통신합니다(Claude는 claude.ai, ChatGPT는 chatgpt.com). 오류 보고서는 직접 켠 경우에만 개발자에게 전송됩니다. 로그인 정보는 기록하거나 내보내지 않으며, 소스 코드는 공개되어 있습니다.",
   "q7": "Windows가 “Windows의 PC 보호”라고 표시하는 이유는 무엇인가요?",
   "a7": "설치 프로그램이 새로 나왔고 아직 코드 서명이 되지 않아 Windows SmartScreen이 알아보지 못하기 때문입니다. <strong>추가 정보</strong>를 누른 다음 <strong>실행</strong>을 누르세요. 소스 코드와 모든 다운로드의 SHA-256 값은 GitHub에 공개되어 있습니다.",
   "q8": "무료인가요? macOS나 Linux에서도 되나요?",
@@ -129,5 +129,7 @@
   "foot_releases": "릴리스",
   "foot_integrations": "연동",
   "foot_security": "보안",
-  "foot_small": "GPL-3.0 라이선스(로고 파일 포함. Cladx Switcher 이름과 로고는 제작자의 상표). Cladx Switcher는 독립 프로젝트로, Anthropic과 제휴하거나 Anthropic의 승인을 받지 않았습니다. “Claude”는 Anthropic, PBC의 상표입니다."
+  "foot_small": "GPL-3.0 라이선스(로고 파일 포함. Cladx Switcher 이름과 로고는 제작자의 상표). Cladx Switcher는 독립 프로젝트로, Anthropic과 제휴하거나 Anthropic의 승인을 받지 않았습니다. “Claude”는 Anthropic, PBC의 상표입니다.",
+  "q10": "ChatGPT 계정도 지원하나요?",
+  "a10": "네. ChatGPT 계정을 추가하면 각 계정이 자기 ChatGPT 창에서 동시에 열리고, 5시간 및 주간 한도도 표시됩니다. 채팅과 프로젝트를 다른 계정으로 복사하고 마지막 이동을 취소할 수 있습니다. 원래 쓰던 ChatGPT는 읽기만 합니다."
 }

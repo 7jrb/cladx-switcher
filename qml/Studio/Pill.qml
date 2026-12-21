@@ -64,7 +64,9 @@ Item {
         Rectangle { visible: p.placeholder > 0; width: p.placeholder; height: Math.max(2, p.height * 0.06); radius: height / 2; color: "#EFE6D8"; anchors.verticalCenter: parent.verticalCenter }
         FadeText {
             id: label
-            visible: p.text !== ""; text: p.text; color: Theme.inkSoft; font.weight: Font.DemiBold; font.family: Theme.text
+            visible: p.text !== ""; color: Theme.inkSoft; font.weight: Font.DemiBold; font.family: Theme.text
+            // what does not fit even at the smallest size is cut through TextMetrics, not elide (see CutText)
+            text: p.text === "" ? "" : smallest.elidedText.replace(/\u200d/g, "")
             anchors.verticalCenter: parent.verticalCenter
             // long translations (de / ru) shrink a little, then elide, instead of running past the pill
             readonly property real room: p.width - 28
@@ -75,8 +77,10 @@ Item {
             width: Math.max(0, Math.min(fitMetrics.advanceWidth + 1, room))
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: Math.round(p.height * 0.27)
-            elide: Text.ElideRight
-            TextMetrics { id: fitMetrics; font: label.font; text: label.text }
+            TextMetrics { id: fitMetrics; font: label.font; text: p.text }     // the whole wording, so the pill's width never waits on the cut
+            TextMetrics { id: smallest; font.family: label.font.family; font.weight: label.font.weight
+                          font.pixelSize: label.minimumPixelSize; text: p.text
+                          elide: Text.ElideRight; elideWidth: Math.max(1, label.room) }
         }
     }
 }

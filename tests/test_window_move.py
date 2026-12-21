@@ -88,6 +88,21 @@ class MoveMenuTest(unittest.TestCase):
         moved, key, mode = win._run_autopilot.call_args[0]
         self.assertEqual((moved.cli_session_id, key, mode), ("c1", "b", ("same", None, None)))
 
+    def test_a_move_that_waits_shows_where_it_goes_and_can_be_called_off(self):
+        source, home = snap("a", "Work", 90, 50), snap("b", "Home", 23, 86)
+        win = self._win([source, home])
+        win._idle_moves = {"c1": (sess("c1"), "b", 0.0)}
+        win._notify = mock.Mock()
+        win._idle_timer = mock.Mock()
+        win._cancel_idle_move = lambda c: studio_ui.StudioWindow._cancel_idle_move(win, c)
+        items = self._open(win, source, [(sess("c1"), True)])
+        line = next(a for t, a in items.items() if "Home" in t and not a.isEnabled() and not t.startswith("Home"))
+        self.assertIn("Home", line.text())                                    # where it is waiting to go
+        cancel = next(a for a in items.values() if a.isEnabled() and a.text() == studio_ui.tr('ألغِ هذا النقل'))
+        cancel.trigger()
+        self.assertEqual(win._idle_moves, {})
+        self.assertTrue(win._notify.call_args.kwargs.get("always"))          # said even with notices off
+
     def test_an_account_with_no_session_offers_the_relay_window(self):
         source = snap("a", "Work", 10, 10)
         win = self._win([source, snap("b", "Home", 0, 0)])

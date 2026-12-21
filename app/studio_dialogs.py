@@ -196,6 +196,17 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
                    'وفيه رصيد غير مستخدم، ثم البقية حسب أقرب تجديد. حساب قارب على الانتهاء وباقيه ضئيل '
                    '(أقل من 10%) لا يأخذ أولوية. اختصارات Ctrl+Alt+1…9 تبقى على الترتيب الثابت.'))
         grid.addWidget(self.use_first, row, 0, 1, 2); row += 1
+        grid.addWidget(QLabel(tr('الحسابات المنتهية والمجانية')), row, 0)
+        self.inactive = QComboBox()
+        for label, data in ((tr('أسفل القائمة، باهتة'), "bottom"), (tr('مخفية'), "hidden"),
+                            (tr('مثل أي حساب'), "normal")):
+            self.inactive.addItem(label, data)
+        self.inactive.setCurrentIndex(max(0, self.inactive.findData(feats.inactive_mode())))
+        self.inactive.currentIndexChanged.connect(self._on_inactive_mode)
+        self.inactive.setToolTip(tr('حساب انتهى اشتراكه أو تجربته، أو خطته مجانية (بلا Claude Code). '
+                                    'لا يُرشَّح «الأنسب الآن» ولا ينقل إليه الطيار الآلي في كل الحالات. '
+                                    'يتغيّر مكان بطاقته فقط: جلساته وتوكنزه وسجل استهلاكه تبقى كما هي.'))
+        grid.addWidget(self.inactive, row, 1); row += 1
         grid.addWidget(_section(tr('التحديثات والتقارير'), "bell"), row, 0, 1, 2); row += 1
         if updates.UPDATE_REPO:
             self.check_updates = self._pref_check(tr('التحقق من وجود إصدار جديد مرة يومياً'), "check_updates", True)
@@ -649,6 +660,18 @@ class SettingsDialog(motion_fx.FxDialog, QDialog):
         if reply == QMessageBox.StandardButton.Yes:
             usage_history.clear()
             studio_ui.notify(self, tr('تم'), tr('مُسح سجل الاستهلاك.'))
+
+    def _on_inactive_mode(self, index: int) -> None:
+        import studio_features as feats
+
+        if index < 0:
+            return
+        studio_core.set_studio_pref(feats.INACTIVE_PREF, self.inactive.currentData())
+        if self._win is None:
+            return
+        self._win._show_inactive = False              # a «show» from the hidden line ends with the choice
+        if getattr(self._win, "_snapshots", None):
+            getattr(self._win, "_render_cards", lambda: None)()
 
     def _on_autopilot(self, _index: int) -> None:
         if _index >= 0:

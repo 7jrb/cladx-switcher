@@ -380,8 +380,10 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
         return edit
 
     def _fmt(self, hhmm: str) -> str:
+        # no isolate around it: "8:30 \u0635" sits in an Arabic line in order by itself (the isolate showed
+        # "\u0635 8:30"), and an isolate is a letter the UI font lacks: drawing it makes Qt open every font
         h, m = warmup.parse_time(hhmm)
-        return "\u2066" + clock_locale().toString(QTime(h, m), "h:mm AP" if self._h12 else "HH:mm") + "\u2069"
+        return clock_locale().toString(QTime(h, m), "h:mm AP" if self._h12 else "HH:mm")
 
     @staticmethod
     def _hhmm(edit: QTimeEdit) -> str:
@@ -478,7 +480,7 @@ class WarmupDialog(motion_fx.FxDialog, QDialog):
                 text += f" — {res['reply']}"
             when = str(res.get("at", "")).replace("T", " ")[:16]
             if len(when) == 16:
-                when = when[:10] + " " + self._fmt(when[11:]).strip("\u2066\u2069")
+                when = when[:10] + " " + self._fmt(when[11:])
             cells = [names.get(key, str(res.get("name", ""))), text, when]
             for col, value in enumerate(cells):
                 cell = QTableWidgetItem(value)

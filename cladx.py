@@ -14,6 +14,11 @@
     cladx warmup now [--accounts n|name,...|all]                 one tiny message to start the 5h window
     cladx warmup schedule HH:MM [--days ...] [--accounts ...] [--at name=HH:MM ...] [--wake] | unschedule | status
     cladx warmup auto [--accounts ...]                           1 min after each 5h window ends, while the app runs
+    cladx gpt list [--json]            ChatGPT accounts, plan, open state and 5h / 7d usage
+    cladx gpt open <n | name>          bring a ChatGPT account's window up (starts it when closed)
+    cladx gpt chats <n | name> [-n 20] [--json]      its chats (newest first) and projects
+    cladx gpt move <from> <to> [chat id ...] [--project id ...] [--close]
+                                       copy chats and projects to another ChatGPT account
 
 `relay last --to auto` is the autopilot from a script: the session touched most recently goes to
 the account bound to its project, else the best other account.
@@ -76,6 +81,7 @@ def account_dict(snap, n: int, best_key: str = "") -> dict:
         "usage": [{"window": lbl, "used_pct": round(pct, 1), "resets": reset} for lbl, pct, reset in snap.rows],
         "left_pct": None if not snap.rows else round(max(0.0, 100.0 - worst), 1),
         "best": snap.key == best_key,
+        "inactive": studio_core.plan_inactive(snap),     # "ended" | "free" | "": never "best"
     }
 
 
@@ -98,7 +104,7 @@ def cmd_list(args) -> None:
     for n, s in enumerate(snaps, 1):
         usage = "  ".join(f"{lbl} {pct:>3.0f}%" for lbl, pct, _ in s.rows) or ("signed out" if not s.signed_in else "—")
         state = "open" if s.running else "closed"
-        mark = "  <- best" if s.key == best_key else ""
+        mark = "  <- best" if s.key == best_key else (f"  ({why})" if (why := studio_core.plan_inactive(s)) else "")
         print(f"{n:>2}. {_shown(s.display_name):<18} {s.plan or '':<8} {state:<7} {usage}{mark}")
 
 
@@ -240,7 +246,7 @@ def _print_settings(model, effort, kept) -> None:
     if kept == "kept":
         print(f"Same model and effort there: {pick}.")
     elif kept == "later":
-        print(f"Pick {pick} in that window: a session there is answering, so it could not be set now.")
+        print(f"Pick {pick} in that window: it could not be set from here now.")
     elif kept == "main":
         print(f"Pick {pick} in that window: cladx never writes to the main account.")
 
@@ -261,6 +267,7 @@ def _archive_left(sess, target_key: str, delivery: str) -> str:
         "restart": f"Archived the old one in {src}: restarting its window so it leaves the list...",
         "later": f"Archived the old one in {src}; it leaves the list when that window restarts "
                  "(a session there is answering now).",
+        "pending": f"The old one in {src} is archived by the app once its window is closed.",
         "main": "The old one is in the main account, which cladx never writes to: archive it there yourself.",
         "running": f"Not archived: the old one is still answering in {src}. Archive it there once it is done.",
     }[status])
@@ -693,6 +700,136 @@ def cmd_parallel(args) -> None:
         print(f"[{n}] {res['account']}: {state} in {res['seconds']} s, log: {res['log']}")
 
 
+# --- ChatGPT accounts (gpt_accounts, gpt_move) --- #
+def _gpt_pick(ref: str):
+    import gpt_accounts
+
+    accounts = gpt_accounts.list_accounts()
+    if ref.isdigit() and 1 <= int(ref) <= len(accounts):
+        return accounts[int(ref) - 1]
+    low = ref.casefold()
+    for acc in accounts:
+        if low in (acc.key.casefold(), acc.name.casefold(), _shown(acc.name).casefold(), _shown(acc.key).casefold()):
+            return acc
+    matches = [a for a in accounts if low in a.name.casefold()]
+    if len(matches) == 1:
+        return matches[0]
+    sys.exit(f"No ChatGPT account matches '{ref}'. Run: cladx gpt list")
+
+
+def gpt_account_dict(acc, n: int, entry: dict | None) -> dict:
+    """One ChatGPT account for scripts: no token, no path, no e-mail."""
+    import gpt_accounts
+
+    rows = (entry or {}).get("rows") or []
+    return {
+        "n": n,
+        "key": acc.key,
+        "name": acc.name,
+        "main": acc.is_main,
+        "plan": acc.plan,
+        "open": acc.running,
+        "signed_in": acc.signed_in,
+        "usage": [{"window": r[0], "used_pct": round(float(r[1]), 1), "resets": r[2]} for r in rows],
+        "left_pct": None if not rows else round(gpt_accounts.left_pct(entry), 1),
+    }
+
+
+def cmd_gpt_list(args) -> None:
+    import gpt_accounts
+
+    accounts = gpt_accounts.list_accounts()
+    entries = {a.key: (gpt_accounts.fetch_usage(a.key) if a.signed_in else None) for a in accounts}
+    if args.json:
+        _print_json([gpt_account_dict(a, n, entries[a.key]) for n, a in enumerate(accounts, 1)])
+        return
+    if not accounts:
+        print("No ChatGPT accounts. Add one in the app: Tools > ChatGPT accounts.")
+    for n, a in enumerate(accounts, 1):
+        rows = (entries[a.key] or {}).get("rows") or []
+        usage = "  ".join(f"{r[0]} {float(r[1]):>3.0f}%" for r in rows) or ("signed out" if not a.signed_in else "-")
+        state = "open" if a.running else "closed"
+        print(f"{n:>2}. {_shown(a.name):<18} {a.plan or '':<8} {state:<7} {usage}")
+
+
+def cmd_gpt_open(args) -> None:
+    import gpt_accounts
+
+    acc = _gpt_pick(args.ref)
+    how = gpt_accounts.open_account(acc.key)
+    print(f"{_shown(acc.name)}: {'brought to the front' if how == 'focused' else 'started' if how == 'launched' else 'already open'}")
+
+
+def cmd_gpt_chats(args) -> None:
+    import gpt_move
+
+    acc = _gpt_pick(args.ref)
+    threads = gpt_move.list_threads(acc.key, archived=args.archived)[: max(1, args.n)]
+    projects = gpt_move.list_projects(acc.key)
+    if args.json:
+        _print_json({
+            "account": acc.name,
+            "projects": [{"id": p.id, "name": p.name, "folders": p.roots, "chats": p.chats} for p in projects],
+            "chats": [{"id": t.id, "title": t.title, "folder": t.cwd, "project": t.project_id or None,
+                       "updated": datetime.datetime.fromtimestamp(t.updated_at).isoformat(timespec="minutes"),
+                       "archived": t.archived} for t in threads],
+        })
+        return
+    names = {p.id: p.name for p in projects}
+    for p in projects:
+        print(f"project  {p.id}  {p.name}  ({p.chats} chats)")
+    for n, t in enumerate(threads, 1):
+        when = datetime.datetime.fromtimestamp(t.updated_at).strftime("%Y-%m-%d %H:%M")
+        where = names.get(t.project_id) or Path(t.cwd).name
+        print(f"{n:>2}. {t.id}  {when}  {t.title[:60]}  [{where}]")
+
+
+def cmd_gpt_move(args) -> None:
+    import gpt_accounts
+    import gpt_move
+
+    src, dst = _gpt_pick(args.source), _gpt_pick(args.target)
+    if not args.chat and not args.project:
+        sys.exit("Name at least one chat id or --project id. Run: cladx gpt chats <account>")
+    reopen = False
+    if args.close and gpt_accounts.running().get(dst.key):
+        if not gpt_accounts.close_account(dst.key):
+            sys.exit(f"{_shown(dst.name)}'s window did not close. Close it and try again.")
+        reopen = True
+    try:
+        res = gpt_move.move(src.key, dst.key, args.chat, args.project)
+    finally:
+        if reopen:
+            gpt_accounts.open_account(dst.key)
+    print(f"Moved to {_shown(dst.name)}: {len(res.copied)} chats, {len(res.projects)} projects added"
+          + (f", {len(res.already)} already there" if res.already else "")
+          + (f", {len(res.missing)} not found" if res.missing else ""))
+
+
+def _add_gpt_parser(sub) -> None:
+    p = sub.add_parser("gpt", help="ChatGPT accounts: each in its own window; move chats and projects")
+    gsub = p.add_subparsers(dest="gpt_cmd", required=True)
+    g = gsub.add_parser("list", help="ChatGPT accounts and usage")
+    g.add_argument("--json", action="store_true", help="machine-readable output")
+    g.set_defaults(fn=cmd_gpt_list)
+    g = gsub.add_parser("open", help="bring a ChatGPT account's window up")
+    g.add_argument("ref", help="number or name from 'cladx gpt list'")
+    g.set_defaults(fn=cmd_gpt_open)
+    g = gsub.add_parser("chats", help="an account's chats and projects")
+    g.add_argument("ref", help="number or name from 'cladx gpt list'")
+    g.add_argument("-n", type=int, default=20)
+    g.add_argument("--archived", action="store_true", help="archived chats too")
+    g.add_argument("--json", action="store_true", help="machine-readable output")
+    g.set_defaults(fn=cmd_gpt_chats)
+    g = gsub.add_parser("move", help="copy chats and projects to another ChatGPT account (the main one is only read)")
+    g.add_argument("source", help="the account they are in")
+    g.add_argument("target", help="the account they go to (an added one)")
+    g.add_argument("chat", nargs="*", help="chat ids from 'cladx gpt chats'")
+    g.add_argument("--project", action="append", default=[], help="a project id: the project with all its chats")
+    g.add_argument("--close", action="store_true", help="close the target's window for the move and open it again")
+    g.set_defaults(fn=cmd_gpt_move)
+
+
 def main(argv: list[str] | None = None) -> int:
     # Run from a terminal inside a Claude Code session (how AI agents use cladx), the environment
     # belongs to that session's account: its e-mail, UUIDs and session tokens, and its profile's
@@ -716,6 +853,7 @@ def _run(argv: list[str] | None) -> int:
     # list / best / switch best reuse any reading under 5 minutes old, from this or the app's process:
     # an agent that calls cladx in a loop must not turn into a stream of requests
     studio_core.enable_shared_usage_cache(reuse_seconds=300)
+    studio_core.session_format.enable()       # after a Claude update, look before writing its files
     parser = argparse.ArgumentParser(prog="cladx", description="Cladx Switcher from the terminal.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("list", help="accounts and usage")
@@ -743,6 +881,7 @@ def _run(argv: list[str] | None) -> int:
     p.add_argument("--no-archive", dest="archive", action="store_false", help="keep the old session listed")
     p.set_defaults(fn=cmd_relay)
     _add_warmup_parser(sub)
+    _add_gpt_parser(sub)
     p = sub.add_parser("share", help="shared session library: every Claude Code session in every account")
     p.add_argument("action", choices=("on", "off", "sync", "status"), nargs="?", default="status")
     p.add_argument("--json", action="store_true", help="machine-readable output")

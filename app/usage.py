@@ -703,16 +703,12 @@ def _fetch_claude(name: str, profile_dir: Path) -> ProfileUsage:
 _CODEX_USAGE_URL = "https://chatgpt.com/backend-api/codex/usage"
 
 
-# The old console manager's Codex readout (Cladx itself reads Claude only) keeps its browser name: an
-# honest one was not checked against chatgpt.com.
-_CODEX_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-             "(KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36")
-
-
+# The ChatGPT accounts (gpt_accounts) and the old console manager read it under the app's own name,
+# like every other request (chatgpt.com answers it as it does a browser).
 def _codex_get(url: str, access_token: str, account_id: str, timeout: float = 20.0):
     req = urllib.request.Request(url, headers={
-        "User-Agent": _CODEX_UA,
-        "Accept": "*/*",
+        "User-Agent": _user_agent(),
+        "Accept": "application/json",
     })
     req.add_unredirected_header("Authorization", f"Bearer {access_token}")
     req.add_unredirected_header("Chatgpt-account-id", account_id or "")

@@ -60,7 +60,7 @@
   "pin_d": "用一个永远不离开你电脑的 PIN 锁住应用。设置可以导出和导入。",
   "float_h": "悬浮条和快捷键",
   "float_d": "始终置顶的悬浮条、托盘菜单，以及在任何应用中调出任意账号的 <kbd translate=\"no\">Ctrl</kbd>+<kbd translate=\"no\">Alt</kbd>+<kbd translate=\"no\">1</kbd>…<kbd translate=\"no\">9</kbd>。",
-  "also": "应用里还有：可选的共享会话库、账号之间的设置同步、接近上限和登录提醒、任务栏上每个账号各自的颜色，以及包括阿拉伯语在内的 10 种语言。",
+  "also": "应用里还有：可选的共享会话库、账号之间的设置同步、接近上限和登录提醒、任务栏上每个账号各自的颜色、一键更新 Claude Desktop，以及包括阿拉伯语在内的 10 种语言。",
   "how_h": "一分钟完成设置",
   "how_p": "不需要管理员权限。",
   "s1_h": "安装",
@@ -97,7 +97,7 @@
   "privacy_h": "隐私与安全",
   "privacy_alt": "账号卡片安全地放在玻璃罩下，前面有一面盾牌；任何东西都不会外流",
   "pr1_t": "仅在本地",
-  "pr1_d": "没有遥测，也没有我们自己的服务器。每个账号只为自己与 claude.ai 通信。",
+  "pr1_d": "没有遥测，也没有我们自己的服务器。每个账号只与自己的服务通信：Claude 账号连接 claude.ai，ChatGPT 账号连接 chatgpt.com。错误报告只有在你开启后才会发送给开发者。",
   "pr2_t": "凭据不外流",
   "pr2_d": "登录数据从不打印、记录或导出。",
   "pr3_t": "Main 受到保护",
@@ -116,7 +116,7 @@
   "q5": "它支持 Claude Code 吗？",
   "a5": "支持。它会列出你的 Claude Code 会话，在账号之间迁移它们，统计它们的 token，并为 Claude Code 的状态栏提供 <code translate=\"no\">cladx statusline</code> 命令。",
   "q6": "安全吗？会把我的数据发到别处吗？",
-  "a6": "一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只为自己与 claude.ai 通信。登录数据从不记录或导出，源代码也是公开的。",
+  "a6": "一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只与自己的服务通信：Claude 账号连接 claude.ai，ChatGPT 账号连接 chatgpt.com。错误报告只有在你开启后才会发送给开发者。登录数据从不记录或导出，源代码也是公开的。",
   "q7": "为什么 Windows 提示“Windows 已保护你的电脑”？",
   "a7": "安装程序是新的，还没有代码签名，所以 Windows SmartScreen 不认识它。选择 <strong>更多信息</strong>，然后点 <strong>仍要运行</strong>。源代码和每个下载的 SHA-256 校验值都发布在 GitHub 上。",
   "q8": "免费吗？能在 macOS 或 Linux 上用吗？",
@@ -129,5 +129,7 @@
   "foot_releases": "版本发布",
   "foot_integrations": "集成",
   "foot_security": "安全",
-  "foot_small": "GPL-3.0 许可证（含标志文件；Cladx Switcher 的名称和标志仍是作者的商标）。Cladx Switcher 是独立项目，与 Anthropic 无关联，也未获其认可。“Claude”是 Anthropic, PBC 的商标。"
+  "foot_small": "GPL-3.0 许可证（含标志文件；Cladx Switcher 的名称和标志仍是作者的商标）。Cladx Switcher 是独立项目，与 Anthropic 无关联，也未获其认可。“Claude”是 Anthropic, PBC 的商标。",
+  "q10": "也支持 ChatGPT 账号吗？",
+  "a10": "支持。添加 ChatGPT 账号后，每个账号都会在自己的 ChatGPT 窗口中同时打开，并显示其 5 小时和每周上限。你可以把聊天和项目复制到另一个账号，并撤销最近一次转移。你自己的 ChatGPT 只会被读取。"
 }

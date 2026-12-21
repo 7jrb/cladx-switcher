@@ -1,7 +1,8 @@
 # Security
 
-Cladx Switcher keeps every account's sign-in data on your own computer (in `ClaudeProfiles/` next to the
-app). It never sends it anywhere and never stores your Claude tokens in its own files.
+Cladx Switcher keeps every account's sign-in data on your own computer (in `ClaudeProfiles/` and
+`CodexProfiles/` next to the app). It is only ever used with that account's own service (claude.ai
+or chatgpt.com), and your tokens are never stored in the app's own files.
 
 ## Reporting a problem
 

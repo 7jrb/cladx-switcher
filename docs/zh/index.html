@@ -53,8 +53,8 @@
       "description": "免费开源的 Windows 应用，在各自隔离的配置文件中并排运行多个 Claude Desktop 账号，显示每个账号的 5 小时上限、每周上限和重置时间，并在一个账号达到上限时把 Claude Code 会话迁移到另一个账号。",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "1.0.21",
-      "dateModified": "2026-12-07",
+      "softwareVersion": "1.0.22",
+      "dateModified": "2026-12-22",
       "inLanguage": [
         "en",
         "ar",
@@ -145,7 +145,7 @@
           "name": "安全吗？会把我的数据发到别处吗？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只为自己与 claude.ai 通信。错误报告只有在你开启后才会发送给开发者。登录数据从不记录或导出，源代码也是公开的。"
+            "text": "一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只与自己的服务通信：Claude 账号连接 claude.ai，ChatGPT 账号连接 chatgpt.com。错误报告只有在你开启后才会发送给开发者。登录数据从不记录或导出，源代码也是公开的。"
           }
         },
         {
@@ -170,6 +170,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "可以。cladx 命令会以 JSON 输出每个账号的用量，cladx 技能会教 Claude Code 和其他智能体检查哪个账号有余量，并在征得你同意后迁移会话。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "也支持 ChatGPT 账号吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "支持。添加 ChatGPT 账号后，每个账号都会在自己的 ChatGPT 窗口中同时打开，并显示其 5 小时和每周上限。你可以把聊天和项目复制到另一个账号，并撤销最近一次转移。你自己的 ChatGPT 只会被读取。"
           }
         }
       ]
@@ -303,7 +311,7 @@
           <div><h3>悬浮条和快捷键</h3><p>始终置顶的悬浮条、托盘菜单，以及在任何应用中调出任意账号的 <kbd translate="no">Ctrl</kbd>+<kbd translate="no">Alt</kbd>+<kbd translate="no">1</kbd>…<kbd translate="no">9</kbd>。</p></div>
         </article>
       </div>
-      <p class="also">应用里还有：可选的共享会话库、账号之间的设置同步、接近上限和登录提醒、任务栏上每个账号各自的颜色，以及包括阿拉伯语在内的 10 种语言。</p>
+      <p class="also">应用里还有：可选的共享会话库、账号之间的设置同步、接近上限和登录提醒、任务栏上每个账号各自的颜色、一键更新 Claude Desktop，以及包括阿拉伯语在内的 10 种语言。</p>
     </div>
   </section>
 
@@ -314,7 +322,7 @@
         <p>不需要管理员权限。</p>
       </div>
       <ol class="steps">
-        <li><h3>安装</h3><p>从最新版本下载 <code translate="no">CladxSwitcher-Setup-1.0.21.exe</code> 并运行。它只为你自己安装，并在开始菜单中添加快捷方式。</p></li>
+        <li><h3>安装</h3><p>从最新版本下载 <code translate="no">CladxSwitcher-Setup-1.0.22.exe</code> 并运行。它只为你自己安装，并在开始菜单中添加快捷方式。</p></li>
         <li><h3>添加账号</h3><p>点击 <strong>添加账号</strong>，在它的窗口中登录一次。它会保持登录，存放在自己独立隔离的 Claude Desktop 配置文件中。</p></li>
         <li><h3>关注上限</h3><p>每个账号都显示 5 小时和每周用量以及重置时间，并标出余量最多的账号。</p></li>
         <li><h3>继续工作</h3><p>一个账号用完时，把 Claude Code 会话迁移到另一个账号，或者交给自动驾驶。</p></li>
@@ -377,7 +385,7 @@
       <div class="privacy">
         <img src="../img/privacy.webp" width="1200" height="675" loading="lazy" alt="账号卡片安全地放在玻璃罩下，前面有一面盾牌；任何东西都不会外流">
         <dl class="promises">
-          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">仅在本地</dt><dd>没有遥测，也没有我们自己的服务器。每个账号只为自己与 claude.ai 通信。错误报告只有在你开启后才会发送给开发者。</dd></div>
+          <div><dt><img class="i" src="../img/icons/pc.webp" width="32" height="32" alt="">仅在本地</dt><dd>没有遥测，也没有我们自己的服务器。每个账号只与自己的服务通信：Claude 账号连接 claude.ai，ChatGPT 账号连接 chatgpt.com。错误报告只有在你开启后才会发送给开发者。</dd></div>
           <div><dt><img class="i" src="../img/icons/key.webp" width="32" height="32" alt="">凭据不外流</dt><dd>登录数据从不打印、记录或导出。</dd></div>
           <div><dt><img class="i" src="../img/icons/shield.webp" width="32" height="32" alt="">Main 受到保护</dt><dd>你原来的 Claude Desktop 配置文件只读不写。</dd></div>
           <div><dt><img class="i" src="../img/icons/code.webp" width="32" height="32" alt="">开源</dt><dd>每一行代码都在 <a href="https://github.com/7jrb/cladx-switcher">GitHub</a> 上，每个下载都附有 SHA-256 校验值。</dd></div>
@@ -401,13 +409,15 @@
         <details><summary><h3>它支持 Claude Code 吗？</h3></summary>
           <div><p>支持。它会列出你的 Claude Code 会话，在账号之间迁移它们，统计它们的 token，并为 Claude Code 的状态栏提供 <code translate="no">cladx statusline</code> 命令。</p></div></details>
         <details><summary><h3>安全吗？会把我的数据发到别处吗？</h3></summary>
-          <div><p>一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只为自己与 claude.ai 通信。错误报告只有在你开启后才会发送给开发者。登录数据从不记录或导出，源代码也是公开的。</p></div></details>
+          <div><p>一切都在你的电脑上运行。没有遥测，也没有我们自己的服务器；每个账号只与自己的服务通信：Claude 账号连接 claude.ai，ChatGPT 账号连接 chatgpt.com。错误报告只有在你开启后才会发送给开发者。登录数据从不记录或导出，源代码也是公开的。</p></div></details>
         <details><summary><h3>为什么 Windows 提示“Windows 已保护你的电脑”？</h3></summary>
           <div><p>安装程序是新的，还没有代码签名，所以 Windows SmartScreen 不认识它。选择 <strong>更多信息</strong>，然后点 <strong>仍要运行</strong>。源代码和每个下载的 SHA-256 校验值都发布在 GitHub 上。</p></div></details>
         <details><summary><h3>免费吗？能在 macOS 或 Linux 上用吗？</h3></summary>
           <div><p>免费开源，采用 GPL-3.0 许可证。只能在 Windows 10 和 11 上运行。</p></div></details>
         <details><summary><h3>像 Claude Code 这样的 AI 智能体能使用 Cladx Switcher 吗？</h3></summary>
           <div><p>可以。<code translate="no">cladx</code> 命令会以 JSON 输出每个账号的用量，<a href="https://github.com/7jrb/cladx-switcher/blob/main/skills/cladx/SKILL.md">cladx 技能</a>会教 Claude Code 和其他智能体检查哪个账号有余量，并在征得你同意后迁移会话。</p></div></details>
+        <details><summary><h3>也支持 ChatGPT 账号吗？</h3></summary>
+          <div><p>支持。添加 ChatGPT 账号后，每个账号都会在自己的 ChatGPT 窗口中同时打开，并显示其 5 小时和每周上限。你可以把聊天和项目复制到另一个账号，并撤销最近一次转移。你自己的 ChatGPT 只会被读取。</p></div></details>
       </div>
     </div>
   </section>
@@ -422,7 +432,7 @@
             <a class="btn btn-primary" href="https://github.com/7jrb/cladx-switcher/releases/latest">下载 Windows 版</a>
             <a class="btn btn-quiet" href="https://github.com/7jrb/cladx-switcher">源代码</a>
           </div>
-          <p>版本 1.0.21，更新于 <time datetime="2026-12-12">2026年12月12日</time>。需要 Windows 10 或 11（64 位）和 Claude Desktop 应用，会话功能还需要 Claude Code。</p>
+          <p>版本 1.0.22，更新于 <time datetime="2026-12-22">2026年12月22日</time>。需要 Windows 10 或 11（64 位）和 Claude Desktop 应用，会话功能还需要 Claude Code。</p>
         </div>
       </div>
     </div>

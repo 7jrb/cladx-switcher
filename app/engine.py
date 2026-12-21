@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
 
+import claude_hold
 import detached
 import paths
 
@@ -153,6 +154,8 @@ def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | No
          only the fallback; once it was needed, the session goes straight to it;
       3. if all are refused, AppLaunchDenied says what to do and crash.log keeps the details."""
     app = app or _current
+    if app.key == "claude":
+        claude_hold.check()             # being updated: a window of the old version would block it
     args = [str(a) for a in args]
     alias = execution_alias(app)
     if app.key in _via_alias and alias is not None:

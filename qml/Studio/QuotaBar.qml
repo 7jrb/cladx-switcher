@@ -46,10 +46,10 @@ Item {
         text: Math.round(bar.pct) + "%"; color: Theme.ink; font.pixelSize: 12; font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignLeft
     }
-    Text {
+    CutText {
         id: when
         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-        width: Math.min(implicitWidth, bar.width * 0.36)
-        text: bar.reset; color: Theme.inkFaint; font.pixelSize: 11; elide: Text.ElideRight
+        width: Math.min(fullWidth, bar.width * 0.36)
+        full: bar.reset; color: Theme.inkFaint; font.pixelSize: 11
     }
 }

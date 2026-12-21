@@ -185,7 +185,7 @@ def head(code, folder, hl, locale, s, version, date):
     others = "".join(f'<meta property="og:locale:alternate" content="{o}">\n' for c, *_, o in LANGS if o != locale)
     faq = [{"@type": "Question", "name": strip_tags(s[f"q{i}"]),
             "acceptedAnswer": {"@type": "Answer", "text": strip_tags(fill(s[f"a{i}"], code, version, date))}}
-           for i in range(1, 10)]
+           for i in range(1, 11)]
     graph = {"@context": "https://schema.org", "@graph": [
         {"@type": "SoftwareApplication", "@id": BASE + "#app", "name": "Cladx Switcher", "alternateName": "cladx",
          "description": h["app_description"], "applicationCategory": "UtilitiesApplication",

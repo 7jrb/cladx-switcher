@@ -690,7 +690,7 @@ class StudioCoreTests(unittest.TestCase):
             self.assertTrue(relay_dlg.archive_chk.isChecked())           # archiving the old one is on by default
             relay_dlg.archive_chk.setChecked(True)
             self.assertIs(studio_core.get_studio_pref("relay_archive_source"), True)
-            for status in ("done", "restart", "later", "main", "running"):
+            for status in ("done", "pending", "main", "running"):
                 self.assertTrue(studio_ui.archive_note(status, "Work"))
             relay_dlg.close()
             add_dlg = studio_ui.AddAccountDialog(win)
@@ -765,7 +765,7 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual([used for _, used, _ in windows], [49.0, 100.0])
         self.assertEqual(note, "")
         self.assertEqual(combo.itemText(0), "Work")                     # the name alone: type-ahead still finds it
-        self.assertIn("51%", combo.toolTip())
+        self.assertIn("%51", combo.toolTip())        # "%" first in Arabic: drawn "51%", with no direction mark
         self.assertIn("note", str(combo.itemData(1, Qt.ItemDataRole.ToolTipRole)))
         combo.resize(560, 36)
         self.assertFalse(combo.grab().isNull())                         # the closed box draws both rings
@@ -908,16 +908,16 @@ class StudioCoreTests(unittest.TestCase):
         finally:
             i18n.set_language("ar", persist=False)
 
-    def test_a_line_that_starts_with_a_name_keeps_the_interface_direction(self) -> None:
+    def test_a_filled_line_carries_no_direction_mark(self) -> None:
+        """A mark is a letter the UI font lacks: drawing one makes Qt open every font on the PC."""
         import i18n
 
         try:
-            i18n.set_language("en", persist=False)
-            self.assertEqual(i18n.lead_direction("مشروع is running"), "‎مشروع is running")
-            self.assertEqual(i18n.lead_direction("Meridian is open"), "Meridian is open")
             i18n.set_language("ar", persist=False)
-            self.assertEqual(i18n.lead_direction("Meridian مفتوح"), "‏Meridian مفتوح")
-            self.assertEqual(i18n.lead_direction("«مشروع» يعمل"), "«مشروع» يعمل")
+            self.assertEqual(i18n.tr("الجلسة «{0}» مفتوحة الآن في {1}.", "Meridian", "Work"),
+                             "الجلسة «Meridian» مفتوحة الآن في Work.")
+            i18n.set_language("en", persist=False)
+            self.assertFalse(any(ch in i18n.tr("{0} hit its limit", "مشروع") for ch in "‎‏"))
         finally:
             i18n.set_language("ar", persist=False)
 
@@ -1260,21 +1260,53 @@ class SubscriptionDateTests(unittest.TestCase):
         self.assertFalse(snaps[0].sub_manual)
         self.assertTrue(snaps[0].sub_renews)
 
+    def test_a_renewal_that_never_came_is_an_ended_plan(self):
+        now = time.time()
+        meta = {"subs": {"acc1": {"status": "active", "ends": now + 20 * 86400, "renews": True, "at": now - 86400}},
+                "sub_status": {"acc1": "canceled"}}
+        snap = self._snap(plan="Free")
+        studio_core._apply_subscriptions([snap], meta)
+        self.assertFalse(snap.sub_renews)
+        self.assertEqual(studio_core.plan_inactive(snap, now), "ended")
+        still = self._snap(plan="Pro")                   # cancelled but paid, or paid again: the date stands
+        studio_core._apply_subscriptions([still], meta)
+        self.assertTrue(still.sub_renews)
+        self.assertAlmostEqual(still.sub_ends, now + 20 * 86400)
+
     def test_card_text(self):
         import studio_quick
         now = datetime.datetime(2026, 12, 5, 12).timestamp()
         day = 86400
+        at = now + 3.5 * 3600
         text = lambda **kw: studio_quick.subscription_status(self._snap(**kw), now)
+        clock = mock.patch("PySide6.QtCore.QLocale.timeFormat", return_value="h:mm AP")
+        clock.start()
+        self.addCleanup(clock.stop)
         self.assertEqual(text(), ("", False))
-        renews, warn = text(sub_ends=now + 12 * day, sub_renews=True, sub_status="active")
-        self.assertEqual(renews, "الاشتراك يتجدد بعد 12 يوم (2026/12/17)")
+        renews, warn = text(sub_ends=at + 12 * day, sub_renews=True, sub_status="active")
+        self.assertEqual(renews, "الاشتراك يتجدد: الخميس 2026/12/17، 3:30 م (بعد 12 ي 3 س)")
         self.assertFalse(warn)                          # a plan that renews never warns
-        self.assertEqual(text(sub_ends=now + 3 * day, sub_status="active"),
-                         ("الاشتراك ينتهي بعد 3 يوم (2026/12/08)", True))
-        self.assertFalse(text(sub_ends=now + 9 * day)[1])
-        self.assertEqual(text(sub_ends=now + 2 * day, sub_status="trialing")[0], "التجربة تنتهي بعد 2 يوم (2026/12/07)")
-        self.assertEqual(text(sub_ends=now + 3600), ("الاشتراك ينتهي اليوم", True))
+        self.assertEqual(text(sub_ends=at + 3 * day, sub_status="active"),
+                         ("الاشتراك ينتهي: الثلاثاء 2026/12/08، 3:30 م (بعد 3 ي 3 س)", True))
+        self.assertFalse(text(sub_ends=at + 9 * day)[1])
+        self.assertEqual(text(sub_ends=at + day, sub_status="trialing")[0], "التجربة تنتهي: غداً 3:30 م (بعد 1 ي 3 س)")
+        self.assertEqual(text(sub_ends=at), ("الاشتراك ينتهي: اليوم 3:30 م (بعد 3 س)", True))
+        self.assertEqual(text(sub_ends=now + 1500), ("الاشتراك ينتهي: اليوم 12:25 م (بعد 25 د)", True))
+        # only the day is known (the owner's own date, or a bare calendar date): no hour is made up
+        self.assertEqual(text(sub_ends=at + 3 * day, sub_manual=True)[0], "الاشتراك ينتهي: الثلاثاء 2026/12/08")
+        self.assertEqual(text(sub_ends=now + 3 * day)[0], "الاشتراك ينتهي: الثلاثاء 2026/12/08")
         self.assertEqual(text(sub_ends=now - day), ("انتهى الاشتراك", True))
+        trial = dict(sub_renews=True, sub_status="trialing")   # a charge is named: it still ends first
+        said, warn = text(sub_ends=at + 2 * day, **trial)
+        self.assertTrue(said.startswith("التجربة تنتهي: الإثنين 2026/12/07، 3:30 م"))
+        self.assertIn("إن لم ينجح الدفع", said)
+        self.assertTrue(warn)
+        self.assertEqual(text(sub_ends=now - 60, **trial), ("انتهت التجربة", True))
+        count = lambda **kw: studio_quick.subscription_countdown(self._snap(**kw), now)
+        self.assertEqual(count(sub_ends=at, **trial), ("3 س", "ينتهي 3:30 م", True))
+        self.assertEqual(count(sub_ends=at + 2 * day, **trial), ("2", "يوم للتجربة", True))
+        self.assertEqual(count(sub_ends=at, sub_renews=True, sub_status="active"), ("3 س", "يتجدد 3:30 م", False))
+        self.assertEqual(count(sub_ends=now - 60, **trial), ("انتهى", "التجربة", True))
         self.assertEqual(text(sub_status="past_due"), ("الدفع متأخر — الاشتراك معلّق", True))
 
 

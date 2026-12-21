@@ -369,6 +369,17 @@ class AutoModeTests(_Case):
         s.rows = [(label, pct, _iso(at) if at else "") for label, pct, at in rows]
         return s
 
+    def test_an_account_without_a_five_hour_limit_is_left_alone(self):
+        s = snap("Ultra")
+        s.rows = [("7d", 10.0, "")]
+        self.assertFalse(warmup.no_five_hour(s))         # another plan: its window has only not begun
+        s.plan = "Ultra"
+        self.assertTrue(warmup.no_five_hour(s))
+        s.rows = [("5h", 0.0, ""), ("7d", 10.0, "")]     # not verified yet: it still has the limit
+        self.assertFalse(warmup.no_five_hour(s))
+        s.rows = []                                      # nothing read yet
+        self.assertFalse(warmup.no_five_hour(s))
+
     def test_reply_word_and_command(self):
         self.assertEqual(warmup.reply_text(warmup.DEFAULT_MESSAGE), "هلا")
         self.assertEqual(warmup.reply_text("رد بـ «تم»"), "تم")

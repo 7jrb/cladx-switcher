@@ -60,7 +60,7 @@
   "pin_d": "Verrouillez l’application avec un PIN qui ne quitte jamais votre PC. Exportez et importez vos réglages.",
   "float_h": "Barre flottante et raccourcis",
   "float_d": "Une barre toujours au premier plan, un menu dans la zone de notification, et <kbd translate=\"no\">Ctrl</kbd>+<kbd translate=\"no\">Alt</kbd>+<kbd translate=\"no\">1</kbd>…<kbd translate=\"no\">9</kbd> pour faire apparaître n’importe quel compte depuis n’importe quelle application.",
-  "also": "Aussi dans l’application : une bibliothèque de sessions partagée facultative, la synchronisation de la configuration entre comptes, des rappels avant la limite et pour la connexion, une couleur par compte dans la barre des tâches, et 10 langues dont l’arabe.",
+  "also": "Aussi dans l’application : une bibliothèque de sessions partagée facultative, la synchronisation de la configuration entre comptes, des rappels avant la limite et pour la connexion, une couleur par compte dans la barre des tâches, la mise à jour de Claude Desktop en un clic, et 10 langues dont l’arabe.",
   "how_h": "Prêt en une minute",
   "how_p": "Aucun droit d’administrateur nécessaire.",
   "s1_h": "Installer",
@@ -97,7 +97,7 @@
   "privacy_h": "Confidentialité et sécurité",
   "privacy_alt": "Cartes de comptes à l’abri sous un dôme de verre, un bouclier devant ; rien n’en sort",
   "pr1_t": "Uniquement en local",
-  "pr1_d": "Aucune télémétrie et aucun serveur à nous. Chaque compte ne parle qu’à claude.ai, pour lui-même.",
+  "pr1_d": "Aucune télémétrie et aucun serveur à nous. Chaque compte ne parle qu’à son propre service : claude.ai pour Claude, chatgpt.com pour ChatGPT. Les rapports d’erreur ne parviennent au développeur que si vous les activez.",
   "pr2_t": "Les identifiants restent en place",
   "pr2_d": "Les données de connexion ne sont jamais affichées, journalisées ni exportées.",
   "pr3_t": "Main est protégé",
@@ -116,7 +116,7 @@
   "q5": "Est-ce que ça marche avec Claude Code ?",
   "a5": "Oui. Il liste vos sessions Claude Code, les déplace entre comptes, compte leurs tokens et ajoute la commande <code translate=\"no\">cladx statusline</code> pour la barre d’état de Claude Code.",
   "q6": "Est-ce sûr ? Envoie-t-il mes données quelque part ?",
-  "a6": "Tout tourne sur votre PC. Il n’y a ni télémétrie ni serveur à nous ; chaque compte ne parle qu’à claude.ai, pour lui-même. Les données de connexion ne sont jamais journalisées ni exportées, et le code source est ouvert.",
+  "a6": "Tout tourne sur votre PC. Il n’y a ni télémétrie ni serveur à nous ; chaque compte ne parle qu’à son propre service : claude.ai pour Claude, chatgpt.com pour ChatGPT. Les rapports d’erreur ne parviennent au développeur que si vous les activez. Les données de connexion ne sont jamais journalisées ni exportées, et le code source est ouvert.",
   "q7": "Pourquoi Windows affiche-t-il « Windows a protégé votre ordinateur » ?",
   "a7": "Le programme d’installation est récent et pas encore signé, donc Windows SmartScreen ne le connaît pas. Choisissez <strong>Informations complémentaires</strong>, puis <strong>Exécuter quand même</strong>. Le code source et les sommes SHA-256 de chaque téléchargement sont publiés sur GitHub.",
   "q8": "Est-ce gratuit ? Est-ce que ça marche sur macOS ou Linux ?",
@@ -129,5 +129,7 @@
   "foot_releases": "Versions",
   "foot_integrations": "Intégrations",
   "foot_security": "Sécurité",
-  "foot_small": "Licence GPL-3.0, fichiers du logo compris ; le nom et le logo de Cladx Switcher restent des marques de l’auteur. Cladx Switcher est un projet indépendant, sans lien avec Anthropic et non approuvé par elle. « Claude » est une marque d’Anthropic, PBC."
+  "foot_small": "Licence GPL-3.0, fichiers du logo compris ; le nom et le logo de Cladx Switcher restent des marques de l’auteur. Cladx Switcher est un projet indépendant, sans lien avec Anthropic et non approuvé par elle. « Claude » est une marque d’Anthropic, PBC.",
+  "q10": "Fonctionne-t-il aussi avec les comptes ChatGPT ?",
+  "a10": "Oui. Ajoutez des comptes ChatGPT : chacun s’ouvre dans sa propre fenêtre ChatGPT, tous en même temps, avec ses limites de 5 heures et hebdomadaire. Vous pouvez copier des discussions et des projets d’un compte à l’autre et annuler le dernier transfert. Votre propre ChatGPT est seulement lu."
 }

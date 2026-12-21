@@ -32,6 +32,8 @@ https://github.com/7jrb/cladx-switcher/releases/latest instead of guessing.
 | Warm-up mode (fixed times or auto), next sends and last results | `cladx warmup status --json` |
 | Shared session library state | `cladx share status --json` |
 | Which account would take which task (runs nothing) | `cladx parallel "task 1" "task 2" --dry-run --json` |
+| ChatGPT accounts and their 5h / 7d usage | `cladx gpt list --json` |
+| A ChatGPT account's chats (newest first) and projects | `cladx gpt chats <n\|name> -n 20 --json` |
 
 Each account from `list` and `best` looks like this:
 
@@ -41,7 +43,7 @@ Each account from `list` and `best` looks like this:
   "open": true, "signed_in": true,
   "usage": [{"window": "5h", "used_pct": 42.0, "resets": "2026-12-06T14:00:00+00:00"},
             {"window": "7d", "used_pct": 18.0, "resets": "2026-12-10T09:00:00+00:00"}],
-  "left_pct": 58.0, "best": true
+  "left_pct": 58.0, "best": true, "inactive": ""
 }
 ```
 
@@ -49,6 +51,8 @@ Each account from `list` and `best` looks like this:
   window, so it is the number to compare. `null` means no reading yet (signed out or never opened).
 - `resets` is the reset time from claude.ai (ISO 8601, usually UTC), or `""` when unknown. Convert
   it to the user's local time when you mention it.
+- `inactive` is `"ended"` (its plan or trial stopped) or `"free"` (Free plan, no Claude Code), else `""`.
+  Such an account shows little use because it cannot be used: `best` never picks it; don't move work to it.
 - `best` exits with an error when no account has quota left. Say so, and give the earliest reset
   from `cladx list --json`.
 - `cladx statusline` prints one line from cached values up to six hours old. Use `list` for fresh numbers.
@@ -75,6 +79,12 @@ These change something, so confirm before you run them:
   one minute after its 5-hour window ends, while Cladx Switcher is open; `cladx warmup unschedule`
   turns warm-up off. Ask the user first: every send uses a little quota.
 - **Shared session library:** `cladx share on|off|sync`.
+- **Bring a ChatGPT account's window up:** `cladx gpt open <n|name>` (each account runs its own
+  ChatGPT window, all open at once).
+- **Move ChatGPT chats or projects:** `cladx gpt move <from> <to> <chat id ...> [--project id] [--close]`
+  copies them to another account (ids from `cladx gpt chats`). They stay in the source too. The target
+  must be an added account (the main ChatGPT is only read) and its window closed: `--close` closes it
+  for the move and opens it again. The last move can be undone in the app.
 - **Run tasks side by side:** `cladx parallel "task 1" "task 2" [--file tasks.txt] [--cwd DIR]`
   starts one `claude -p` per task, each on its own signed-in account with room (emptiest first),
   in the same project folder, then waits and prints each one's result and log file. Tasks that
@@ -86,3 +96,4 @@ These change something, so confirm before you run them:
 - Don't read or edit the profile folders, `data/` or Claude's own files to get usage. Use `cladx`.
 - Don't print or store session keys, tokens or e-mail addresses.
 - The account marked `"main": true` is the user's own Claude Desktop sign-in. Never change its files.
+- The ChatGPT account marked `"main": true` is the user's own ChatGPT (`~/.codex`). Never change its files.

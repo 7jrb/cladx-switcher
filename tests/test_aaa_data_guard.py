@@ -39,6 +39,10 @@ token_usage.CACHE_FILE = SANDBOX / "token_usage_cache.json"
 
 class DataGuardTest(unittest.TestCase):
     def test_every_data_file_points_away_from_the_real_folder(self):
+        import gpt_accounts
+        import gpt_move
+
         for path in (engine.STATE_FILE, studio_core.STUDIO_META_FILE, usage._CACHE_FILE,
-                     usage_history.HISTORY_FILE, token_usage.CACHE_FILE):
+                     usage_history.HISTORY_FILE, token_usage.CACHE_FILE,
+                     gpt_accounts._usage_file(), gpt_move._history_file()):
             self.assertNotEqual(path.parent, REAL_DATA, path)

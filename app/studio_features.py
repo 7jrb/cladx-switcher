@@ -60,7 +60,7 @@ def choose_relay_target(snapshots, source_key: str, cwd: str = "", *, ready=None
     ready = ready or studio_core.relay_target_ready
     options = []
     for snap in snapshots:
-        if snap.key == source_key or not snap.signed_in or not ready(snap):
+        if snap.key == source_key or not snap.signed_in or not ready(snap) or studio_core.plan_inactive(snap):
             continue
         worst, _, _ = studio_core.account_bottleneck(snap)
         if worst >= _TARGET_CEILING:
@@ -169,15 +169,47 @@ def priority_reason(snap, now: float | None = None) -> str:
 
     kind, _ = loss_risk(snap, now)
     if kind == 0:
-        return tr('استخدمه قبل انتهاء الاشتراك: باقٍ {0:.0f}%', week_left(snap))
+        return tr('استخدمه قبل انتهاء الاشتراك: باقٍ %{0:.0f}', week_left(snap))
     if kind == 1:
-        return tr('الأسبوعي يتجدد قريباً: باقٍ {0:.0f}% غير مستخدم', week_left(snap))
+        return tr('الأسبوعي يتجدد قريباً: باقٍ %{0:.0f} غير مستخدم', week_left(snap))
     return ""
 
 
-def use_first_order(snapshots, now: float | None = None) -> list:
-    """The accounts in the order to use them (card_rank); ties keep their usual order."""
-    return sorted(snapshots, key=lambda s: card_rank(s, now))
+def use_first_order(snapshots, now: float | None = None, *, sink_inactive: bool = True) -> list:
+    """The accounts in the order to use them (card_rank); ties keep their usual order. An ended or
+    free account (studio_core.plan_inactive) goes after every other one unless `sink_inactive` is off."""
+    return sorted(snapshots, key=lambda s: (sink_inactive and bool(studio_core.plan_inactive(s, now)),
+                                            card_rank(s, now)))
+
+
+# --- ended and free accounts: where their cards go --------------------------- #
+INACTIVE_PREF = "inactive_accounts"
+INACTIVE_MODES = ("bottom", "hidden", "normal")
+DEFAULT_INACTIVE = "bottom"
+
+
+def inactive_mode() -> str:
+    """"bottom": their cards after the others, dimmed; "hidden": not shown (a line brings them back);
+    "normal": like any account. Only the cards change: sessions, tokens and history stay."""
+    value = studio_core.get_studio_pref(INACTIVE_PREF, DEFAULT_INACTIVE)
+    return value if value in INACTIVE_MODES else DEFAULT_INACTIVE
+
+
+def arrange_cards(snapshots, *, smart: bool = True, mode: str | None = None,
+                  now: float | None = None) -> tuple[list, list]:
+    """(shown, hidden) cards: the use-first order when `smart`, else the usual one; ended and free
+    accounts after the rest unless `mode` is "normal", and in `hidden` when it is "hidden"."""
+    mode = mode if mode in INACTIVE_MODES else inactive_mode()
+    sink = mode != "normal"
+    snaps = list(snapshots)
+    if smart:
+        snaps = use_first_order(snaps, now, sink_inactive=sink)
+    elif sink:
+        snaps.sort(key=lambda s: bool(studio_core.plan_inactive(s, now)))      # stable: the rest keep their place
+    if mode != "hidden":
+        return snaps, []
+    shown = [s for s in snaps if not studio_core.plan_inactive(s, now)]
+    return shown, [s for s in snaps if studio_core.plan_inactive(s, now)]
 
 
 def latest_session(sessions):

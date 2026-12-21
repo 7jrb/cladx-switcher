@@ -8,7 +8,9 @@ People should start with [README.md](README.md).
 Cladx Switcher is a free, open-source (GPL-3.0, logo files included; the name and logo stay trademarks, see NOTICE.md) Windows 10/11 desktop app for people with more than one
 Claude account. It runs each Claude Desktop account in its own isolated profile, all open at once,
 shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions
-to another account when one hits its usage limit. It also ships a command line, `cladx`.
+to another account when one hits its usage limit. ChatGPT accounts get the same: each in its own
+ChatGPT window, their limits, and their chats and projects moved between them. It also ships a
+command line, `cladx`.
 
 - Language: Python 3.10+ with PySide6 (Qt 6). The main window is QML and the dialogs are QWidgets.
 - Platform: Windows only. It calls Win32 through `ctypes` and starts the installed `claude.exe` with
@@ -51,11 +53,17 @@ window would not open on a user's PC.
 | `app/auto_report.py` | automatic error and crash reports, only once the owner switched them on |
 | `app/claude_notices.py` | Claude Desktop's own "Claude" toast, off while the studio sends its own (and back on when it is not) |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
+| `app/claude_update.py` | «Update Claude»: waits for busy sessions, closes every account, updates Claude Desktop (winget, or a picked file signed by Anthropic), opens them again |
+| `app/claude_hold.py` | while Claude is being updated, nothing opens it and no session is moved |
+| `app/session_format.py` | after a Claude update, looks at its session files before the app writes to them again |
 | `app/self_update.py` | the Update button: download the newest Setup, check its SHA-256, run it with `--update` |
 | `app/session_done.py` | notices a Code session that finished answering (the studio's own notice, per account) |
 | `app/shell_link.py` | writes .lnk shortcuts in-process (Setup and the app; no PowerShell) |
 | `app/token_usage.py` | tokens per account, read from Claude Code transcripts on this PC |
 | `app/warmup.py` | scheduled warm-up (Windows Task Scheduler) |
+| `app/gpt_accounts.py` | ChatGPT accounts: each in its own ChatGPT window (`CodexProfiles/<name>`), their usage |
+| `app/gpt_move.py` | ChatGPT chats and projects copied to another account (add-only), and the undo |
+| `app/gpt_dialog.py` | the ChatGPT accounts window and the move window |
 | `app/shared_sessions.py` | optional shared session library |
 | `app/studio_ui.py`, `app/studio_quick.py` | tray, floating bar, QML window host |
 | `app/studio_dialogs.py`, `app/studio_extras.py` | settings, history and feature windows |
@@ -71,6 +79,14 @@ window would not open on a user's PC.
 
 - **Never write to the Main profile.** The user's own Claude Desktop data is only read. Never stash,
   move, rename or delete it. Added accounts live in their own profile folders.
+- **ChatGPT works the same way.** The user's own ChatGPT (`~/.codex`) is only read: a move copies from
+  it, never into it. An added account's chats database and its window settings
+  (`.codex-global-state.sqlite`: the sidebar's projects, and Codex's Full access mode only while the
+  owner's switch `gpt_accounts.FULL_ACCESS_PREF` is on and the account has no mode of its own) are
+  written only while its window is closed (ChatGPT reads them when it starts), add-only, and never its
+  `auth.json`: the studio never refreshes a ChatGPT token (a refresh token works once, so a second user
+  would sign that window out). Start it through `gpt_accounts.open_account` and close it through
+  `gpt_accounts.close_account`.
 - **Never print, log or export credentials.** This covers session keys, OAuth tokens, cookies and
   e-mail addresses. `cladx` output and `--json` leave them out on purpose; keep it that way.
 - **User data stays local.** `data/`, `ClaudeProfiles/` and `CodexProfiles/` are user state. Never
@@ -78,12 +94,16 @@ window would not open on a user's PC.
 - **UI text is Arabic in the code.** Wrap user-visible strings as `tr("…")` (see `app/i18n.py`).
   English goes in `i18n.EN`, and other languages in `locales/<code>.json`, keyed by the English text.
   Keep placeholders such as `{0}` and `{1:,}` exactly as they are, then run `tools\i18n_export.py --check`.
-- **No telemetry.** The only network calls are each account's own claude.ai requests and one
-  anonymous daily GitHub release check (`app/updates.py`). Don't add others. The exceptions, each
+- **No telemetry.** The only network calls are each account's own claude.ai requests, each ChatGPT
+  account's own usage request to chatgpt.com (`gpt_accounts.fetch_usage`), and one anonymous daily
+  GitHub release check (`app/updates.py`). Don't add others. The exceptions, each
   only on a click or the owner's yes:
   - when Claude Desktop is missing, **Install Claude** runs `winget install Anthropic.Claude` in a
     visible console (`app/claude_finder.py`); it sends nothing about the user, and winget asks the
     user to accept the terms.
+  - **Update Claude** (`app/claude_update.py`) runs `winget show` and then `winget upgrade Anthropic.Claude`
+    in a visible console, or the installer the person picked, only with Anthropic's valid signature. It
+    sends nothing about the user.
   - when the daily check found a newer release, **Update** (`app/self_update.py`) downloads that
     release's `SHA256SUMS.txt` and `CladxSwitcher-Setup-<version>.exe` from this repository's own
     GitHub release, runs the Setup only if its SHA-256 matches, and sends nothing about the user.
@@ -124,6 +144,14 @@ window would not open on a user's PC.
   with ENDSESSION_CLOSEAPP), so Chromium writes its cookies and quits in about half a second; force is
   only the fallback, after the sign-in files settle. A forced end can lose a cookie Claude renewed in
   the last half minute, the one way a close could sign an account out.
+- **Claude's own updater cannot work in an account's window** (started by its file path, it has no package
+  identity), and an open window can leave an update from outside waiting for a long time. So the app
+  updates Claude itself (`claude_update.Update`). Put `@claude_hold.guarded` on anything new that
+  opens or closes Claude windows or moves sessions.
+- **Write Claude's session files only through `session_format`.** Every writer asks `writable()` or calls
+  `require()` first: after a Claude update nothing is written until an entry the new version made
+  itself fits `problems()`. A copy for another account goes through `portable()`. When a new Claude
+  adds fields worth carrying, add them to `KNOWN_KEYS` and raise `CONTRACT`.
 - **A move keeps the session's model and effort** (`studio_core.session_settings`, `prewrite_entry`,
   `keep_session_settings`). Claude Desktop's own import drops the effort and reads entries only when it
   starts, so the values are written while the target window is closed.

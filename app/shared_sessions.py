@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import engine
+import session_format
 import studio_core
 
 PREF = "shared_sessions"
@@ -169,6 +170,8 @@ def who_uses(groups: dict[str, list[Copy]] | None = None, now: float | None = No
 def sync(snapshots: list[studio_core.AccountSnapshot] | None = None, *, now: float | None = None) -> SyncResult:
     """Bring every account's session list up to date with the others. Safe to run often."""
     now = time.time() if now is None else now
+    if not session_format.writable():
+        return SyncResult()                      # Claude was updated: nothing is written until its files are known
     snaps = snapshots if snapshots is not None else studio_core.list_account_snapshots(
         fetch_usage=False, use_disk_cache=False)
     result = SyncResult()
@@ -206,7 +209,7 @@ def sync(snapshots: list[studio_core.AccountSnapshot] | None = None, *, now: flo
                 dest = folder / filename
                 if dest.exists():
                     continue
-                data = dict(newest.data)
+                data = session_format.portable(newest.data)
                 data["isArchived"] = False
                 data.pop("archiveSetAtMs", None)
                 for k in _ACCOUNT_FIELDS:
@@ -218,8 +221,9 @@ def sync(snapshots: list[studio_core.AccountSnapshot] | None = None, *, now: flo
         for c in copies:
             if c is newest or c.key == studio_core.MAIN_KEY or c.running or c.activity >= newest.activity:
                 continue
-            data = dict(newest.data)
-            for k in _LOCAL_FIELDS + _ACCOUNT_FIELDS:
+            data = session_format.portable(newest.data)
+            own = tuple(k for k in c.data if k not in session_format.KNOWN_KEYS)
+            for k in _LOCAL_FIELDS + _ACCOUNT_FIELDS + own:
                 if k in c.data:
                     data[k] = c.data[k]
                 else:

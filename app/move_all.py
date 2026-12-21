@@ -24,6 +24,8 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import claude_hold
+import session_format
 import studio_core
 from i18n import tr
 
@@ -58,6 +60,8 @@ def check(p: Plan) -> str:
         return tr('لا ننقل جلسات إلى الحساب الرئيسي: البرنامج لا يكتب فيه أبداً.')
     if not studio_core._account_session_dirs(p.target_key):
         return tr('افتح تبويب Code في الحساب الهدف مرة واحدة أولاً، ثم انقل.')
+    if not session_format.writable():
+        return str(session_format.FormatChanged(session_format.state()))
     if not p.movable and not p.busy:
         return tr('لا توجد جلسات في هذا الحساب لنقلها.')
     return ""
@@ -75,6 +79,7 @@ def _while_closed(key: str, write) -> str:
     return how
 
 
+@claude_hold.guarded
 def run(p: Plan, *, archive: bool = True) -> dict:
     """Move `p.movable` now. Returns what happened, for the result message and the undo:
     moved (titles), created (entries new in the target), skipped_deleted (removed there by the owner),
@@ -195,6 +200,7 @@ def batch_rows(batch: str) -> list[dict]:
     return [dict(x) for x in log if isinstance(x, dict) and x.get("batch") == batch] if isinstance(log, list) and batch else []
 
 
+@claude_hold.guarded
 def undo_batch(batch: str) -> dict:
     """Put a whole move back: the old entries out of the archive, and the entries the move created in
     the other account removed (an entry that was there before stays). Each side while its window is
@@ -202,6 +208,7 @@ def undo_batch(batch: str) -> dict:
     rows = batch_rows(batch)
     if not rows:
         return {"restored": 0}
+    session_format.require()                  # before any window is closed for it
     source_key, target_key = str(rows[0]["source_key"]), str(rows[0]["target_key"])
     restored = 0
 

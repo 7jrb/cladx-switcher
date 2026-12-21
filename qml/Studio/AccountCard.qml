@@ -97,7 +97,8 @@ Item {
                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 1 }
                 text: card.acc.subBig || "—"
                 color: countdown.warn ? Theme.warnA : countdown.known ? Theme.ink : Theme.inkFaint
-                font.pixelSize: 20; font.weight: Font.DemiBold; font.family: Theme.display
+                font.pixelSize: /[^0-9—]/.test(text) ? 16 : 20      // "5 س", "37m": letters hang below the digits
+                font.weight: Font.DemiBold; font.family: Theme.display
             }
             Text {
                 id: daysCaption
@@ -121,11 +122,11 @@ Item {
             Row {
                 anchors.right: parent.right; spacing: 7; layoutDirection: Qt.RightToLeft
                 Rectangle { width: 9; height: 9; radius: 4.5; color: card.accent; anchors.verticalCenter: parent.verticalCenter }
-                Text {
-                    text: card.acc.name || ""; color: Theme.ink
+                CutText {
+                    full: card.acc.name || ""; color: Theme.ink
                     font.pixelSize: 15; font.weight: Font.DemiBold; font.family: Theme.display
-                    elide: Text.ElideMiddle
-                    width: Math.min(implicitWidth, header.width - 16 - (plan.visible ? plan.width + 7 : 0))
+                    cut: Text.ElideMiddle
+                    width: Math.min(fullWidth, header.width - 16 - (plan.visible ? plan.width + 7 : 0))
                 }
                 Rectangle {
                     id: plan
@@ -174,7 +175,7 @@ Item {
             visible: card.rings.length === 0
             anchors { top: avatar.bottom; topMargin: 12; left: parent.left; right: parent.right }
             height: 40
-            text: card.acc.hint || ""; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            text: card.acc.hint || ""; wrapMode: Text.WordWrap; maximumLineCount: 2   // not cut with Qt's elide (see CutText)
             horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
             color: card.acc.hintWarn ? "#F0B45A" : Theme.inkMuted; font.pixelSize: 12
         }
@@ -185,18 +186,18 @@ Item {
             anchors { bottom: actions.top; bottomMargin: 8; right: parent.right }
             width: parent.width; spacing: 6; layoutDirection: Qt.RightToLeft
             readonly property string text: card.acc.priority || (card.acc.loginWarn ? card.acc.login : "")
-                                           || (card.acc.subDays < 0 ? card.acc.subText : "") || ""
+                                           || card.acc.subLine || (card.acc.subDays < 0 ? card.acc.subText : "") || ""
             readonly property bool urgent: !!card.acc.priority
             visible: text !== ""
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 size: 13; name: note.urgent ? "sparkle" : "clock"
-                color: note.urgent ? Theme.emberRim : card.acc.loginWarn ? Theme.warnA : Theme.inkFaint
+                color: note.urgent ? Theme.emberRim : card.acc.loginWarn ? Theme.warnA : card.acc.subLine ? Theme.inkMuted : Theme.inkFaint
             }
-            Text {
+            CutText {
                 width: note.width - 19
-                text: note.text; elide: Text.ElideRight; font.pixelSize: 12
-                color: note.urgent ? "#F2A88F" : card.acc.loginWarn ? Theme.warnA : Theme.inkFaint
+                full: note.text; font.pixelSize: 12
+                color: note.urgent ? "#F2A88F" : card.acc.loginWarn ? Theme.warnA : card.acc.subLine ? Theme.inkMuted : Theme.inkFaint
             }
         }
 

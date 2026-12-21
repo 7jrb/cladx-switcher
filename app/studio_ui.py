@@ -383,6 +383,11 @@ class RefreshWorker(QObject):
 
     def run(self) -> None:
         try:
+            try:
+                studio_core.session_format.writable()   # a Claude update is noticed soon, not at the next move
+                studio_core.apply_pending_archives()    # moves' old sessions, once their window is closed
+            except Exception:
+                pass
             snaps = studio_core.list_account_snapshots(
                 fetch_usage=self.fetch_usage,
                 use_disk_cache=self.use_disk_cache,
@@ -497,6 +502,8 @@ def warn(parent, title, text, buttons=None, default=None, **style):
 
 def _report_error(exc: BaseException, where: str) -> None:
     """An error a user met, to the developer when automatic reports are on (auto_report)."""
+    if isinstance(exc, (studio_core.claude_hold.ClaudeUpdating, studio_core.session_format.FormatChanged)):
+        return                                 # an answer for the person, not a fault
     try:
         import traceback
 
@@ -831,9 +838,6 @@ def finish_archive(parent: QWidget, sess, target_key: str, res: dict, source_nam
     """Back on the UI thread: restart the old account's window if it needs it (then put the new
     account back in front) and return the line that says what happened, "" when nothing did."""
     status = str(res.get("archive") or "")
-    if status == "restart":
-        _restart_in_background(parent, sess.source_key, studio_core.archive_later(sess),
-                               lambda: studio_core.front_again(sess.source_key, target_key))
     if res.get("archive_error"):
         return tr('تعذرت أرشفة القديمة: {0}', res["archive_error"])
     return archive_note(status, source_name)
@@ -843,8 +847,7 @@ def archive_note(status: str, source_name: str) -> str:
     """One line on what happened to the session a move left behind (studio_core.archive_left_session)."""
     return {
         "done": tr('وأُرشفت القديمة في {0}.', source_name),
-        "restart": tr('وأُرشفت القديمة في {0}: تُعاد نافذته الآن لتختفي من قائمته.', source_name),
-        "later": tr('وأُرشفت القديمة في {0}، وتختفي من قائمته عند إعادة تشغيله (فيه جلسة تعمل الآن).', source_name),
+        "pending": tr('والقديمة تُؤرشف في {0} حين تُغلق نافذته، فلا تظهر في قائمته بعدها.', source_name),
         "main": tr('القديمة في الحساب الرئيسي: أرشفها هناك بنفسك، فالأداة لا تكتب فيه.'),
         "running": tr('لم تُؤرشف القديمة: ما زالت تعمل في {0}. أرشفها بنفسك بعد أن تنتهي.', source_name),
     }.get(status, "")
@@ -1191,10 +1194,16 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
                         action=tr('إرجاع'))
         if reply != QMessageBox.StandardButton.Yes:
             return
-        studio_core.undo_relay(e)
+        source_file = str(e.get("source_file") or "")
+        was_pending = any(r.get("file") == source_file for r in studio_core.pending_archives())
+        try:
+            studio_core.undo_relay(e)               # a still-waiting archive is simply dropped
+        except studio_core.session_format.FormatChanged as exc:
+            warn(self, tr('تعذر التراجع'), str(exc))
+            return
         if dst_plan == "restart":
             _restart_in_background(self, dst_key, studio_core.remove_copy_later(e))
-        if e.get("archived_source") and e.get("source_file") and key and key != studio_core.MAIN_KEY:
+        if e.get("archived_source") and e.get("source_file") and key and key != studio_core.MAIN_KEY                 and not was_pending:                # never written: its window never hid it
             plan = studio_core.window_plan(key)
             source = Path(str(e["source_file"]))
             if plan == "restart":                   # an open window keeps it archived in memory
@@ -1263,7 +1272,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             if hasattr(self.parent(), "queue_move_when_idle"):
                 # two accounts writing one conversation would split it: wait for the answer to end
                 self._waits = True
-                text = tr('«{0}» تعمل الآن في {1}. «انقلها عند انتهائها» ينقلها كاملة وحدها حين تنتهي من ردّها، أو اختر ملخصاً مضغوطاً لتنقلها الآن.', sess.title, where)
+                text = tr('الجلسة «{0}» تعمل الآن في {1}. «انقلها عند انتهائها» ينقلها كاملة وحدها حين تنتهي من ردّها، أو اختر ملخصاً مضغوطاً لتنقلها الآن.', sess.title, where)
             else:
                 text, ok = studio_core.busy_message(sess.title, where) + " " + tr('أو انقلها الآن بملخص مضغوط.'), False
         else:
@@ -1331,7 +1340,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
         key = (sess.cli_session_id, detail)
 
         def show() -> None:
-            self.preview_title.setText(tr('«{0}» إلى {1}', sess.title, target.display_name))
+            self.preview_title.setText(tr('الجلسة «{0}» إلى {1}', sess.title, target.display_name))
             self._update_counter()
             self._stack.setCurrentIndex(1)
             self.editor.setFocus()
@@ -1406,9 +1415,9 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             status, before, after, res = result
             if status == "same":
                 delivery = str(res.get("status"))
-                msg = (tr('«{0}» مفتوحة الآن في {1}.', sess.title, target_name) if delivery == "opened"
+                msg = (tr('الجلسة «{0}» مفتوحة الآن في {1}.', sess.title, target_name) if delivery == "opened"
                        else tr('نُقلت «{0}» إلى {1}.', sess.title, target_name))
-                if res.get("source_open") and delivery != "not_opened" and res.get("archive") not in ("done", "restart"):
+                if res.get("source_open") and delivery != "not_opened" and res.get("archive") != "done":
                     msg += "\n" + tr('ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.',
                                      source_name, target_name)
                 msg += settings_feedback(res)
@@ -1498,7 +1507,9 @@ def quota_left_text(snap) -> str:
         return ""
     if worst >= 95:
         return tr('ممتلئ · يتجدد {0}', studio_widgets.humanize_reset_ar(rst) if rst else tr('قريباً'))
-    return tr('باقي {0}%', f"‎{100 - worst:.0f}")   # the mark keeps "98%", not "%98", in an Arabic line
+    # "%" written before the number shows "98%" in an Arabic line with no direction mark (a mark is a
+    # letter the UI font lacks: drawing one makes Qt open every font on the PC)
+    return tr('باقي %{0}', f"{100 - worst:.0f}")
 
 
 def _format_quota_chip(snap: studio_core.AccountSnapshot) -> tuple[str, str, str]:
@@ -1917,6 +1928,16 @@ _POLL_HIDDEN_MS = 30000
 _USAGE_VISIBLE_MS = 180000   # live usage while the studio or its floating bar is on screen
 
 
+def _plan_tick(ends: float) -> tuple:
+    """Changes whenever the card's countdown to the plan's end does: each day, each hour, and each
+    minute of the last hour."""
+    if not ends:
+        return ()
+    left = ends - time.time()
+    return (int(ends), studio_core.days_until(ends),
+            -1 if left <= 0 else int(left // 3600) if left >= 3600 else -2 - int(left // 60))
+
+
 def _snapshots_signature(snapshots: list[studio_core.AccountSnapshot]) -> tuple:
     """Everything the UI shows; equal signatures mean nothing needs repainting."""
     return tuple(
@@ -1924,7 +1945,7 @@ def _snapshots_signature(snapshots: list[studio_core.AccountSnapshot]) -> tuple:
             s.key, s.display_name, s.color_hex, s.running, s.window_count, s.signed_in,
             s.account_label, tuple((l, round(float(p), 1), r) for l, p, r in s.rows),
             s.usage_error, s.usage_fetched, s.user_note,
-            s.plan, s.sub_status, int(s.sub_ends // 86400) if s.sub_ends else 0, s.sub_renews, s.sub_manual,
+            s.plan, s.sub_status, _plan_tick(s.sub_ends), s.sub_renews, s.sub_manual,
         )
         for s in snapshots
     )
@@ -2007,6 +2028,10 @@ class StudioWindow(QMainWindow):
         self._badges = window_badges.WindowBadges(self, self._badge_labels, studio_core.find_profile_windows,
                                                   on_move=self._move_from_window)
         self._titles = window_titles.WindowTitles(self, self._badge_labels, studio_core.find_profile_windows)
+        import gpt_accounts                      # the same for each ChatGPT account's window
+
+        self._gpt_titles = window_titles.WindowTitles(self, gpt_accounts.title_labels, gpt_accounts.find_windows,
+                                                      default_title="ChatGPT", is_app_window=gpt_accounts.app_window)
         self._window_menu_busy = False
         QTimer.singleShot(1500, self.set_window_badges)
         QTimer.singleShot(1800, self.set_window_titles)
@@ -2296,6 +2321,8 @@ class StudioWindow(QMainWindow):
                                      f"{snap.display_name}" + (f"  ·  {left}" if left else ""))
             act.setToolTip(tr('مفتوح') if snap.running else tr('مغلق'))
             act.triggered.connect(lambda _=False, k=snap.key: self._on_focus_or_launch(k))
+
+        self._add_gpt_menu(m)                                       # only when there are ChatGPT accounts
 
         moving = m.addMenu(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#E9DFD2", 14), tr('النقل'))
         moving.setToolTipsVisible(True)
@@ -2950,7 +2977,7 @@ class StudioWindow(QMainWindow):
             return
         accounts = sorted({name for _, name in result.added})
         titles = sorted({title for title, _ in result.added})
-        text = (tr('«{0}» صارت في: {1}.', titles[0], "، ".join(accounts)) if len(titles) == 1
+        text = (tr('الجلسة «{0}» صارت في: {1}.', titles[0], "، ".join(accounts)) if len(titles) == 1
                 else tr('{0} جلسات صارت في: {1}.', len(titles), "، ".join(accounts)))
         self._notify(tr('مكتبة الجلسات المشتركة'),
                      text + "\n" + tr('تظهر عند فتح الحساب أو إعادة تشغيله.'), None)
@@ -3088,7 +3115,7 @@ class StudioWindow(QMainWindow):
             return ""
         progress = getattr(self, "_update_busy", None)
         if progress is not None:
-            return tr('جارٍ التنزيل {0}%', int(progress * 100)) if progress < 1 else tr('جارٍ التحديث…')
+            return tr('جارٍ التنزيل %{0}', int(progress * 100)) if progress < 1 else tr('جارٍ التحديث…')
         return tr('حدّث إلى {0}', release.version)
 
     def start_update(self) -> None:
@@ -3211,10 +3238,10 @@ class StudioWindow(QMainWindow):
         best = studio_core.pick_best_account(others)
         name = source.display_name if source else source_key
         if best is None:
-            self._notify(tr('{0} وصل إلى حده', name), tr('«{0}» توقفت، ولا يوجد حساب آخر برصيد الآن.', title), None)
+            self._notify(tr('{0} وصل إلى حده', name), tr('الجلسة «{0}» توقفت، ولا يوجد حساب آخر برصيد الآن.', title), None)
             return
         self._notify(tr('{0} وصل إلى حده', name),
-                     tr('«{0}» توقفت. اضغط هنا لنقلها إلى {1} وإكمالها.', title, best.display_name),
+                     tr('الجلسة «{0}» توقفت. اضغط هنا لنقلها إلى {1} وإكمالها.', title, best.display_name),
                      ("relay", cli, best.key))
 
     def _announce_quota_changes(self, snapshots: list[studio_core.AccountSnapshot]) -> None:
@@ -3245,7 +3272,7 @@ class StudioWindow(QMainWindow):
                 if self._offer_before_limit(s, snapshots):
                     continue                         # a session is working there: offer to move it now
                 best = studio_core.pick_best_account([o for o in snapshots if o.key != s.key])
-                body = tr('استُهلك {0:.0f}% من حد {1}.', worst, label)
+                body = tr('استُهلك %{0:.0f} من حد {1}.', worst, label)
                 if best is not None:
                     body += " " + tr('الأنسب الآن: {0}.', best.display_name)
                 self._notify(tr('{0} قريب من الحد', s.display_name), body,
@@ -3273,7 +3300,7 @@ class StudioWindow(QMainWindow):
                              tr('اضغط هنا لتكمل «{0}» فيه.', waiting[1]), ("session", s.key, waiting[0]), icon)
                 continue
             self._notify(tr('{0} متاح من جديد', s.display_name),
-                         tr('تجدد الحد، والمستخدم الآن {0:.0f}%.', worst), ("open", s.key), icon)
+                         tr('تجدد الحد، والمستخدم الآن %{0:.0f}.', worst), ("open", s.key), icon)
 
     def _account_notice_icon(self, key: str) -> str:
         if key == studio_core.MAIN_KEY:
@@ -3310,7 +3337,7 @@ class StudioWindow(QMainWindow):
                 n.key, studio_core.get_profile_alias(n.key))
             title = n.name or self._session_title(n.cli_session_id)
             if n.kind == session_done.WAITING:
-                head = tr('«{0}» تنتظرك', title) if title else tr('جلسة تنتظرك')
+                head = tr('الجلسة «{0}» تنتظرك', title) if title else tr('جلسة تنتظرك')
             else:
                 head = tr('انتهت «{0}»', title) if title else tr('انتهت جلسة')
             self._notify(head, tr('في {0}. اضغط هنا لفتحها.', account),
@@ -3413,12 +3440,14 @@ class StudioWindow(QMainWindow):
         import studio_features
 
         mode = mode or saved_relay_mode()
-        if self._autopilot_busy:                     # one move at a time: this one goes next, never lost
+        updating = studio_core.claude_hold.held()    # it goes once Claude is updated (ClaudeUpdater)
+        if self._autopilot_busy or updating:         # one move at a time: this one goes next, never lost
             queue = self.__dict__.setdefault("_move_queue", [])
             if all(q[0].cli_session_id != sess.cli_session_id for q in queue):
                 queue.append((sess, target_key, mode))
                 self._notify(tr('النقل التالي في الدور'),
-                             tr('«{0}» تنتقل حين ينتهي النقل الجاري.', sess.title), None)
+                             tr('الجلسة «{0}» تنتقل بعد أن ينتهي تحديث Claude.', sess.title) if updating
+                             else tr('الجلسة «{0}» تنتقل حين ينتهي النقل الجاري.', sess.title), None, always=True)
             return
         whole = mode[0] == "same"
         if whole:
@@ -3461,7 +3490,7 @@ class StudioWindow(QMainWindow):
             status = result.get("status") if isinstance(result, dict) else ""
             if status not in ("copied", "already_exists", "same"):
                 self._notify(tr('تعذر النقل'), tr('لم تصل الجلسة إلى {0}. جرّب من «نقل الجلسات…».', name),
-                             ("relay", sess.cli_session_id, target_key))
+                             ("relay", sess.cli_session_id, target_key), always=True)
                 self._next_move()
                 return
             for key, (cli, _title) in list(self._waiting.items()):
@@ -3469,8 +3498,9 @@ class StudioWindow(QMainWindow):
                     self._waiting.pop(key, None)         # it goes on elsewhere: no renewal reminder
             delivery = result.get("delivery")
             if delivery == "written" and studio_core.find_profile_windows().get(target_key):
-                _restart_in_background(self, target_key)   # the link was not taken: show it the old way
-                body = tr('افتح الجلسة في تبويب Code واكتب «أكمل».')
+                # the link was not taken: the window shows it once it restarts, which is the owner's
+                # to do (an open window is never closed by a move)
+                body = tr('أعد تشغيل نافذة الحساب لتظهر الجلسة.')
             elif delivery == "written":
                 self._on_focus_or_launch(target_key)
                 body = tr('افتح الجلسة في تبويب Code واكتب «أكمل».')
@@ -3479,7 +3509,7 @@ class StudioWindow(QMainWindow):
             else:
                 body = tr('الجلسة مفتوحة الآن هناك. اكتب «أكمل» لتتابع.')
             if whole and result.get("source_open") and delivery != "not_opened" \
-                    and result.get("archive") not in ("done", "restart"):
+                    and result.get("archive") != "done":
                 body += "\n" + tr('ما زالت مفتوحة في {0} أيضاً: أكملها في {1} فقط حتى لا تتفرّع.', src_name, name)
             pick = studio_core.settings_note(str(result.get("model") or ""), str(result.get("effort") or ""),
                                              str(result.get("settings") or ""))
@@ -3488,13 +3518,13 @@ class StudioWindow(QMainWindow):
             note = finish_archive(self, sess, target_key, result, src_name)
             if note:
                 body += "\n" + note
-            self._notify(tr('نُقلت «{0}» إلى {1}.', sess.title, name), body, ("open", target_key))
+            self._notify(tr('نُقلت «{0}» إلى {1}.', sess.title, name), body, ("open", target_key), always=True)
             self._next_move()
             QTimer.singleShot(2500, lambda: self.refresh_accounts(fetch_usage=False))
 
         def failed(msg: str) -> None:
             self._autopilot_busy = False
-            self._notify(tr('تعذر النقل'), msg, ("relay", sess.cli_session_id, target_key))
+            self._notify(tr('تعذر النقل'), msg, ("relay", sess.cli_session_id, target_key), always=True)
             self._next_move()
 
         job.done.connect(done)
@@ -3504,7 +3534,7 @@ class StudioWindow(QMainWindow):
     def _next_move(self) -> None:
         """Start the move that waited for the last one (see _run_autopilot)."""
         queue = self.__dict__.get("_move_queue") or []
-        if queue and not self._autopilot_busy:
+        if queue and not self._autopilot_busy and not studio_core.claude_hold.held():
             sess, key, mode = queue.pop(0)
             QTimer.singleShot(1500, lambda: self._run_autopilot(sess, key, mode))
 
@@ -3535,16 +3565,25 @@ class StudioWindow(QMainWindow):
         target = next((s for s in self._snapshots if s.key == target_key), None)
         name = target.display_name if target else target_key
         self._notify(tr('بانتظار انتهاء الجلسة'),
-                     tr('«{0}» تعمل الآن في {1}. ستنتقل إلى {2} كاملة وحدها حين تنتهي من ردّها.', sess.title, where, name),
-                     None)
+                     tr('الجلسة «{0}» تعمل الآن في {1}. ستنتقل إلى {2} كاملة وحدها حين تنتهي من ردّها.', sess.title, where, name),
+                     None, always=True)
         if not self._idle_timer.isActive():
             self._idle_timer.start()
+
+    def _cancel_idle_move(self, cli: str) -> None:
+        entry = self._idle_moves.pop(cli, None)
+        if entry is not None:
+            self._notify(tr('أُلغي النقل المنتظر'), tr('الجلسة «{0}» تبقى في حسابها.', entry[0].title), None, always=True)
+        if not self._idle_moves:
+            self._idle_timer.stop()
 
     def _check_idle_moves(self) -> None:
         if self._idle_checking or not self._idle_moves:
             if not self._idle_moves:
                 self._idle_timer.stop()
             return
+        if studio_core.claude_hold.held():
+            return                                       # Claude is being updated: they go after it
         self._idle_checking = True
         clis = list(self._idle_moves)
         job = _Job(self)
@@ -3567,8 +3606,8 @@ class StudioWindow(QMainWindow):
                 elif answering and now - since > IDLE_WAIT_SECONDS:
                     self._idle_moves.pop(cli, None)
                     self._notify(tr('أُلغي النقل المنتظر'),
-                                 tr('«{0}» ما زالت تعمل بعد ساعات. انقلها بنفسك حين تنتهي.', sess.title),
-                                 ("relay", cli, key))
+                                 tr('الجلسة «{0}» ما زالت تعمل بعد ساعات. انقلها بنفسك حين تنتهي.', sess.title),
+                                 ("relay", cli, key), always=True)
             if not self._idle_moves:
                 self._idle_timer.stop()
 
@@ -3756,6 +3795,66 @@ class StudioWindow(QMainWindow):
         while studio_extras.WelcomeGuide(self).exec() == 2:     # 2 = language changed: reopen
             pass
         self.refresh_accounts(fetch_usage=True)
+
+    # --- ChatGPT accounts (gpt_accounts, gpt_move, gpt_dialog) --- #
+    def _on_open_gpt(self) -> None:
+        import gpt_dialog
+
+        if self._ensure_unlocked():
+            gpt_dialog.GptAccountsDialog(self).exec()
+
+    def _on_open_gpt_move(self) -> None:
+        import gpt_dialog
+
+        if self._ensure_unlocked():
+            gpt_dialog.GptMoveDialog(self).exec()
+
+    def _on_open_gpt_account(self, key: str) -> None:
+        import gpt_accounts
+
+        try:
+            gpt_accounts.open_account(key)
+        except gpt_accounts.GptError as exc:
+            warn(self, tr('تعذر فتح ChatGPT'), str(exc))
+        except Exception as exc:  # noqa: BLE001
+            fail(self, tr('تعذر فتح ChatGPT'), str(exc))
+
+    def _add_gpt_menu(self, menu) -> None:
+        """The tray's ChatGPT accounts, each a click away, with what is left of its limit. Shown once
+        there is one (an added account, or a ChatGPT signed in on this PC)."""
+        import gpt_accounts
+
+        try:
+            present = bool(gpt_accounts.account_keys()) or (gpt_accounts.main_home() / "auth.json").is_file()
+        except OSError:
+            present = False
+        if not present:
+            return
+        sub = menu.addMenu(glass.menu_icon("add_account") or svg_icons.svg_icon("tag", "#E9DFD2", 14),
+                           tr('حسابات ChatGPT'))
+        sub.setToolTipsVisible(True)
+        sub.aboutToShow.connect(lambda: self._fill_gpt_menu(sub))   # fresh each time: open or closed
+
+    def _fill_gpt_menu(self, sub) -> None:
+        import gpt_accounts
+
+        sub.clear()
+        try:
+            accounts = gpt_accounts.list_accounts()
+        except Exception:  # noqa: BLE001 - a failed scan leaves only the two actions below
+            accounts = []
+        for acc in accounts:
+            left = gpt_accounts.left_pct(gpt_accounts.cached_usage(acc.key))
+            text = acc.name + (f"  ·  {tr('باقي %{0:.0f}', left)}" if left is not None else "")
+            act = sub.addAction(svg_icons.svg_icon("external", "#7BD88F" if acc.running else "#E9DFD2", 14), text)
+            act.setToolTip(tr('مفتوح') if acc.running else tr('مغلق'))
+            act.triggered.connect(lambda _=False, k=acc.key: self._on_open_gpt_account(k))
+        if accounts:
+            sub.addSeparator()
+        sub.addAction(glass.menu_icon("add_account") or svg_icons.svg_icon("tag", "#E9DFD2", 14),
+                      tr('إدارة حسابات ChatGPT…'), self._on_open_gpt)
+        sub.addAction(glass.menu_icon("relay") or svg_icons.svg_icon("relay", "#E9DFD2", 14),
+                      tr('نقل المحادثات والمشاريع…'), self._on_open_gpt_move)
 
     # --- more tools --- #
     def _on_open_search(self) -> None:
@@ -3998,9 +4097,10 @@ class StudioWindow(QMainWindow):
         """Title each account's Claude window with the account's name, or give Claude's title back."""
         import window_titles
 
-        titles = getattr(self, "_titles", None)
-        if titles is not None and not self._quitting:
-            titles.set_enabled(bool(studio_core.get_studio_pref(window_titles.PREF, True)))
+        on = bool(studio_core.get_studio_pref(window_titles.PREF, True))
+        for titles in (getattr(self, "_titles", None), getattr(self, "_gpt_titles", None)):
+            if titles is not None and not self._quitting:
+                titles.set_enabled(on)
 
     def sync_claude_notices(self, *_on) -> None:
         """Claude Desktop's own "Claude" toast: off while the studio sends its own notice with the
@@ -4189,6 +4289,14 @@ class StudioWindow(QMainWindow):
             menu.popup(pos)
             return
         menu.header(_elide_text(sess.title, 34), tr('تعمل الآن') if busy else snap.display_name, snap.color_hex)
+        waiting = getattr(self, "_idle_moves", {}).get(sess.cli_session_id)
+        if waiting is not None:                      # already asked: say where it goes, and offer to call it off
+            to = next((s.display_name for s in self._snapshots if s.key == waiting[1]), waiting[1])
+            line = menu.addAction(tr('تنتقل إلى {0} حين تنتهي من ردّها', to))
+            line.setEnabled(False)
+            menu.addAction(svg_icons.svg_icon("close", glass.INK, 14), tr('ألغِ هذا النقل'),
+                           lambda c=sess.cli_session_id: self._cancel_idle_move(c))
+            menu.addSeparator()
         if saved_relay_mode()[0] == "same":
             note = menu.addAction(tr('ستنتقل عند انتهاء ردّها، كاملة كما هي') if busy
                                   else tr('انقلها كاملة كما هي وأكمل عليها في:'))
@@ -4211,8 +4319,9 @@ class StudioWindow(QMainWindow):
         self._quitting = True
         if getattr(self, "_badges", None) is not None:
             self._badges.stop()
-        if getattr(self, "_titles", None) is not None:
-            self._titles.stop(wait=True)         # Claude's own window title back before we go
+        for titles in (getattr(self, "_titles", None), getattr(self, "_gpt_titles", None)):
+            if titles is not None:
+                titles.stop(wait=True)           # Claude's (and ChatGPT's) own title back before we go
         try:
             import claude_notices
 
@@ -4262,6 +4371,8 @@ class StudioWindow(QMainWindow):
             self._refresh_thread.join(3.0)
         self.floating.close()
         super().closeEvent(event)
+        if event.isAccepted():          # no tray to stay in: the window closing is the app ending
+            QTimer.singleShot(0, QApplication.quit)   # (quit-on-last-window is off, see main())
 
     def refresh_accounts(self, *, fetch_usage: bool, use_disk_cache: bool = True) -> None:
         if self._refresh_thread is not None:
@@ -4468,6 +4579,8 @@ class StudioWindow(QMainWindow):
             QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
         except engine.AppNotFound:
             self._claude_missing()
+        except studio_core.claude_hold.ClaudeUpdating as exc:
+            self._set_status(str(exc))
         except Exception as exc:
             fail(self, tr('تعذر التشغيل'), str(exc))
 
@@ -4816,8 +4929,13 @@ def main() -> int:
     studio_core.sanitize_inherited_env()   # before anything reads paths or launches Claude
     engine.initialize_runtime()
     studio_core.enable_shared_usage_cache()   # one request rhythm shared with `cladx` commands
+    studio_core.session_format.enable()       # after a Claude update, look before writing its files
     _claim_taskbar_identity()
     app = QApplication(sys.argv)
+    # The studio lives in the tray and quits only through _quit_app. Qt's default would quit it when the
+    # last visible window closes: the Chats window, a dialog or the floating bar closed while the main
+    # window is hidden ended the whole app, with nothing in crash.log.
+    app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(studio_widgets.build_studio_app_icon())
     app.setLayoutDirection(i18n.qt_direction())
     i18n.install_qt_translator()
@@ -4855,6 +4973,10 @@ def main() -> int:
         except Exception:
             window_cls = StudioWindow
     win = window_cls(enable_tray=True)
+    if getattr(win, "claude_updater", None) is not None:
+        import claude_update
+
+        claude_update.after_start(win)     # accounts an interrupted Claude update left closed
 
     def _on_ipc() -> None:
         while ipc_server.hasPendingConnections():

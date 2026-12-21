@@ -34,6 +34,9 @@ telemetry and no server of its own.
 - **claude.ai**: each Claude account you add talks to claude.ai for itself, exactly as Claude Desktop
   does, to sign in and to read that account's usage limits. Requests name the app
   (`CladxSwitcher/<version>`). Sign-in data stays on your computer and is never logged or exported.
+- **chatgpt.com**: only if you add or list ChatGPT accounts. While the app's ChatGPT accounts window is
+  open, or when you run `cladx gpt list`, the app asks chatgpt.com for each signed-in ChatGPT account's
+  usage limits, with that account's own sign-in. Requests name the app, and the sign-in stays on your computer.
 - **GitHub (update check)**: once a day the app asks `api.github.com` for the newest release of this
   repository. Nothing about you or your accounts is sent. Turn it off in **Settings → Check for a new
   version once a day**.
@@ -42,9 +45,17 @@ telemetry and no server of its own.
   Nothing about you or your accounts is sent.
 - **Install Claude**: only when you click it, while Claude Desktop is missing, the app runs
   `winget install Anthropic.Claude` in a window you can see; winget asks you to accept the terms.
+- **Update Claude**: only when you click it, the app asks winget for the newest Claude version and runs
+  `winget upgrade Anthropic.Claude` in a window you can see, or the installer you pick, and only if it
+  carries Anthropic's valid signature. Nothing about you or your accounts is sent.
+- **Error reports**: only when you press **Send report to the developer** on an error box, or after you
+  switch on automatic error reports (off until you say yes). A report holds versions, the error and the
+  end of the log, with e-mail addresses, the Windows user name and account names removed, and goes to the
+  project's private Discord channel.
 
 Anthropic's own [privacy policy](https://www.anthropic.com/legal/privacy) applies to what Claude Desktop
-and claude.ai do with your accounts.
+and claude.ai do with your accounts, and OpenAI's
+[privacy policy](https://openai.com/policies/privacy-policy/) to ChatGPT and chatgpt.com.
 
 ## Uninstalling
 

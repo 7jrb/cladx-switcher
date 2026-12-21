@@ -555,7 +555,7 @@ class SyncSetupDialog(motion_fx.FxDialog, QDialog):
             if tgt is None:
                 continue
             if studio_core._account_pids(tgt.key):
-                lines.append(tr('{0}: مفتوح، أغلقه ثم أعد المحاولة', tgt.display_name))
+                lines.append(tr('الحساب {0}: مفتوح، أغلقه ثم أعد المحاولة', tgt.display_name))
                 continue
             try:
                 added = feats.sync_desktop_setup(src.userdata_dir, tgt.userdata_dir)
@@ -563,9 +563,9 @@ class SyncSetupDialog(motion_fx.FxDialog, QDialog):
                 lines.append(f"{tgt.display_name}: {exc}")
                 continue
             if added["mcp"] or added["extensions"]:
-                lines.append(tr('{0}: أُضيف {1} خادم MCP و{2} إضافة', tgt.display_name, len(added["mcp"]), len(added["extensions"])))
+                lines.append(tr('الحساب {0}: أُضيف {1} خادم MCP و{2} إضافة', tgt.display_name, len(added["mcp"]), len(added["extensions"])))
             else:
-                lines.append(tr('{0}: محدّث مسبقاً', tgt.display_name))
+                lines.append(tr('الحساب {0}: محدّث مسبقاً', tgt.display_name))
         if lines:
             studio_ui.notify(self, tr('تمت المزامنة'), "\n".join(lines))
             self._fill()

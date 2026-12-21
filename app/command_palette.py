@@ -55,12 +55,17 @@ def build_commands(win) -> list[Command]:
         Command(tr('سجل الاستهلاك'), win._on_open_history, "usage_history", "Ctrl+H"),
         Command(tr('استهلاك التوكنز'), win._on_open_tokens, "tokens"),
         Command(tr('مزامنة الإعداد بين الحسابات'), win._on_open_sync, "sync"),
+        Command(tr('حسابات ChatGPT'), win._on_open_gpt, "add_account"),
+        Command(tr('نقل محادثات ChatGPT ومشاريعه'), win._on_open_gpt_move, "relay"),
         Command(tr('التسخين المجدول'), win._on_open_warmup, "warmup"),
         Command(tr('الشريط العائم'), win._toggle_floating, "layers", "Ctrl+F"),
         Command(tr('الإعدادات'), win._on_open_settings, "settings", "Ctrl+,"),
         Command(tr('اختصارات لوحة المفاتيح'), win._on_show_shortcuts, "shortcuts"),
         Command(tr('دليل البداية'), win._on_open_guide, "guide"),
     ]
+    updater = getattr(win, "claude_updater", None)
+    if updater is not None and not updater.active:
+        out.append(Command(tr('تحديث Claude…'), updater.start, "sync"))
     bridge = getattr(win, "bridge", None)
     for sess in getattr(bridge, "_sessions", None) or []:      # what the main window already shows
         out.append(Command(tr('نقل «{0}»', sess["title"]),

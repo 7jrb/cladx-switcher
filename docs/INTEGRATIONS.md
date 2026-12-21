@@ -14,6 +14,7 @@ It prints plain English, never tokens, e-mail addresses or file paths of other a
 | `cladx tokens [--period today\|7d\|30d\|all] [--json]` | tokens used per account in Claude Code |
 | `cladx parallel "task" "task" … [--file F] [--dry-run] [--json]` | run several `claude -p` tasks at once, each on its own account with room |
 | `cladx warmup now\|schedule\|auto\|unschedule\|status` | start accounts' 5-hour window early, at fixed times or after every window |
+| `cladx gpt list\|open\|chats\|move` | ChatGPT accounts: usage, open a window, list chats and projects, copy them to another account |
 | `cladx share [on\|off\|sync\|status] [--json]` | shared session library |
 
 `--to auto` follows the same rule as the app's autopilot: the account bound to the session's
@@ -81,9 +82,12 @@ Poll `cladx list --json` (or `cladx best --json`) every few minutes. Each accoun
   "open": true, "signed_in": true,
   "usage": [{"window": "5h", "used_pct": 42.0, "resets": "2026-12-04T18:00:00Z"},
             {"window": "7d", "used_pct": 18.0, "resets": "2026-12-09T08:00:00Z"}],
-  "left_pct": 58.0, "best": false
+  "left_pct": 58.0, "best": false, "inactive": ""
 }
 ```
+
+`inactive` is `"ended"` (the plan or trial stopped) or `"free"` (Free plan, no Claude Code), else
+`""`; `best` never picks such an account.
 
 `list` and `best` ask Claude for fresh usage only when the last reading (by the app or another
 `cladx` run) is over 5 minutes old (30 minutes for a closed account), and an account that failed or

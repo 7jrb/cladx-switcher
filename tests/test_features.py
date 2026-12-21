@@ -192,7 +192,9 @@ class ForecastTests(unittest.TestCase):
 class PlanTests(unittest.TestCase):
     def test_plan_labels(self):
         P = studio_core.plan_from_profile
-        self.assertEqual(P({"organization": {"organization_type": "claude_max", "rate_limit_tier": "default_claude_max_20x"}}), "Max 20x")
+        self.assertEqual(P({"organization": {"organization_type": "claude_max", "rate_limit_tier": "default_claude_max_20x"}}), "Ultra")
+        self.assertEqual(P({"organization": {"organization_type": "claude_ultra"}}), "Ultra")
+        self.assertEqual(P({"organization": {"organization_type": "claude_max", "rate_limit_tier": "default_claude_max_5x"}}), "Max 5x")
         self.assertEqual(P({"organization": {"organization_type": "claude_team"}}), "Team")
         self.assertEqual(P({"account": {"has_claude_pro": True}}), "Pro")
         self.assertEqual(P(None), "")
@@ -212,7 +214,7 @@ class CliTests(unittest.TestCase):
         d = cladx.account_dict(snaps[1], 2, "PRO")
         self.assertEqual((d["plan"], d["left_pct"], d["best"]), ("Pro", 90.0, True))
         self.assertEqual(set(d), {"n", "key", "name", "main", "plan", "note", "open", "signed_in", "usage",
-                                  "left_pct", "best"})
+                                  "left_pct", "best", "inactive"})
         self.assertIsNone(cladx.account_dict(snaps[2], 3)["left_pct"])
 
 

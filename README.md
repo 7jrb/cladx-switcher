@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.21-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.22-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -96,16 +96,27 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">At a time you pick, each chosen account sends one tiny message, so its 5-hour window is already running when you start. Off by default.</p>
 <p align="center"><img src="docs/images/warmup.jpg" width="760" alt="Scheduled warm-up at 05:00"></p>
 
-**New in 1.0.21:** a cleaner app. The tray menu is eight lines (continue where you left off, accounts by room left, moving, more), every session has the same menu wherever it shows, usage reads "x% left" everywhere, a usage error says what happened and offers Sign in, Settings > General is in titled groups, and a new **Move stopped sessions** button moves the sessions held up by a used-up account to accounts with room, with one undo.
+<h3><img src="docs/images/sections/section-chatgpt.svg" width="100%" alt="11 · ChatGPT accounts, each in its own window"></h3>
 
-**In 1.0.20:** a Claude window opened by the app or by `cladx` from inside a Claude Code session (an AI agent moving its own session, say) no longer closes when the window hosting that session restarts; before, the app and every account's window could close with it.
+<p align="center">Add ChatGPT accounts and each one opens in its own ChatGPT window, all at once, with its 5-hour and weekly limits. Copy chats and projects from one account to another, and undo the last move. Your own ChatGPT is only read. Needs the ChatGPT app for Windows.</p>
+
+**New in 1.0.22**
+
+- **ChatGPT accounts** (above), in Tools and as `cladx gpt list | open | chats | move`.
+- **Update Claude** in the Tools menu: waits for sessions that are answering, closes every account's window, installs the update, and opens the same accounts again. Claude's own updater does not work inside an added account's window.
+- **Moves that survive a Claude update:** after Claude updates, the app checks that its session files still have the shape it knows before it writes to them. Until then a move uses Claude's own link.
+- **When a plan ends, to the hour:** the card shows the day and the time, and counts the last day in hours. Ended and free accounts go to the bottom of the list, or hide.
+- **Moves never close a window.** An account's window that is open stays open, and a move that is waiting can be seen and called off.
+- **Lighter in Arabic** (about 34 MB less memory), and the app no longer quits when its last visible window closes.
+
+**In 1.0.21:** a cleaner app: an eight-line tray menu, the same menu for a session wherever it shows, "x% left" everywhere, and a **Move stopped sessions** button for the sessions held up by a used-up account.
 
 **Also:** an optional shared session library (every Claude Code session in every account) · setup sync between accounts · near-limit and sign-in reminders · a colour per account on
 the taskbar · 10 languages, including Arabic (right-to-left) · motion that follows Windows settings.
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.21.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.22.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.
@@ -136,6 +147,7 @@ cladx sessions | relay <last|n> --to <n|name|best|auto> [--full-copy] [--archive
 cladx tokens [--period today|7d|30d|all]
 cladx parallel "task 1" "task 2" [--dry-run]   # one task per account, side by side
 cladx warmup now|schedule|unschedule|status
+cladx gpt list|open|chats|move    # ChatGPT accounts
 cladx statusline                  # one line for Claude Code's status line
 ```
 
@@ -148,7 +160,7 @@ guide for agents working on the code, and [llms.txt](llms.txt) is the one-page s
 
 ## Privacy and safety
 
-- **Local only.** No telemetry and no server of ours. Each account only talks to claude.ai for itself. Error reports (versions, the error and where in the code it happened, the end of the log; no e-mail, account names, conversations or tokens) reach the developer only when you press **Send report to the developer** on an error box, or after you switch on **Send error reports to the developer automatically** (the app asks once; off until you say yes).
+- **Local only.** No telemetry and no server of ours. Each account only talks to its own service: claude.ai for Claude, and chatgpt.com for ChatGPT accounts (their usage, only while that window of the app is open or you run `cladx gpt list`). Error reports (versions, the error and where in the code it happened, the end of the log; no e-mail, account names, conversations or tokens) reach the developer only when you press **Send report to the developer** on an error box, or after you switch on **Send error reports to the developer automatically** (the app asks once; off until you say yes).
 - **Credentials stay put.** Sign-in data is never printed, logged or exported.
 - **Plain, sparing requests.** Usage is read every 10 minutes by default (20 in the tray, 30 for a
   closed account), and each request names the app (`CladxSwitcher/<version>`) instead of posing as a browser.
@@ -198,10 +210,17 @@ adds a <code>cladx statusline</code> command for Claude Code's status line.
 </details>
 
 <details>
+<summary><b>Does it work with ChatGPT accounts too?</b></summary>
+
+Yes. Each ChatGPT account you add opens in its own ChatGPT window with its 5-hour and weekly limits, and
+chats and projects can be copied from one account to another. Your own ChatGPT is only read.
+</details>
+
+<details>
 <summary><b>Is it safe? Does it send my data anywhere?</b></summary>
 
 Everything runs on your PC. There is no telemetry and no server of ours; each account only talks to
-claude.ai for itself. Error reports reach the developer only if you switch them on. Sign-in data is
+its own service: claude.ai for Claude, chatgpt.com for ChatGPT. Error reports reach the developer only if you switch them on. Sign-in data is
 never logged or exported, and the source code is open.
 </details>
 
@@ -255,5 +274,5 @@ under the same license and keep the author's notice. The logo files are under th
 name "Cladx Switcher" and its logo stay the author's trademarks ([NOTICE.md](NOTICE.md)); versions up to 1.0.4 were MIT. The full source code is open at
 [7jrb/cladx-switcher](https://github.com/7jrb/cladx-switcher);
 security reports go through its [security policy](https://github.com/7jrb/cladx-switcher/security/policy).
-An independent project, not affiliated with or endorsed by Anthropic.
-"Claude" is a trademark of Anthropic, PBC.
+An independent project, not affiliated with or endorsed by Anthropic or OpenAI.
+"Claude" is a trademark of Anthropic, PBC. "ChatGPT" is a trademark of OpenAI.
