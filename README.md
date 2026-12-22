@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.22-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.23-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -100,7 +100,9 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 
 <p align="center">Add ChatGPT accounts and each one opens in its own ChatGPT window, all at once, with its 5-hour and weekly limits. Copy chats and projects from one account to another, and undo the last move. Your own ChatGPT is only read. Needs the ChatGPT app for Windows.</p>
 
-**New in 1.0.22**
+**New in 1.0.23:** fixes only, worth installing. Account shortcuts and taskbar pins open their account again in the installed app. A session moved away and back no longer ends up archived in both accounts, and moves work for an account hidden in the tray. An account whose sign-in expired says so instead of showing old numbers. Moving a ChatGPT chat again never replaces work done in the other copy. Settings survive a damaged or locked file. The app no longer closes by itself when an account's menu is open during an update of the cards, no longer gains memory day after day, and problem reports leave out names however a path is written.
+
+**In 1.0.22**
 
 - **ChatGPT accounts** (above), in Tools and as `cladx gpt list | open | chats | move`.
 - **Update Claude** in the Tools menu: waits for sessions that are answering, closes every account's window, installs the update, and opens the same accounts again. Claude's own updater does not work inside an added account's window.
@@ -116,7 +118,7 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.22.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.23.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

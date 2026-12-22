@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
+import traceback
 import unittest
 from email.parser import BytesParser
 from email.policy import default as email_policy
@@ -17,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
 import diagnostics  # noqa: E402
+import engine  # noqa: E402
+import studio_core  # noqa: E402
 
 
 class _Resp:
@@ -44,6 +48,95 @@ class ReportTests(unittest.TestCase):
             text = diagnostics.report(error="[WinError 5] Access is denied", where="Add account")
         for part in ("Cladx Switcher", "Windows", "Claude:", "claude-desktop.exe", "error: [WinError 5]", "last line"):
             self.assertIn(part, text)
+
+
+class PathAndNameTests(unittest.TestCase):
+    """However a path or an account's name is written, the report holds neither."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name) / "Sam O'Neil محمد"          # not under Users: only its own rule finds it
+        self.app = self.home / "Programs" / "CladxSwitcher"
+        for patch in (mock.patch.object(Path, "home", return_value=self.home),
+                      mock.patch.object(engine, "PROJECT_DIR", self.app),
+                      mock.patch.object(studio_core, "STUDIO_META_FILE", self.app / "studio_meta.json")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for folder in ("ClaudeProfiles/Nora Client", "ClaudeProfiles/Dana's Shop", "ClaudeProfiles/عميل خاص",
+                       "ClaudeProfiles/Work", "ClaudeProfiles/7", "CodexProfiles/Rami GPT"):
+            (self.app / folder).mkdir(parents=True)
+        studio_core.set_profile_alias("Work", "Blue Door Studio")
+
+    def assertClean(self, text: str) -> str:
+        out = diagnostics.clean(text)
+        low = out.casefold()
+        for leaked in ("sam o", "neil", "محمد", "u0645", "nora", "dana", "shop", "عميل", "u0639", "rami", "blue door"):
+            self.assertNotIn(leaked, low, text)
+        return out
+
+    def test_an_error_that_quotes_its_path(self):
+        for account, tail in (("Nora Client", "Local State"), ("Dana's Shop", "config.json"), ("عميل خاص", "x")):
+            path = self.app / "ClaudeProfiles" / account / tail
+            for error in (PermissionError(13, "Permission denied", str(path)),
+                          FileNotFoundError(2, "No such file", "\\\\?\\" + str(path)),
+                          PermissionError(13, "Access is denied", str(path.parent), 5, str(path)),
+                          FileNotFoundError(2, "No such file", str(path.parent))):
+                for text in (str(error), repr(str(error))):
+                    out = self.assertClean(f"PermissionError: {text}")
+                    self.assertIn("<app folder>\\ClaudeProfiles\\…", out)
+        out = self.assertClean(str(OSError(22, "Bad", str(self.app / "CodexProfiles" / "Rami GPT" / ".codex" / "a.db"))))
+        self.assertIn(r"<app folder>\CodexProfiles\…\.codex\a.db", out)     # what failed can still be read
+
+    def test_the_same_path_in_any_case_and_with_any_separator(self):
+        path = str(self.app / "ClaudeProfiles" / "Nora Client" / "Local State")
+        for text in (path, path.lower(), path.upper(), path.replace("\\", "/"),
+                     "\\\\?\\" + path, "//?/" + path.replace("\\", "/"), path.replace("\\", "\\\\"),
+                     ascii(path), f"File {path!r}, line 5"):
+            self.assertClean(text)
+
+    def test_another_windows_user_in_any_form(self):
+        for text in (r"C:\Users\Someone\x", r"'C:\\Users\\Someone\\x'", "c:/users/Someone/x", r"\\?\C:\USERS\Someone\x",
+                     r"'\\\\?\\C:\\Users\\Someone'", r"C:\Users\Someone D'Arc\x"):
+            out = diagnostics.clean(text)
+            self.assertNotIn("Someone", out, text)
+            self.assertNotIn("Arc", out, text)
+
+    def test_a_whole_traceback(self):
+        try:
+            open(self.app / "ClaudeProfiles" / "Nora Client" / "missing" / "Local State")
+        except OSError:
+            text = traceback.format_exc().replace(__file__, "test_diagnostics.py")   # wherever this copy is kept
+        out = self.assertClean(text)
+        self.assertIn(r"<app folder>\ClaudeProfiles\…\missing\Local State", out)
+        self.assertIn("in test_a_whole_traceback", out)              # where it happened is still there
+        self.assertIn("FileNotFoundError: [Errno 2]", out)
+
+    def test_a_name_anywhere_in_the_text(self):
+        for text in ("could not move to Nora Client: busy", "«Blue Door Studio» مفتوح", "Claude - Dana's Shop.lnk",
+                     r"data\icons\Nora_Client.1a2b.ico", "account=nora client", "'عميل خاص'", r"icons\\u0639\u0645\u064a\u0644 "
+                     r"\u062e\u0627\u0635"):
+            self.assertIn("<account>", self.assertClean(text), text)
+
+    def test_a_name_with_an_apostrophe_that_ends_a_quoted_path(self):
+        self.assertEqual(self.assertClean(r"open 'ClaudeProfiles\Dana's Shop'"), r"open 'ClaudeProfiles\…'")
+
+    def test_the_folder_claude_code_names_after_a_project(self):
+        for text in (r"C:\Users\Someone\.claude\projects\C--Users-Someone-Desktop-Secret-plan\1a.jsonl",
+                     r"'C:\\Users\\Someone\\.claude\\projects\\C--Users-Someone\\1a.jsonl'"):
+            out = diagnostics.clean(text)
+            self.assertNotIn("Someone", out)
+            self.assertNotIn("Secret", out)
+            self.assertIn(r".claude\projects\…\1a.jsonl", out)
+
+    def test_a_report_stays_readable(self):
+        (self.app / "ClaudeProfiles" / "at").mkdir()
+        (self.app / "ClaudeProfiles" / "Claude").mkdir()
+        text = ("Cladx Switcher 1.0.22 (from source)\nWindows 11.0 build 26100 (AMD64)\nPython 3.12.7\n"
+                "Claude: 1.7196.0 at C:\\Program Files\\WindowsApps\\Claude_1.7\\app\\claude.exe\n"
+                "error: work() took 7 arguments at 0x7ff700000007\n  networking.Worker, line 7")
+        self.assertEqual(diagnostics.clean(text), text)
+        self.assertEqual(diagnostics.clean("Work is busy"), "<account> is busy")
 
 
 class SendTests(unittest.TestCase):

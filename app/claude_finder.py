@@ -27,6 +27,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 import engine
+import motion_fx
 from i18n import tr
 
 WINGET_ID = "Anthropic.Claude"
@@ -164,7 +165,7 @@ class ClaudeFinder(QObject):
         for btn in box.buttons():
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
         box.setDefaultButton(install)
-        box.exec()
+        motion_fx.run_dialog(box)
         clicked = box.clickedButton()
         if clicked is install:
             self.install()

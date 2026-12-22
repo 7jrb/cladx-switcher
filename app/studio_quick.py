@@ -9,10 +9,10 @@ slots coming back out.
 """
 from __future__ import annotations
 
+import functools
 import threading
 import time
 from pathlib import Path
-
 
 from PySide6.QtCore import Property, QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QCursor, QKeySequence, QShortcut
@@ -55,15 +55,18 @@ def _sub_text(snap: studio_core.AccountSnapshot) -> str:
 
 
 def auth_expired(snap) -> bool:
-    """claude.ai refused this account's saved sign-in (401/403): it needs signing in again."""
-    err = str(getattr(snap, "usage_error", "") or "")
-    return bool(err) and ("401" in err or "403" in err or "unauthor" in err.lower()) and "challenge" not in err.lower()
+    """claude.ai refused this account's saved sign-in (401): it needs signing in again. Read from the
+    flag set where the 401 was seen: the error text is in the user's language and names no code."""
+    return bool(getattr(snap, "login_issue", ""))
 
 
-def usage_error_text(err: str) -> str:
-    """A usage-read failure in words, with what happens next, instead of a bare HTTP code."""
+def usage_error_text(err: str, expired: bool = False) -> str:
+    """A usage-read failure in words, with what happens next, instead of a bare HTTP code.
+    `expired`: auth_expired() of that account."""
     low = str(err or "").lower()
-    if "401" in low or "403" in low or "unauthor" in low:
+    if low == "not signed in":                 # never was, or signed out: nothing expired
+        return tr('سجّل الدخول في هذا الحساب لعرض الاستهلاك')
+    if expired:
         return tr('انتهى تسجيل الدخول في هذا الحساب. سجّل الدخول من جديد.')
     if "429" in low or "rate" in low:
         return tr('claude.ai طلب التمهّل. تُعاد القراءة بعد قليل تلقائياً.')
@@ -75,8 +78,8 @@ def usage_error_text(err: str) -> str:
 
 
 def _hint(snap: studio_core.AccountSnapshot) -> tuple[str, bool]:
-    if snap.usage_error:
-        return usage_error_text(snap.usage_error), True
+    if snap.usage_error or auth_expired(snap):
+        return usage_error_text(snap.usage_error, auth_expired(snap)), True
     if snap.signed_in and snap.usage_fetched:
         return tr('لا توجد قيود 5h / 7d مفعّلة على هذه الخطة'), False
     if snap.signed_in:
@@ -382,6 +385,16 @@ def today_summary(snaps, now: float | None = None) -> str:
     return tr('جاهز الآن: {0}  •  أقرب تجديد {1}', ready, when)
 
 
+def _after_the_click(action):
+    """A slot QML calls that runs once QML's own handler is over, in the order the calls came. Most of them
+    open a menu or a window, which waits inside the call. Usage read meanwhile builds the cards anew, and a
+    card deleted while its click is still being handled ends the whole app (a Qt fatal error)."""
+    @functools.wraps(action)
+    def later(self, *args):
+        QTimer.singleShot(0, self, lambda: action(self, *args))
+    return later
+
+
 class StudioBridge(QObject):
     """The single object QML sees as `studio`."""
 
@@ -453,6 +466,7 @@ class StudioBridge(QObject):
     hiddenButton = Property(str, lambda self: self._hidden_button, notify=changed)
 
     @Slot()
+    @_after_the_click
     def toggleInactive(self) -> None:  # noqa: N802 - QML naming
         """The line under the cards: show or hide the ended and free accounts."""
         self._win.toggle_inactive()
@@ -468,86 +482,105 @@ class StudioBridge(QObject):
         return tr(text)
 
     @Slot()
+    @_after_the_click
     def toggleLanguage(self) -> None:
         self._win._show_language_menu()
 
     # --- actions coming back from QML --- #
     @Slot()
+    @_after_the_click
     def refresh(self) -> None:
         self._win.refresh_accounts(fetch_usage=True)
 
     @Slot(str)
+    @_after_the_click
     def openAccount(self, key: str) -> None:
         self._win._on_focus_or_launch(key)
 
     @Slot()
+    @_after_the_click
     def switchBest(self) -> None:
         self._win._on_switch_best()
 
     @Slot(str)
+    @_after_the_click
     def signIn(self, key: str) -> None:
         self._win._on_signin_helper(key)
 
     @Slot(str)
+    @_after_the_click
     def closeAccount(self, key: str) -> None:
         self._win._on_close_account(key)
 
     @Slot()
+    @_after_the_click
     def addAccount(self) -> None:
         self._win._on_add_account()
 
     @Slot()
+    @_after_the_click
     def openRelay(self) -> None:
         self._win._on_open_relay()
 
     @Slot()
+    @_after_the_click
     def recentActivity(self) -> None:  # noqa: N802 - QML naming
         """The "recent activity" button: the sessions you worked on last; a click opens one in its account."""
         self._win._show_recent_activity()
 
     @Slot(str, str)
+    @_after_the_click
     def dropSession(self, cli: str, key: str) -> None:  # noqa: N802 - QML naming
         """A session chip was dropped on an account card."""
         self._win._on_drop_session(cli, key)
 
     @Slot(bool)
+    @_after_the_click
     def setDragging(self, on: bool) -> None:  # noqa: N802 - QML naming
         """A session chip is being dragged: hold the card order until it is dropped."""
         self._win.set_dragging(on)
 
     @Slot()
+    @_after_the_click
     def palette(self) -> None:
         self._win._open_palette()
 
     # --- a newer version (self_update) --- #
     @Slot()
+    @_after_the_click
     def startUpdate(self) -> None:  # noqa: N802
         self._win.start_update()
 
     # --- no Claude Desktop on this PC (claude_finder) --- #
     @Slot()
+    @_after_the_click
     def installClaude(self) -> None:  # noqa: N802
         self._win.claude.install()
 
     @Slot()
+    @_after_the_click
     def pickClaude(self) -> None:  # noqa: N802
         self._win.claude.pick()
 
     @Slot()
+    @_after_the_click
     def findClaude(self) -> None:  # noqa: N802
         self._win.claude.check(manual=True)
 
     # --- Claude Desktop's own update (claude_update) --- #
     @Slot()
+    @_after_the_click
     def claudeUpdateAct(self) -> None:  # noqa: N802
         self._win.claude_updater.act()
 
     @Slot(str)
+    @_after_the_click
     def openSession(self, cli: str) -> None:  # noqa: N802
         """A session chip was clicked: the relay window, with that session picked."""
         self._win._on_open_relay(session_cli=cli)
 
     @Slot()
+    @_after_the_click
     def toggleFloating(self) -> None:
         self._win._toggle_floating()
 
@@ -557,6 +590,7 @@ class StudioBridge(QObject):
         self.set(auto_min=bool(value))
 
     @Slot()
+    @_after_the_click
     def openAbout(self) -> None:
         self._win._on_open_about()
 
@@ -575,10 +609,12 @@ class StudioBridge(QObject):
         QToolTip.hideText()
 
     @Slot()
+    @_after_the_click
     def toolsMenu(self) -> None:
         self._win._show_tools_menu()
 
     @Slot(str)
+    @_after_the_click
     def moreMenu(self, key: str) -> None:
         self._win._show_account_menu(key)
 
@@ -852,6 +888,8 @@ class StudioQuickWindow(studio_ui.StudioWindow):
 
     # --- native menus (keep the platform behaviour: keyboard, screen edges, RTL) --- #
     def _menu(self) -> QMenu:
+        """A menu to exec() and then deleteLater(): the window is its parent, so it would stay for good.
+        (exec() is back only when the chosen item has run, with any window that item opened.)"""
         return glass.GlassMenu(self)
 
     def _add(self, menu: QMenu, icon: str, color: str, text: str, slot, art: str = "") -> None:
@@ -869,6 +907,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
             act.triggered.connect(lambda _=False, c=code: c != i18n.current() and self.apply_language(c))
             m.addAction(act)
         m.exec(QCursor.pos())
+        m.deleteLater()
 
     def _show_tools_menu(self) -> None:
         m = self._menu()
@@ -890,6 +929,7 @@ class StudioQuickWindow(studio_ui.StudioWindow):
         self._add(m, "keyboard", "#E9DFD2", tr('اختصارات لوحة المفاتيح'), self._on_show_shortcuts, art="shortcuts")
         self._add(m, "sparkle", "#E9DFD2", tr('دليل البداية'), self._on_open_guide, art="guide")
         m.exec(QCursor.pos())
+        m.deleteLater()
 
     def _show_account_menu(self, key: str) -> None:
         snap = next((s for s in self._snapshots if s.key == key), None)
@@ -921,3 +961,4 @@ class StudioQuickWindow(studio_ui.StudioWindow):
             m.addSeparator()
             self._add(m, "trash", "#FF8A78", tr('حذف الحساب…'), lambda: self._on_delete_profile(key), art="trash")
         m.exec(QCursor.pos())
+        m.deleteLater()

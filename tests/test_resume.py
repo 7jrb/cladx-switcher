@@ -272,39 +272,39 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             studio_core.set_session_archived(bad, True)
 
-    def _archive(self, *, windows: dict, runs: list, turn: bool, source: str = "Work") -> str:
-        with mock.patch.object(studio_core, "find_profile_windows", return_value=windows), \
+    def _archive(self, *, running: bool, runs: list, turn: bool, source: str = "Work") -> str:
+        with mock.patch.object(studio_core, "account_running", return_value=running), \
                 mock.patch.object(studio_core, "session_runs", return_value=runs), \
                 mock.patch.object(studio_core, "_account_running_turn", return_value=turn):
             return studio_core.archive_left_session(self._session(source))
 
     def test_main_and_a_running_session_are_left_alone(self) -> None:
-        self.assertEqual(self._archive(windows={}, runs=[], turn=False, source=studio_core.MAIN_KEY), "main")
-        self.assertEqual(self._archive(windows={}, runs=[studio_core.SessionRun("Work", True)], turn=True), "running")
+        self.assertEqual(self._archive(running=False, runs=[], turn=False, source=studio_core.MAIN_KEY), "main")
+        self.assertEqual(self._archive(running=False, runs=[studio_core.SessionRun("Work", True)], turn=True), "running")
         self.assertIs(self._data()["isArchived"], False)
 
     def test_what_the_source_window_needs(self) -> None:
-        self.assertEqual(self._archive(windows={}, runs=[], turn=False), "done")
+        self.assertEqual(self._archive(running=False, runs=[], turn=False), "done")
         self.assertIs(self._data()["isArchived"], True)
         studio_core.set_session_archived(self.entry, False)
         idle_elsewhere = [studio_core.SessionRun("Dev", True)]       # answering in another account: fine
         # the source window is open: never touched, the archive waits for it to close
-        self.assertEqual(self._archive(windows={"Work": [1]}, runs=idle_elsewhere, turn=False), "pending")
+        self.assertEqual(self._archive(running=True, runs=idle_elsewhere, turn=False), "pending")
         self.assertIs(self._data()["isArchived"], False)
         self.assertEqual([r["key"] for r in studio_core.pending_archives()], ["Work"])
-        with mock.patch.object(studio_core, "find_profile_windows", return_value={"Work": [1]}):
+        with mock.patch.object(studio_core, "account_running", return_value=True):
             self.assertEqual(studio_core.apply_pending_archives(), 0)        # still open: nothing written
         self.assertIs(self._data()["isArchived"], False)
-        with mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+        with mock.patch.object(studio_core, "account_running", return_value=False):
             self.assertEqual(studio_core.apply_pending_archives(), 1)        # closed: archived for its next start
         self.assertIs(self._data()["isArchived"], True)
         self.assertEqual(studio_core.pending_archives(), [])
 
     def test_undo_before_the_window_closed_drops_the_waiting_archive(self) -> None:
-        self.assertEqual(self._archive(windows={"Work": [1]}, runs=[], turn=False), "pending")
+        self.assertEqual(self._archive(running=True, runs=[], turn=False), "pending")
         studio_core.set_session_archived(self.entry, False)                  # what undo_relay does
         self.assertEqual(studio_core.pending_archives(), [])
-        with mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+        with mock.patch.object(studio_core, "account_running", return_value=False):
             self.assertEqual(studio_core.apply_pending_archives(), 0)
         self.assertIs(self._data()["isArchived"], False)
 
@@ -391,7 +391,7 @@ class ArchiveTests(unittest.TestCase):
                            "cli": CLI, "source_file": str(self.entry)}],
         }
         studio_core.save_studio_meta(meta)
-        self.assertEqual(self._archive(windows={}, runs=[], turn=False), "done")
+        self.assertEqual(self._archive(running=False, runs=[], turn=False), "done")
         hist = {h["mode"]: h for h in studio_core.relay_history()}
         self.assertTrue(hist["compact"]["archived_source"])                  # only the newest move of it
         self.assertNotIn("archived_source", hist["resume"])
@@ -402,7 +402,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertIs(self._data()["isArchived"], False)
         self.assertEqual([h["mode"] for h in studio_core.relay_history()], ["resume"])
 
-        self.assertEqual(self._archive(windows={}, runs=[], turn=False), "done")   # now the resume is newest
+        self.assertEqual(self._archive(running=False, runs=[], turn=False), "done")   # now the resume is newest
         resume = studio_core.relay_history()[0]
         self.assertTrue(resume["undoable"])
         studio_core.undo_relay(resume)

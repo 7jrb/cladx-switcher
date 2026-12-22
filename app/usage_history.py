@@ -72,11 +72,7 @@ def has_data(data: dict, key: str) -> bool:
 
 
 def load() -> dict:
-    try:
-        data = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return engine.load_state_file(HISTORY_FILE)
 
 
 def record(snapshots, now: float | None = None) -> None:
@@ -86,14 +82,13 @@ def record(snapshots, now: float | None = None) -> None:
     if not readings:
         return
     with _LOCK:
-        data = load()
-        for key, rows in readings:
-            update(data, key, rows, now)
         try:
-            HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-            engine._write_atomic(HISTORY_FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+            data = engine.state_file_to_save(HISTORY_FILE)
+            for key, rows in readings:
+                update(data, key, rows, now)
+            engine.save_state_file(HISTORY_FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
         except OSError:
-            pass
+            pass                              # this reading is missed; the days before it stay
 
 
 def last_reading(data: dict, key: str, now: float, max_age: float = 6 * 3600) -> list[tuple[str, float, str]]:
@@ -110,12 +105,12 @@ def last_reading(data: dict, key: str, now: float, max_age: float = 6 * 3600) ->
 def forget(key: str) -> None:
     """Drop a deleted account's history."""
     with _LOCK:
-        data = load()
-        if data.pop(key, None) is not None:
-            try:
-                engine._write_atomic(HISTORY_FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
-            except OSError:
-                pass
+        try:
+            data = engine.state_file_to_save(HISTORY_FILE)
+            if data.pop(key, None) is not None:
+                engine.save_state_file(HISTORY_FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+        except OSError:
+            pass
 
 
 # --- forecast & weekly report ------------------------------------------------ #
@@ -201,9 +196,10 @@ def week_id(now: float) -> str:
 
 
 def clear() -> None:
-    """Delete every account's history (Settings -> clear usage history)."""
+    """Delete every account's history (Settings -> clear usage history), and the copies kept of it."""
     with _LOCK:
-        try:
-            HISTORY_FILE.unlink()
-        except OSError:
-            pass
+        for path in (HISTORY_FILE, HISTORY_FILE.with_suffix(".bak"), HISTORY_FILE.with_suffix(".damaged")):
+            try:
+                path.unlink()
+            except OSError:
+                pass

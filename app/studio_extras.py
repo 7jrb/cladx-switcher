@@ -927,13 +927,15 @@ class PinDialog(motion_fx.FxDialog, QDialog):
 
     @classmethod
     def choose(cls, parent=None) -> bool:
-        return cls(tr('قفل برمز PIN'), tr('اختر رمزاً من 4 إلى 8 أرقام'), confirm=True, parent=parent).exec() == QDialog.DialogCode.Accepted
+        return motion_fx.run_dialog(cls(tr('قفل برمز PIN'), tr('اختر رمزاً من 4 إلى 8 أرقام'), confirm=True,
+                                        parent=parent)) == QDialog.DialogCode.Accepted
 
     @classmethod
     def unlock(cls, parent=None) -> bool:
         if not feats.pin_enabled():
             return True
-        return cls(studio_core.APP_NAME, tr('أدخل رمز PIN'), confirm=False, parent=parent).exec() == QDialog.DialogCode.Accepted
+        return motion_fx.run_dialog(cls(studio_core.APP_NAME, tr('أدخل رمز PIN'), confirm=False,
+                                        parent=parent)) == QDialog.DialogCode.Accepted
 
 
 # --- welcome guide ------------------------------------------------------------------ #

@@ -99,6 +99,8 @@ NO_WINDOW = 0x08000000
 DETACHED_FLAGS = 0x00000008 | 0x00000200
 
 _exe_cache: dict[str, Path | None] = {}
+_exe_missing: dict[str, tuple[float, bool]] = {}     # ChatGPT not found: when, and was its alias there
+EXE_MISSING_SECONDS = 120.0
 
 
 class AppLaunchDenied(RuntimeError):
@@ -239,17 +241,85 @@ _SOURCE_ARCHIVE_REVISION = "$Format:%H$"
 _SOURCE_UPDATE_FILES = {"main.py", "engine.py", "usage.py", "launcher.pyw", "afk.py"}
 
 
-# --- Consolidated state (state.json) -------------------------------------- #
-def _load_state() -> dict:
+# --- Files that are read, changed and written back whole ------------------- #
+# studio_meta.json, state.json and usage_history.json. A read of one that fails must never pass for an
+# empty file: the save after it would drop everything else in there. So the three cases are told apart:
+#   not there        a new install: empty is right
+#   not readable     another program holds it (antivirus, backup) or is just replacing it: tried again
+#                    for a moment, and then the save fails instead
+#   damaged          a power cut can leave it blank: kept beside it as <name>.damaged, and the last good
+#                    copy, <name>.bak, goes on in its place
+STATE_READ_TRIES = 20            # x 50 ms, for a read that will be saved back
+BACKUP_EVERY = 600               # seconds: the copy costs a second write, so not on every save
+
+
+def _read_state_file(path: Path, tries: int, pause: float = 0.05) -> dict | None:
+    """What the file holds, {} when there is none, None when it is damaged. OSError when it is there
+    and could not be read."""
+    for left in range(tries, 0, -1):
+        try:
+            raw = path.read_bytes()
+            break
+        except FileNotFoundError:
+            return {}
+        except OSError:
+            if left == 1:
+                raise
+            time.sleep(pause)
     try:
-        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-        return state if isinstance(state, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        data = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def load_state_file(path: Path) -> dict:
+    """The file's content to look at, never to save back: when it cannot be read now, or is damaged,
+    the last good copy. Hardly waits: the settings are read many times over for one look at the
+    accounts, on the UI thread too, and a save by another process holds the file for under a millisecond."""
+    for source in (path, path.with_suffix(".bak")):
+        try:
+            data = _read_state_file(source, 3, pause=0.005)
+        except OSError:
+            continue
+        if data is not None:
+            return data
+    return {}
+
+
+def state_file_to_save(path: Path) -> dict:
+    """The file's content for a change that save_state_file writes back, both under the file's lock.
+    Raises OSError when it cannot be read now: that one save fails, and nothing in the file is lost."""
+    data = _read_state_file(path, STATE_READ_TRIES)
+    if data is None:
+        shutil.copyfile(path, path.with_suffix(".damaged"))
+        data = _read_state_file(path.with_suffix(".bak"), STATE_READ_TRIES)
+    return data or {}
+
+
+def save_state_file(path: Path, data: bytes) -> None:
+    """Write the file, and now and then its good copy, which is flushed to the disk itself: a power cut
+    that leaves the file blank must not leave the copy blank too."""
+    _write_atomic(path, data)
+    backup = path.with_suffix(".bak")
+    try:
+        fresh = 0 <= time.time() - backup.stat().st_mtime < BACKUP_EVERY
+    except OSError:
+        fresh = False
+    if not fresh:
+        try:
+            _write_atomic(backup, data, flush=True)
+        except OSError:
+            pass                             # the file itself is saved: the copy waits for the next save
+
+
+# --- Consolidated state (state.json) -------------------------------------- #
+def _load_state(*, to_save: bool = False) -> dict:
+    return state_file_to_save(STATE_FILE) if to_save else load_state_file(STATE_FILE)
 
 
 def _save_state(state: dict) -> None:
-    _write_atomic(STATE_FILE, json.dumps(state, indent=2).encode("utf-8"))
+    save_state_file(STATE_FILE, json.dumps(state, indent=2).encode("utf-8"))
 
 
 @contextmanager
@@ -266,7 +336,7 @@ def sort_by_usage() -> bool:
 
 def set_sort_by_usage(enabled: bool) -> None:
     with file_lock(STATE_FILE.with_suffix(".lock")):
-        state = _load_state()
+        state = _load_state(to_save=True)
         state["sort_by_usage"] = enabled
         _save_state(state)
 
@@ -281,7 +351,7 @@ def usage_view() -> str:
 
 def set_usage_view(view: str) -> None:
     with file_lock(STATE_FILE.with_suffix(".lock")):
-        state = _load_state()
+        state = _load_state(to_save=True)
         state["usage_view"] = view
         _save_state(state)
 
@@ -302,7 +372,7 @@ def set_app(app: App, *, persist: bool = True) -> None:
     if persist:
         try:
             with file_lock(STATE_FILE.with_suffix(".lock")):
-                state = _load_state()
+                state = _load_state(to_save=True)
                 state["selected_app"] = app.key
                 _save_state(state)
         except OSError:
@@ -334,7 +404,7 @@ def initialize_runtime() -> None:
 
 
 def _load_launch_state() -> dict:
-    state = _load_state()
+    state = _load_state(to_save=True)
     legacy = STATE_FILE.with_name("launch-count.db")
     if "launch_count" in state or not legacy.is_file():
         return state
@@ -388,12 +458,22 @@ def take_launch_milestone() -> int | None:
 
 
 def _launcher_invocation(arg: str, app: App | None = None) -> tuple[str, str]:
-    """Return (target_executable, args_string) for launcher with `arg`. The
-    args string always carries --app=<key> so the launcher routes to the right
-    app — defaults to the current one when `app` is omitted."""
+    """Return (target_executable, args_string) that open the profile `arg` of `app` (the current one
+    when omitted), for a shortcut or a window's relaunch command.
+
+    A Claude account opens through the studio's own program (open_account), which every build and the
+    public source hold. launcher.pyw / launcher.exe belong to the old console manager: they still open
+    its Codex profiles (--app=<key> says which app), and everything in its own build, which has no studio."""
     app = app or _current
+    frozen = getattr(sys, "frozen", False)
+    if app.key == CLAUDE.key and not (frozen and LAUNCHER_EXE.is_file()):
+        args = ["--open-account", arg]
+        if frozen:                             # the windowed app, also when cladx.exe asks
+            gui = PROJECT_DIR / "CladxSwitcher.exe"
+            return str(gui if gui.is_file() else sys.executable), subprocess.list2cmdline(args)
+        return pythonw_path(), subprocess.list2cmdline([str(paths.ROOT / "studio.pyw"), *args])
     arg_prefix = f"--app={app.key} "
-    if getattr(sys, "frozen", False):
+    if frozen:
         return str(LAUNCHER_EXE), f'{arg_prefix}"{arg}"'
     return pythonw_path(), f'"{LAUNCHER}" {arg_prefix}"{arg}"'
 
@@ -401,7 +481,11 @@ def _launcher_invocation(arg: str, app: App | None = None) -> tuple[str, str]:
 # --- Executable discovery ------------------------------------------------- #
 def find_app_exe(refresh: bool = False, app: App | None = None) -> Path | None:
     """Locate the app's main exe. MSIX install path changes on every update,
-    so query Get-AppxPackage and cache per session."""
+    so query Get-AppxPackage and cache per session.
+
+    ChatGPT is optional and asked about every few seconds, so "not installed" is remembered for
+    EXE_MISSING_SECONDS too (each question starts PowerShell). `refresh`, forget_missing_exe() and its
+    alias appearing (Windows adds it on installing) look again at once. Claude is always looked up."""
     app = app or _current
     cached = _exe_cache.get(app.key)
     if not refresh and cached is not None and cached.is_file():
@@ -411,6 +495,11 @@ def find_app_exe(refresh: bool = False, app: App | None = None) -> Path | None:
     if exe is not None:
         _exe_cache[app.key] = exe
         return exe
+    has_alias = app.key != "claude" and execution_alias(app) is not None
+    missing = _exe_missing.get(app.key)
+    if not refresh and missing is not None and missing[1] == has_alias \
+            and time.monotonic() - missing[0] < EXE_MISSING_SECONDS:
+        return None
     try:
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
@@ -443,7 +532,16 @@ def find_app_exe(refresh: bool = False, app: App | None = None) -> Path | None:
         exe = _legacy_claude_exe()
 
     _exe_cache[app.key] = exe
+    if exe is None and app.key != "claude":
+        _exe_missing[app.key] = (time.monotonic(), has_alias)
+    else:
+        _exe_missing.pop(app.key, None)
     return exe
+
+
+def forget_missing_exe(app: App | None = None) -> None:
+    """The next find_app_exe() looks again even if the app was not found a moment ago."""
+    _exe_missing.pop((app or _current).key, None)
 
 
 def is_desktop_exe(path: Path, app: App | None = None) -> bool:
@@ -474,7 +572,7 @@ def set_custom_app_exe(path: Path | None, app: App | None = None) -> None:
     if path is not None and not is_desktop_exe(path, app):
         raise ValueError(f"{path} is not {app.display} Desktop")
     with file_lock(STATE_FILE.with_suffix(".lock")):
-        state = _load_state()
+        state = _load_state(to_save=True)
         if path is None:
             state.pop(f"{app.key}_exe_path", None)
         else:
@@ -525,7 +623,7 @@ def saved_client_versions() -> dict[App, str]:
 def save_client_version(app: App, version: str) -> None:
     key = f"{app.key}_client_version"
     with file_lock(STATE_FILE.with_suffix(".lock")):
-        state = _load_state()
+        state = _load_state(to_save=True)
         if state.get(key) != version:
             state[key] = version
             _save_state(state)
@@ -876,7 +974,7 @@ def _running_instances(roots: dict[App, Path]) -> dict[App, InstancePids]:
         profiles, main = instances[app]
         data = _user_data_dir(cmd)
         if data is None:
-            if "--type=" not in cmd.lower() and _is_packaged_exe(exe_path, app):
+            if "--type=" not in cmd.lower() and is_desktop_process(exe_path, app):
                 main.append(pid)
         elif data.parent == roots[app]:
             profiles.setdefault(data.name, []).append(pid)
@@ -949,7 +1047,7 @@ def shared_codex_history(app: App | None = None) -> bool:
 
 def toggle_codex_history() -> bool:
     with _codex_switch_lock(), file_lock(STATE_FILE.with_suffix(".lock")):
-        state = _load_state()
+        state = _load_state(to_save=True)
         shared = state.get("codex_shared_history", True) is not True
         state["codex_shared_history"] = shared
         main = codex_main_home() / "auth.json"
@@ -1009,13 +1107,16 @@ def codex_main_home() -> Path:
     return Path.home() / ".codex"
 
 
-def _write_atomic(path: Path, data: bytes, *, mtime_ns: int | None = None) -> None:
+def _write_atomic(path: Path, data: bytes, *, mtime_ns: int | None = None, flush: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
     pending = Path(temporary.name)
     try:
         with temporary:
             temporary.write(data)
+            if flush:
+                temporary.flush()
+                os.fsync(temporary.fileno())
         if mtime_ns is not None:
             os.utime(pending, ns=(mtime_ns, mtime_ns))
         _replace_retrying(pending, path)
@@ -1489,6 +1590,26 @@ def _is_packaged_exe(exe_path: str, app: App) -> bool:
                 and p.parent.parent.name.startswith(app.package_prefix))
     except OSError:
         return False
+
+
+_desktop_exes: set[str] = set()
+
+
+def is_desktop_process(exe_path: str, app: App) -> bool:
+    """True when a running process is the desktop app itself. Claude Desktop also runs from outside an
+    MSIX package: from the old installer's folder (_legacy_claude_exe), or a claude.exe the user
+    located by hand (custom_app_exe). is_desktop_exe tells both from Claude Code's claude.exe. A yes
+    is remembered: this is asked for every claude.exe on every poll, and a running one stays what it is."""
+    if _is_packaged_exe(exe_path, app):
+        return True
+    if app is not CLAUDE:
+        return False
+    text = exe_path.strip()
+    if text not in _desktop_exes:
+        if not is_desktop_exe(Path(text), app):
+            return False
+        _desktop_exes.add(text)
+    return True
 
 
 def default_slot_pids(app: App | None = None) -> list[int]:

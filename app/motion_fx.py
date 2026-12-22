@@ -6,6 +6,7 @@ Every helper does nothing when motion is off (the app's switch or Windows' "Anim
 the interface then changes instantly, exactly as before.
 
     FxDialog        mixin for QDialog subclasses: rises and fades in on open, fades and sinks on close
+    run_dialog(d)   d.exec(), then d is freed; every window and box opens through it
     install(app)    menus fade in and settle toward their opener; combo pop-ups fade in
     count_to(l, n)  a figure counts from its old value to the new one
     slide_in(w)     a page or tab content slides a little and fades in
@@ -44,6 +45,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QWidget,
 )
+from shiboken6 import delete, isValid
 
 import motion
 
@@ -51,6 +53,7 @@ EMBER = "#E07A5F"
 OK = "#52DB43"
 
 OPEN_MS, CLOSE_MS, PAGE_MS = 230, 150, 240
+FREE_RETRY_MS = 1000          # a closed window whose job still runs: look again after this
 
 
 def on() -> bool:
@@ -61,10 +64,20 @@ def on() -> bool:
 
 
 def _keep(owner: QObject, anim: QAbstractAnimation) -> QAbstractAnimation:
-    """Hold a Python reference until the animation ends (Qt owns it through the parent too)."""
+    """Hold a Python reference until the animation has ended, and free it then, outside its own signal.
+    Its slots often hold the last reference to `owner` (a card without a parent): Qt deleting the
+    animation (DeleteWhenStopped) would then delete the owner from inside it, and the owner its child
+    animation once more, which kills the app. So it stops being the owner's child first."""
     store = owner.__dict__.setdefault("_fx_anims", set()) if hasattr(owner, "__dict__") else set()
     store.add(anim)
-    anim.finished.connect(lambda: store.discard(anim))
+
+    def let_go() -> None:
+        store.discard(anim)
+        if isValid(anim):
+            anim.setParent(None)
+            delete(anim)                 # its slots, and what they held, go with it
+
+    anim.finished.connect(lambda: QTimer.singleShot(0, let_go))
     return anim
 
 
@@ -96,7 +109,7 @@ def window_in(win: QWidget, rise: int = 14, ms: int = OPEN_MS) -> None:
         win.setWindowOpacity(1.0)
 
     group.finished.connect(done)
-    _keep(win, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(win, group).start()
 
 
 def window_out(win: QWidget, then, sink: int = 10, ms: int = CLOSE_MS) -> None:
@@ -112,18 +125,20 @@ def window_out(win: QWidget, then, sink: int = 10, ms: int = CLOSE_MS) -> None:
                              QEasingCurve.Type.InCubic, parent=group))
 
     def close_now():
+        if not isValid(win):             # the app quit while the window was leaving
+            return
         then()
         win.move(start)                  # a reopened dialog comes back where it was
         win.setWindowOpacity(1.0)
 
     def finish():
-        # Never end a dialog's exec() from inside the finished signal of an animation that deletes
-        # itself (DeleteWhenStopped): with PySide6 6.12 the app then dies with an access violation
-        # a moment later, which looked like "clicking OK/X closes the whole studio".
+        # Never end a dialog's exec() from inside the finished signal of its own animation: with
+        # PySide6 6.12 the app then died with an access violation a moment later, which looked like
+        # "clicking OK/X closes the whole studio".
         QTimer.singleShot(0, close_now)
 
     group.finished.connect(finish)
-    _keep(win, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(win, group).start()
 
 
 class FxDialog:
@@ -157,6 +172,34 @@ class FxDialog:
         window_out(self, lambda: base.done(result))
 
 
+def run_dialog(dlg: QDialog) -> int:
+    """dlg.exec(), then free the window. A window with a parent is otherwise kept until the app quits
+    (its own lambdas hold it), megabytes for each opening. Its fields can still be read right after
+    this returns: Qt deletes it only once control is back in the event loop."""
+    try:
+        return dlg.exec()
+    finally:
+        free_dialog(dlg)
+
+
+def free_dialog(dlg: QDialog) -> None:
+    """Delete a closed window; while a background job of it runs, wait until its result was handled."""
+    if not isValid(dlg):
+        return
+    if _awaited(dlg):
+        QTimer.singleShot(FREE_RETRY_MS, lambda: free_dialog(dlg))
+    else:
+        dlg.deleteLater()
+
+
+def _awaited(dlg: QDialog) -> bool:
+    """A job still has a result to bring to this window or to one it opened (freed with it), or a box
+    that shows one is still in use."""
+    inner = dlg.findChildren(QDialog)
+    return any(getattr(d, name, None) for d in (dlg, *inner) for name in ("_worker", "_workers", "_jobs")) \
+        or dlg.isVisible() or any(isinstance(d, QMessageBox) or d.isVisible() for d in inner)
+
+
 class BrandBox(FxDialog, QMessageBox):
     """QMessageBox with the open/close motion; `emphasis()` pulses its emblem once it is up."""
 
@@ -167,7 +210,7 @@ class BrandBox(FxDialog, QMessageBox):
         if getattr(self, "_fx_pulse", False):
             label = self.findChild(QLabel, "qt_msgboxex_icon_label")
             if label is not None:
-                QTimer.singleShot(OPEN_MS, lambda: pulse(label))
+                QTimer.singleShot(OPEN_MS, label, lambda: pulse(label))
         mark = getattr(self, "_fx_check", None)
         if mark is not None:
             mark.play(delay=OPEN_MS - 60)
@@ -197,7 +240,7 @@ class _PopupFx(QObject):
             elif name == "QComboBoxPrivateContainer" and on():
                 obj.setWindowOpacity(0.0)
                 anim = _prop(obj, b"windowOpacity", 0.0, 1.0, 110)
-                _keep(obj, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+                _keep(obj, anim).start()
         return False
 
 
@@ -213,7 +256,7 @@ def menu_in(menu: QWidget, drift: int = 6, ms: int = 150) -> None:
         group.addAnimation(_prop(menu, b"pos", end + QPoint(0, -drift if below else drift), end, ms,
                                  parent=group))
     group.finished.connect(lambda: menu.setWindowOpacity(1.0))
-    _keep(menu, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(menu, group).start()
 
 
 _installed: list = []
@@ -252,7 +295,7 @@ def slide_in(page: QWidget, forward: bool = True, distance: int = 26, ms: int = 
         page.move(end)
 
     group.finished.connect(done)
-    _keep(page, group).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(page, group).start()
 
 
 class TabSlider(QObject):
@@ -274,7 +317,7 @@ class TabSlider(QObject):
         self._last = tabs.currentIndex()
         tabs.currentChanged.connect(self._on_change)
         bar.installEventFilter(self)
-        QTimer.singleShot(0, lambda: self._place(animate=False))
+        QTimer.singleShot(0, self, lambda: self._place(animate=False))
 
     def _target(self) -> QRect:
         r = self._tabs.tabBar().tabRect(self._tabs.currentIndex())
@@ -303,7 +346,7 @@ class TabSlider(QObject):
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
         if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.LayoutDirectionChange):
-            QTimer.singleShot(0, lambda: self._place(animate=False))
+            QTimer.singleShot(0, self, lambda: self._place(animate=False))
         return False
 
 
@@ -327,7 +370,7 @@ def shake(win: QWidget, amplitude: int = 9, ms: int = 380) -> None:
         win.move(home)
 
     anim.finished.connect(done)
-    _keep(win, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(win, anim).start()
 
 
 def fade_in(widget: QWidget, ms: int = 200) -> None:
@@ -339,7 +382,7 @@ def fade_in(widget: QWidget, ms: int = 200) -> None:
     widget.setGraphicsEffect(effect)
     anim = _prop(effect, b"opacity", 0.0, 1.0, ms)
     anim.finished.connect(lambda: widget.setGraphicsEffect(None))
-    _keep(widget, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(widget, anim).start()
 
 
 def count_to(label: QLabel, value: float, fmt, ms: int = 560) -> None:
@@ -367,7 +410,7 @@ def count_to(label: QLabel, value: float, fmt, ms: int = 560) -> None:
     anim.valueChanged.connect(lambda v: label.setText(fmt(v)))
     anim.finished.connect(lambda: label.setText(fmt(value)))      # the exact figure, never a rounded step
     label._fx_count = anim
-    _keep(label, anim).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(label, anim).start()
 
 
 def pulse(widget: QWidget, times: int = 2, ms: int = 520) -> None:
@@ -381,7 +424,7 @@ def pulse(widget: QWidget, times: int = 2, ms: int = 520) -> None:
         seq.addAnimation(_prop(effect, b"opacity", 1.0, 0.35, ms // 2, QEasingCurve.Type.InOutSine, seq))
         seq.addAnimation(_prop(effect, b"opacity", 0.35, 1.0, ms // 2, QEasingCurve.Type.InOutSine, seq))
     seq.finished.connect(lambda: widget.setGraphicsEffect(None))
-    _keep(widget, seq).start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    _keep(widget, seq).start()
 
 
 class CheckMark(QWidget):
@@ -417,7 +460,7 @@ class CheckMark(QWidget):
             self.update()
             return
         self._t = 0.0
-        QTimer.singleShot(max(0, delay), self._anim.start)
+        QTimer.singleShot(max(0, delay), self, self._anim.start)
 
     def _step(self, value) -> None:
         self._t = float(value)
@@ -477,7 +520,7 @@ def reveal_rows(table: QTableWidget, step_ms: int = 45, limit: int = 30) -> None
             table.setRowHidden(r, False)
 
     for r in range(1, shown):
-        QTimer.singleShot(r * step_ms, lambda r=r: show(r))
+        QTimer.singleShot(r * step_ms, table, lambda r=r: show(r))
 
 
 class PageDots(QWidget):

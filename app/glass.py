@@ -745,21 +745,25 @@ def _input(parent, title: str, label: str):
 
 def get_text(parent, title: str, label: str, text: str = "") -> tuple[str, bool]:
     """QInputDialog.getText, as a glass box."""
+    import motion_fx
+
     dlg = _input(parent, title, label)
     dlg.setTextValue(text)
-    ok = bool(dlg.exec())
+    ok = bool(motion_fx.run_dialog(dlg))
     return dlg.textValue(), ok
 
 
 def get_item(parent, title: str, label: str, items: list[str], current: int = 0,
              editable: bool = False) -> tuple[str, bool]:
     """QInputDialog.getItem, as a glass box."""
+    import motion_fx
+
     dlg = _input(parent, title, label)
     dlg.setComboBoxItems(items)
     dlg.setComboBoxEditable(editable)
     if 0 <= current < len(items):
         dlg.setTextValue(items[current])
-    ok = bool(dlg.exec())
+    ok = bool(motion_fx.run_dialog(dlg))
     return dlg.textValue(), ok
 
 

@@ -31,7 +31,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
+import engine
 import glass
 import gpt_accounts as ga
 import gpt_move as gm
@@ -61,8 +63,26 @@ def _ui():
 
 
 class _Bridge(QObject):
+    """What the worker threads tell the window. It has no parent: a thread may outlive the window, and
+    then its signal simply reaches nobody."""
+    listed = Signal(object)                 # list[ga.GptAccount], or the exception
     usage = Signal(str, object)
     closed = Signal(str, bool)
+
+
+def _run(menu, *args):
+    """exec() a menu opened here, then free it (its parent would keep it until the app quits). Windows go
+    through motion_fx.run_dialog, which waits for their running job."""
+    try:
+        return menu.exec(*args)
+    finally:
+        if isValid(menu):
+            menu.deleteLater()
+
+
+def _open_account(key: str) -> None:
+    engine.forget_missing_exe(ga.APP)       # ChatGPT may have been installed a moment ago
+    ga.open_account(key)
 
 
 # --- accounts ------------------------------------------------------------------------ #
@@ -79,7 +99,10 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
         self._usage: dict[str, dict] = {}
         self._accounts: list[ga.GptAccount] = []
         self._signature = None
-        self._bridge = _Bridge(self)
+        self._scanning = False                          # one list_accounts at a time
+        self._again: tuple[bool, bool] | None = None    # (fetch, force) asked for while it ran
+        self._bridge = _Bridge()
+        self._bridge.listed.connect(self._on_listed)
         self._bridge.usage.connect(self._on_usage)
         self._bridge.closed.connect(self._on_closed)
 
@@ -117,7 +140,7 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
         move.clicked.connect(lambda: self._open_move())
         refresh = _button(tr('تحديث'))
         refresh.setToolTip(tr('يقرأ الاستهلاك من جديد (مرة في الدقيقة على الأكثر لكل حساب).'))
-        refresh.clicked.connect(lambda: self.refresh(fetch=True, force=True))
+        refresh.clicked.connect(self._on_refresh)
         close = _button(tr('إغلاق'))
         close.clicked.connect(self.reject)
         bottom.addWidget(add)
@@ -130,16 +153,63 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
         self._timer = QTimer(self)
         self._timer.setInterval(4000)
         self._timer.timeout.connect(lambda: self.refresh(fetch=False))
+
+    # -- only while it is on screen -- #
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().showEvent(event)
         self._timer.start()
-        self.refresh(fetch=True)
+        if not event.spontaneous():
+            engine.forget_missing_exe(ga.APP)
+        self.refresh(fetch=not event.spontaneous())
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def done(self, result: int) -> None:
+        self._timer.stop()                              # not while it fades out either
+        super().done(result)
 
     # -- data -- #
+    def _on_refresh(self) -> None:
+        engine.forget_missing_exe(ga.APP)
+        self.refresh(fetch=True, force=True)
+
     def refresh(self, *, fetch: bool, force: bool = False) -> None:
-        try:
-            accounts = ga.list_accounts()
-        except Exception as exc:  # noqa: BLE001 - shown, never raised into Qt
-            self.note.setText(str(exc))
+        """Read the accounts again, in a worker (a process scan, and PowerShell when ChatGPT is not found)."""
+        if not isValid(self) or not self.isVisible():
+            return                                      # a delayed refresh of a window closed since
+        if self._scanning:
+            was = self._again or (False, False)
+            self._again = (was[0] or fetch, was[1] or force)
             return
+        self._scanning = True
+        self._fetch = (fetch, force)
+        bridge = self._bridge
+
+        def run() -> None:
+            try:
+                found: object = ga.list_accounts()
+            except Exception as exc:  # noqa: BLE001 - shown, never raised in a thread
+                found = exc
+            bridge.listed.emit(found)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _on_listed(self, found: object) -> None:
+        self._scanning = False
+        again, self._again = self._again, None
+        if isinstance(found, Exception):
+            self.note.setText(str(found))
+        else:
+            self._show_accounts(found)
+            fetch, force = self._fetch
+            if fetch:
+                self._fetch_usage([a.key for a in found if a.signed_in], force)
+        if again is not None:
+            self.refresh(fetch=again[0], force=again[1])
+
+    def _show_accounts(self, accounts: list[ga.GptAccount]) -> None:
         self._accounts = accounts
         for acc in accounts:
             if acc.key not in self._usage:
@@ -150,18 +220,19 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
         if signature != self._signature:
             self._signature = signature
             self._render()
-        if fetch:
-            keys = [a.key for a in accounts if a.signed_in]
 
-            def run() -> None:
-                for key in keys:
-                    try:
-                        entry = ga.fetch_usage(key, force=force)
-                    except Exception as exc:  # noqa: BLE001
-                        entry = {"rows": [], "error": str(exc)}
-                    self._bridge.usage.emit(key, entry)
+    def _fetch_usage(self, keys: list[str], force: bool) -> None:
+        bridge = self._bridge
 
-            threading.Thread(target=run, daemon=True).start()
+        def run() -> None:
+            for key in keys:
+                try:
+                    entry = ga.fetch_usage(key, force=force)
+                except Exception as exc:  # noqa: BLE001
+                    entry = {"rows": [], "error": str(exc)}
+                bridge.usage.emit(key, entry)
+
+        threading.Thread(target=run, daemon=True).start()
 
     def _on_usage(self, key: str, entry: object) -> None:
         if isinstance(entry, dict):
@@ -298,7 +369,7 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
 
     def _on_open(self, key: str) -> None:
         try:
-            ga.open_account(key)
+            _open_account(key)
         except Exception as exc:  # noqa: BLE001
             self._fail(tr('تعذر فتح ChatGPT'), exc)
             return
@@ -313,7 +384,7 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
             return
         try:
             ga.create_account(name)
-            ga.open_account(name)
+            _open_account(name)
         except Exception as exc:  # noqa: BLE001
             self._fail(tr('تعذرت إضافة الحساب'), exc)
             self.refresh(fetch=False)
@@ -345,15 +416,17 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
         if not acc.is_main:
             m.addSeparator()
             add(tr('حذف الحساب…'), "trash", lambda: self._on_delete(key), art="trash", colour="#FF8A78")
-        m.exec(QCursor.pos())
+        _run(m, QCursor.pos())
 
     def _on_close(self, key: str) -> None:
+        bridge = self._bridge
+
         def run() -> None:
             try:
                 ok = ga.close_account(key)
             except Exception:  # noqa: BLE001
                 ok = False
-            self._bridge.closed.emit(key, ok)
+            bridge.closed.emit(key, ok)
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -394,10 +467,11 @@ class GptAccountsDialog(motion_fx.FxDialog, QDialog):
     def _open_move(self, source: str | None = None) -> None:
         self._timer.stop()
         try:
-            GptMoveDialog(self, source_key=source).exec()
+            motion_fx.run_dialog(GptMoveDialog(self, source_key=source))
         finally:
-            self._timer.start()
-            self.refresh(fetch=False)
+            if isValid(self) and self.isVisible():
+                self._timer.start()
+                self.refresh(fetch=False)
 
 
 # --- moving chats and projects ------------------------------------------------------ #
@@ -646,6 +720,8 @@ class GptMoveDialog(motion_fx.FxDialog, QDialog):
             lines.append(tr('المشاريع المضافة: {0}', len(result.projects)))
         if result.already:
             lines.append(tr('موجودة في الهدف من قبل: {0}', len(result.already)))
+        if result.went_on:
+            lines.append(tr('بقيت لأنك أكملت فيها بعد النقل: {0}', len(result.went_on)))
         if result.missing:
             lines.append(tr('لم يُعثر على ملفها فلم تُنقل: {0}', len(result.missing)))
         if reopen:
@@ -655,7 +731,7 @@ class GptMoveDialog(motion_fx.FxDialog, QDialog):
             if _ui().ask(self, tr('تم النقل إلى {0}', name), "\n".join(lines), action=tr('افتح الحساب')) \
                     == QMessageBox.StandardButton.Yes:
                 try:
-                    ga.open_account(dst)
+                    _open_account(dst)
                 except Exception as exc:  # noqa: BLE001
                     _ui().warn(self, tr('تعذر فتح ChatGPT'), str(exc))
         self._fill_list()

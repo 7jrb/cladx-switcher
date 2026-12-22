@@ -38,6 +38,7 @@ import claude_finder
 import claude_hold
 import engine
 import i18n
+import motion_fx
 import studio_core
 from i18n import tr
 
@@ -367,7 +368,7 @@ class ClaudeUpdater(QObject):
         main.setObjectName("PrimaryBtn")
         pick = box.addButton(tr('اختر ملفاً'), QMessageBox.ButtonRole.ActionRole)
         box.setDefaultButton(main)
-        box.exec()
+        motion_fx.run_dialog(box)
         clicked = box.clickedButton()
         if clicked is pick:
             self._pick()

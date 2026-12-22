@@ -11,6 +11,10 @@ if len(sys.argv) >= 3 and sys.argv[1] == "--spawn-detached":     # the launch re
     import detached
 
     raise SystemExit(detached.relay(sys.argv[2]))
+if len(sys.argv) >= 3 and sys.argv[1] == "--open-account":       # an account's shortcut or taskbar pin
+    import open_account
+
+    raise SystemExit(open_account.main(sys.argv[2]))
 import studio_ui  # noqa: E402
 
 if __name__ == "__main__":

@@ -395,6 +395,137 @@ class MoveTests(GptBase):
         self.assertEqual([b.read_text("utf-8") for b in old.parent.glob(old.name + ".before-*")], ["two\n"])
         self.assertEqual(gm.move("Work", "Dev", ["t2"]).already, ["t2"])     # now the same: nothing to do
 
+    def _went_on(self, home: Path, tid: str, text: str, updated: int) -> Path:
+        """Work done in one account's copy of a chat, as ChatGPT writes it: rollout, row and history."""
+        rollout = Path(self.rows(home, f"SELECT rollout_path FROM threads WHERE id='{tid}'")[0][0][4:])
+        with open(rollout, "a", encoding="utf-8") as f:
+            f.write(text)
+        with closing(sqlite3.connect(home / gm.STATE_DB)) as con:
+            con.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (updated, tid))
+            con.commit()
+        with closing(sqlite3.connect(home / gm.HISTORY_DB)) as con:
+            con.execute("INSERT INTO thread_turns VALUES (?, ?, 1)", (tid, f"turn-{updated}"))
+            con.execute("UPDATE thread_history_projection_state SET next_rollout_byte_offset = ? WHERE thread_id = ?",
+                        (rollout.stat().st_size, tid))
+            con.commit()
+        return rollout
+
+    def _everything(self, home: Path) -> tuple:
+        """What a target holds: its files under sessions, and every row of both databases."""
+        files = {str(p.relative_to(home)): p.read_bytes() for p in (home / "sessions").rglob("*") if p.is_file()}
+        tables = {(db, t): sorted(map(repr, self.rows(home, f'SELECT * FROM "{t}"', db)))
+                  for db, names in ((gm.STATE_DB, ("threads", "thread_dynamic_tools", "thread_spawn_edges")),
+                                    (gm.HISTORY_DB, ("thread_turns", "thread_history_projection_state"))) for t in names}
+        return files, tables
+
+    def test_work_done_in_the_targets_copy_is_never_replaced(self):
+        gm.move("Work", "Dev", ["t1", "t2"])
+        self._went_on(self.dst, "t1", "an hour in Dev\n", 4000)
+        self._went_on(self.dst, "t2", "an hour in Dev\n", 4000)
+        self._went_on(self.src, "t1", "a longer line in Work\n", 5000)
+        self._went_on(self.src, "kid", "its helper went on\n", 5000)
+        self._went_on(self.src, "t2", "ok\n", 5000)                  # shorter than what was done in Dev
+        before = self._everything(self.dst)
+        res = gm.move("Work", "Dev", ["t1", "t2"])
+        self.assertEqual((sorted(res.went_on), res.copied, res.updated, res.missing), (["t1", "t2"], [], [], []))
+        self.assertEqual(self._everything(self.dst), before)
+        self.assertIsNone(res.record)
+
+    def test_a_compressed_copy_that_grew_counts_as_work_done(self):
+        gm.move("Work", "Dev", ["t2"])
+        rollout = self._went_on(self.dst, "t2", "archived there\n", 4000)
+        rollout.rename(rollout.with_name(rollout.name + ".zst"))
+        self._went_on(self.src, "t2", "went on\n", 5000)
+        before = self._everything(self.dst)
+        self.assertEqual(gm.move("Work", "Dev", ["t2"]).went_on, ["t2"])
+        self.assertEqual(self._everything(self.dst), before)
+
+    def test_a_copy_that_did_not_go_on_is_updated_even_when_the_source_was_rewritten(self):
+        gm.move("Work", "Dev", ["t2"])                                # e.g. a message edited in the source
+        src = self._went_on(self.src, "t2", "", 5000)
+        src.write_text("another start\n", encoding="utf-8")
+        self.assertEqual(gm.move("Work", "Dev", ["t2"]).updated, ["t2"])
+
+    def test_a_source_without_its_file_never_takes_the_targets_copy_away(self):
+        gm.move("Work", "Dev", ["t2"])
+        self._went_on(self.src, "t2", "went on\n", 5000).unlink()
+        before = self._everything(self.dst)
+        res = gm.move("Work", "Dev", ["t2"])
+        self.assertEqual((res.missing, res.copied, res.updated), (["t2"], [], []))
+        self.assertEqual(self._everything(self.dst), before)
+
+    def test_a_file_in_the_way_never_takes_the_targets_copy_away(self):
+        gm.move("Work", "Dev", ["t2"])
+        plain = self._went_on(self.dst, "t2", "", 1000)
+        elsewhere = self.dst / "archived_sessions" / plain.name       # its row points here, and a stray
+        elsewhere.parent.mkdir()                                      # file has the name the move would use
+        plain.replace(elsewhere)
+        plain.write_text("something else\n", encoding="utf-8")
+        with closing(sqlite3.connect(self.dst / gm.STATE_DB)) as con:
+            con.execute("UPDATE threads SET rollout_path = ? WHERE id = 't2'", ("\\\\?\\" + str(elsewhere),))
+            con.commit()
+        self._went_on(self.src, "t2", "went on\n", 5000)
+        before = self._everything(self.dst)
+        self.assertEqual(gm.move("Work", "Dev", ["t2"]).missing, ["t2"])
+        self.assertEqual(self._everything(self.dst), before)
+        self.assertEqual(elsewhere.read_text("utf-8"), "two\n")
+
+    def test_undo_puts_the_older_copy_back(self):
+        gm.move("Work", "Dev", ["t1", "t2"])
+        with closing(sqlite3.connect(self.dst / gm.STATE_DB)) as con:
+            con.execute("UPDATE threads SET title = 'named in Dev', name = X'00FF' WHERE id = 't2'")
+            con.commit()
+        before = self._everything(self.dst)
+        for tid in ("t1", "t2"):
+            self._went_on(self.src, tid, "went on\n", 5000)
+        res = gm.move("Work", "Dev", ["t1", "t2"])
+        self.assertEqual(sorted(res.updated), ["t1", "t2"])
+        self.assertNotEqual(self._everything(self.dst), before)
+        self.assertEqual(gm.undo(gm.last_undoable()), (2, []))
+        self.assertEqual(self._everything(self.dst), before)
+        self.assertEqual(gm.undo(gm.last_undoable()), (3, []))        # and the first move after it, as ever
+        self.assertEqual(self.rows(self.dst, "SELECT id FROM threads"), [])
+
+    def test_a_copy_whose_file_is_lost_comes_back_with_the_undo_too(self):
+        gm.move("Work", "Dev", ["t2"])
+        self._went_on(self.dst, "t2", "in Dev\n", 4000).unlink()
+        self._went_on(self.src, "t2", "went on\n", 5000)
+        before = self._everything(self.dst)
+        with mock.patch.object(gm, "_insert", side_effect=sqlite3.IntegrityError("boom")):
+            with self.assertRaises(sqlite3.IntegrityError):
+                gm.move("Work", "Dev", ["t2"])
+        self.assertEqual(self._everything(self.dst), before)
+        self.assertEqual(gm.move("Work", "Dev", ["t2"]).updated, ["t2"])
+        self.assertEqual(gm.undo(gm.last_undoable()), (1, []))
+        self.assertEqual(self._everything(self.dst), before)
+
+    def test_undo_keeps_an_updated_copy_that_went_on(self):
+        gm.move("Work", "Dev", ["t2"])
+        self._went_on(self.src, "t2", "went on\n", 5000)
+        gm.move("Work", "Dev", ["t2"])
+        rollout = self._went_on(self.dst, "t2", "and on in Dev\n", 6000)
+        self.assertEqual(gm.undo(gm.last_undoable()), (0, ["t2"]))
+        self.assertEqual(rollout.read_text("utf-8"), "two\nwent on\nand on in Dev\n")
+
+    def test_a_failed_update_leaves_the_older_copy_as_it_was(self):
+        gm.move("Work", "Dev", ["t2"])
+        self._went_on(self.src, "t2", "went on\n", 5000)
+        before = self._everything(self.dst)
+        with mock.patch.object(gm, "_insert", side_effect=sqlite3.IntegrityError("boom")):
+            with self.assertRaises(sqlite3.IntegrityError):
+                gm.move("Work", "Dev", ["t2"])
+        self.assertEqual(self._everything(self.dst), before)
+
+    def test_the_result_says_which_chats_stayed_as_they_are(self):
+        import gpt_dialog
+        import i18n
+
+        win = mock.MagicMock()
+        win._pending = ("Work", "Dev", True)
+        with mock.patch.object(gpt_dialog, "_ui") as ui, mock.patch.object(i18n, "_lang", "en"):
+            gpt_dialog.GptMoveDialog._on_moved(win, gm.MoveResult(went_on=["t1", "t2"]))
+        self.assertIn(i18n.EN["بقيت لأنك أكملت فيها بعد النقل: {0}"].format(2), ui.return_value.notify.call_args.args[2])
+
     def test_the_source_is_never_written(self):
         before = {p.name: p.read_bytes() for p in self.src.rglob("*") if p.is_file()}
         gm.move("Work", "Dev", ["t1", "t2"], ["p1"])

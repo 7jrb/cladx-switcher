@@ -124,7 +124,7 @@ class MoveSettingsTests(unittest.TestCase):
         self._reply("claude-opus-5", "xhigh")
         sess = self._source(model="claude-opus-5", effort="xhigh")
         with mock.patch.object(studio_core, "session_runs", return_value=[]), \
-                mock.patch.object(studio_core, "find_profile_windows", return_value={}), \
+                mock.patch.object(studio_core, "account_running", return_value=False), \
                 mock.patch.object(studio_core, "open_session_in_account") as opened, \
                 mock.patch.object(studio_core, "deliver_session") as deliver:
             res = studio_core.resume_in_account(sess, "Dev")

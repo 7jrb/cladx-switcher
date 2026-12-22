@@ -13,12 +13,15 @@ A move copies those to the other account:
   - the source is only read (its window may stay open; Main, the user's own ChatGPT, is never written),
   - the target is written while its window is closed (ChatGPT reads its database when it starts),
   - the rollout is copied byte for byte, so the history rows keep pointing at the right places,
-  - it adds, never replaces: a chat or a project the target already has stays as it is,
+  - it adds: a project the target already has stays as it is, and so does a chat, unless the
+    target's copy is only an older one. That one is brought up to date (the older copy is kept beside
+    it, and the undo puts it back). A copy that went on in the target too is never touched,
   - a project's link to its project on chatgpt.com belongs to the source's sign-in and is left out,
   - the chat stays in the source too (nothing is ever deleted there), and the last moves can be undone.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
@@ -80,6 +83,7 @@ class MoveResult:
     copied: list[str] = field(default_factory=list)
     already: list[str] = field(default_factory=list)
     updated: list[str] = field(default_factory=list)   # the target had an older copy: now the newest
+    went_on: list[str] = field(default_factory=list)   # went on in the target too: its copy stays as it is
     missing: list[str] = field(default_factory=list)
     projects: list[str] = field(default_factory=list)       # added to the target
     projects_known: list[str] = field(default_factory=list)  # the target had a project for the same folder
@@ -270,6 +274,71 @@ def _ensure_history_db(src_home: Path, dst_home: Path) -> Path | None:
     return target
 
 
+def _is_start_of(older: Path, newer: Path) -> bool:
+    """Whether `newer` begins with everything `older` holds (a rollout only grows)."""
+    if older.stat().st_size > newer.stat().st_size:
+        return False
+    with open(older, "rb") as a, open(newer, "rb") as b:
+        while chunk := a.read(1 << 20):
+            if b.read(len(chunk)) != chunk:
+                return False
+    return True
+
+
+def _went_on_in(copy: Path, source: Path, moved_size: int) -> bool:
+    """Whether the target's copy holds something the source's does not: work done in the target since
+    the chat was moved. No, when it is still as long as the move left it (`moved_size`, the undo's own
+    check), or when the source starts with all of it. A compressed rollout (.zst) that is neither
+    cannot be compared here, so it counts as work done."""
+    return copy.stat().st_size != moved_size and not _is_start_of(copy, source)
+
+
+def _drop_thread(state: sqlite3.Connection, hist: sqlite3.Connection | None, tid: str) -> dict:
+    """Delete a chat's rows and return them, as `_put_thread` puts them back."""
+    out: dict = {"state": {}, "history": {}}
+    places = [("state", state, table, "thread_id") for table in _THREAD_TABLES]
+    places += [("state", state, "thread_spawn_edges", "child_thread_id"), ("state", state, "threads", "id")]
+    if hist is not None:
+        places += [("history", hist, table, "thread_id") for table in _HISTORY_TABLES]
+    known = {"state": _tables(state), "history": _tables(hist) if hist is not None else set()}
+    for part, con, table, column in places:
+        if table in known[part]:
+            out[part][table] = [dict(r) for r in con.execute(f'SELECT * FROM "{table}" WHERE {column} = ?', (tid,))]
+    for part, con, table, column in places:
+        if table in known[part]:
+            con.execute(f'DELETE FROM "{table}" WHERE {column} = ?', (tid,))
+    return out
+
+
+def _put_thread(state: sqlite3.Connection, hist: sqlite3.Connection | None, rows: dict) -> None:
+    for part, con in (("state", state), ("history", hist)):
+        tables = rows.get(part) or {}
+        for table in sorted(tables, key=lambda name: name != "threads"):      # the chat itself first
+            if con is not None and table in _tables(con):
+                cols = set(_cols(con, table))
+                for row in tables[table]:
+                    _insert(con, table, {k: v for k, v in row.items() if k in cols}, ignore=table != "threads")
+
+
+def _save_rows(path: Path, rows: dict) -> None:
+    text = json.dumps(rows, default=lambda blob: {"base64": base64.b64encode(blob).decode("ascii")})
+    path.write_text(text, encoding="utf-8")
+
+
+def _load_rows(path: Path) -> dict:
+    return json.loads(path.read_text("utf-8"),
+                      object_hook=lambda d: base64.b64decode(d["base64"]) if set(d) == {"base64"} else d)
+
+
+def _beside(file: Path) -> Path:
+    """A free name beside a rollout for the older copy it is about to give way to."""
+    now = int(time.time())
+    while (path := file.with_name(f"{file.name}.before-{now}")).exists() \
+            or path.with_name(path.name.replace(".before-", ".rows-")).exists():
+        now += 1
+    return path
+
+
 def _db_path(raw: str, written: Path) -> str:
     """The path the target's database keeps, written the way ChatGPT wrote the source's."""
     text = str(written)
@@ -367,7 +436,12 @@ def move(src: str, dst: str, thread_ids=(), project_ids=()) -> MoveResult:
 
     # 2. write the target, all or nothing
     created: dict[str, Path] = {}
-    backups: dict[str, str] = {}                    # an older copy in the target, kept beside its update
+    replaced: dict[str, dict] = {}                  # an older copy in the target, kept beside its update
+    moved_sizes: dict[str, int] = {}                # how long each chat was when it was last moved here
+    for entry in reversed(history()):
+        if entry.get("dst") == dst and not entry.get("undone"):
+            moved_sizes.update(entry.get("sizes") or {})
+    kept_with: set[str] = set()                     # the helper chats of a chat that stays as it is
     sizes: dict[str, int] = {}
     history_db = _ensure_history_db(src_home, dst_home) if pages else None
     state = _rw(dst_home / STATE_DB)
@@ -412,40 +486,40 @@ def move(src: str, dst: str, thread_ids=(), project_ids=()) -> MoveResult:
                    if (r := state.execute("SELECT updated_at, rollout_path FROM threads WHERE id = ?", (tid,)).fetchone())}
         for tid in order:
             row = rows.get(tid)
-            if row is None:
+            if row is None or tid in kept_with:
                 continue
-            if tid in present:
-                # The same chat went on in two accounts once it was copied: the copy here is older
-                # than the source's, so it is brought up to date (its own file kept beside it)
-                if float(row.get("updated_at") or 0) <= float(present[tid]["updated_at"] or 0):
-                    result.already.append(tid)
-                    continue
-                old_file = _rollout_file(present[tid]["rollout_path"] or "")
-                if old_file is not None:
-                    backup = old_file.with_name(old_file.name + f".before-{int(time.time())}")
-                    old_file.replace(backup)
-                    backups[tid] = str(backup)
-                for table in _THREAD_TABLES:
-                    if table in d_tables:
-                        state.execute(f'DELETE FROM "{table}" WHERE thread_id = ?', (tid,))
-                if "thread_spawn_edges" in d_tables:
-                    state.execute("DELETE FROM thread_spawn_edges WHERE child_thread_id = ?", (tid,))
-                state.execute("DELETE FROM threads WHERE id = ?", (tid,))
-                if hist is not None:
-                    for table in _HISTORY_TABLES:
-                        if table in h_tables:
-                            hist.execute(f'DELETE FROM "{table}" WHERE thread_id = ?', (tid,))
-                result.updated.append(tid)
+            if tid in present and float(row.get("updated_at") or 0) <= float(present[tid]["updated_at"] or 0):
+                result.already.append(tid)
+                continue
+            # Everything that can keep this chat from being written is looked at before the target's own
+            # copy is touched: a chat that turns out not to move leaves that copy where it is.
             source_file = _rollout_file(row.get("rollout_path") or "")
             if source_file is None:
                 result.missing.append(tid)
                 continue
+            old_file = _rollout_file(present[tid]["rollout_path"] or "") if tid in present else None
+            if old_file is not None and _went_on_in(old_file, source_file, int(moved_sizes.get(tid, -1))):
+                result.went_on.append(tid)
+                kept_with.update(t for t in _closure({tid}, children) if t not in chosen)
+                continue
             target = _target_file(source_file, src_home, dst_home)
-            if target.exists():
-                if target.stat().st_size != source_file.stat().st_size:
-                    result.missing.append(tid)                # never overwrite a file the target has
-                    continue
-            else:
+            if target.exists() and not (old_file is not None and target.samefile(old_file)) \
+                    and target.stat().st_size != source_file.stat().st_size:
+                result.missing.append(tid)                    # never overwrite a file the target has
+                continue
+            if tid in present:
+                # The same chat went on in the source once it was copied: the copy here is only older,
+                # so it is brought up to date (its own file and rows kept beside it for the undo)
+                old_rows = _drop_thread(state, hist, tid)
+                before = _beside(old_file or target)          # its file may be lost: then only rows are kept
+                before.parent.mkdir(parents=True, exist_ok=True)
+                kept = replaced[tid] = {"file": str(old_file or ""), "before": str(before) if old_file else "",
+                                        "rows": str(before.with_name(before.name.replace(".before-", ".rows-")))}
+                _save_rows(Path(kept["rows"]), old_rows)
+                if old_file is not None:
+                    old_file.replace(before)
+                result.updated.append(tid)
+            if not target.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source_file, target)
                 created[tid] = target
@@ -489,8 +563,10 @@ def move(src: str, dst: str, thread_ids=(), project_ids=()) -> MoveResult:
                 con.execute("ROLLBACK")
         for path in created.values():
             path.unlink(missing_ok=True)
-        for backup in backups.values():                       # the older copy goes back where it was
-            Path(backup).replace(backup.rsplit(".before-", 1)[0])
+        for kept in replaced.values():                        # the older copy goes back where it was
+            if kept["before"] and Path(kept["before"]).exists():
+                Path(kept["before"]).replace(kept["file"])
+            Path(kept["rows"]).unlink(missing_ok=True)
         raise
     finally:
         state.close()
@@ -502,9 +578,9 @@ def move(src: str, dst: str, thread_ids=(), project_ids=()) -> MoveResult:
         result.sidebar = _add_sidebar_projects(src_home, dst_home, [projects[p] for p in wanted_projects if p in projects])
     except (sqlite3.Error, OSError, ValueError):
         result.sidebar = []                 # the chats are there; only the project's place in the sidebar is not
-    added = [t for t in result.copied if t not in result.updated]   # an updated chat is not taken back out
-    if added or result.projects or result.sidebar:
-        result.record = _remember({"at": time.time(), "src": src, "dst": dst, "threads": added,
+    added = [t for t in result.copied if t not in result.updated]
+    if added or replaced or result.projects or result.sidebar:
+        result.record = _remember({"at": time.time(), "src": src, "dst": dst, "threads": added, "replaced": replaced,
                                    "projects": result.projects, "files": {t: str(p) for t, p in created.items()},
                                    "sizes": sizes, "index": names, "sidebar": result.sidebar})
     return result
@@ -661,8 +737,9 @@ def last_undoable() -> dict | None:
 
 
 def undo(entry: dict) -> tuple[int, list[str]]:
-    """Take a move back out of the target. A chat that went on there after the move (its file grew)
-    is kept, so no work done since is lost. Returns (chats removed, chats kept)."""
+    """Take a move back out of the target; an older copy the move brought up to date comes back as it
+    was. A chat that went on there after the move (its file grew) is kept, so no work done since is
+    lost. Returns (chats taken back, chats kept)."""
     dst = entry.get("dst", "")
     if not ga.exists(dst) or dst == ga.MAIN_KEY:
         raise GptError("unknown account")
@@ -670,6 +747,7 @@ def undo(entry: dict) -> tuple[int, list[str]]:
         raise TargetOpen(dst)
     home = ga.home_of(dst)
     files = entry.get("files") if isinstance(entry.get("files"), dict) else {}
+    replaced = entry.get("replaced") if isinstance(entry.get("replaced"), dict) else {}
     removed, kept = [], []
     state = _rw(home / STATE_DB)
     hist = _rw(home / HISTORY_DB) if (home / HISTORY_DB).is_file() else None
@@ -677,9 +755,7 @@ def undo(entry: dict) -> tuple[int, list[str]]:
         state.execute("BEGIN IMMEDIATE")
         if hist is not None:
             hist.execute("BEGIN IMMEDIATE")
-        d_tables = _tables(state)
-        h_tables = _tables(hist) if hist is not None else set()
-        for tid in entry.get("threads", []):
+        for tid in [*entry.get("threads", []), *replaced]:
             row = state.execute("SELECT rollout_path FROM threads WHERE id = ?", (tid,)).fetchone()
             if row is None:
                 continue
@@ -687,16 +763,19 @@ def undo(entry: dict) -> tuple[int, list[str]]:
             if file is not None and file.stat().st_size != int(entry.get("sizes", {}).get(tid, -1)):
                 kept.append(tid)
                 continue
-            for table in _THREAD_TABLES:
-                if table in d_tables:
-                    state.execute(f'DELETE FROM "{table}" WHERE thread_id = ?', (tid,))
-            if "thread_spawn_edges" in d_tables:
-                state.execute("DELETE FROM thread_spawn_edges WHERE child_thread_id = ?", (tid,))
-            state.execute("DELETE FROM threads WHERE id = ?", (tid,))
-            if hist is not None:
-                for table in _HISTORY_TABLES:
-                    if table in h_tables:
-                        hist.execute(f'DELETE FROM "{table}" WHERE thread_id = ?', (tid,))
+            older = None
+            if tid in replaced:
+                try:
+                    older = _load_rows(Path(replaced[tid]["rows"]))
+                except (OSError, ValueError):
+                    pass
+                before = replaced[tid]["before"]
+                if older is None or (before and not Path(before).is_file()):
+                    kept.append(tid)                     # the older copy is not there any more: this one stays
+                    continue
+            _drop_thread(state, hist, tid)
+            if older is not None:
+                _put_thread(state, hist, older)
             removed.append(tid)
         for pid in entry.get("projects", []):
             in_use = "project_id" in _cols(state, "threads") and state.execute(
@@ -721,6 +800,10 @@ def undo(entry: dict) -> tuple[int, list[str]]:
     for tid in gone:
         if files.get(tid):
             Path(files[tid]).unlink(missing_ok=True)
+        if tid in replaced:
+            if replaced[tid]["before"]:
+                Path(replaced[tid]["before"]).replace(replaced[tid]["file"])
+            Path(replaced[tid]["rows"]).unlink(missing_ok=True)
     _drop_index(home, gone & set(entry.get("index", [])))
     try:
         _drop_sidebar_projects(home, entry.get("sidebar") or [])

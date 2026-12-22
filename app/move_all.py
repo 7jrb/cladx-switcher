@@ -10,7 +10,8 @@ session never shows in two accounts.
 
 Claude Desktop reads its list only when it starts, so each side is written while its window is
 closed: right away when it already is, or during one short restart of a window with nothing
-answering. A window where a session is answering is never cut short:
+answering. Closed means its Claude is not running: X only hides it to the tray, and a hidden one is
+restarted like an open one. A window where a session is answering is never cut short:
   * a session answering right now is left out, and the app moves it once it stops;
   * a target window with an answer under way refuses the whole move until it is done;
   * a source window with an answer under way gets its archive marks now, and shows them on its next
@@ -68,7 +69,7 @@ def check(p: Plan) -> str:
 
 
 def _while_closed(key: str, write) -> str:
-    """Run `write` while `key`'s window is closed. "done" (it was closed), "restart" (restarted once
+    """Run `write` while `key`'s Claude is closed. "done" (it was not running), "restart" (restarted once
     around the write), or "later" (a session there is answering: written now, shown on its next
     restart; the window is never cut short)."""
     how = studio_core.window_plan(key)

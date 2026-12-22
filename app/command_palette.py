@@ -189,5 +189,5 @@ class CommandPalette(motion_fx.FxDialog, QDialog):
 def run(win) -> None:
     """Show the palette over the main window; the chosen command runs after it has closed."""
     dlg = CommandPalette(build_commands(win), win)
-    if dlg.exec() and dlg.chosen is not None:
+    if motion_fx.run_dialog(dlg) and dlg.chosen is not None:
         dlg.chosen.run()

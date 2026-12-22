@@ -2,7 +2,7 @@
 
 > Cladx Switcher is a free, open-source (GPL-3.0) Windows 10/11 app that runs several Claude Desktop accounts side by side, each in its own isolated profile, shows every account's 5-hour and weekly usage limits and reset times, and moves Claude Code sessions to another account when one hits "usage limit reached".
 
-It is an independent project, not affiliated with Anthropic or OpenAI. Everything runs locally: no telemetry, no server (a cleaned error report reaches the developer only on the user's click, or automatically after the user switches automatic error reports on; off by default), sign-in data is never logged or exported. Each account only talks to its own service: claude.ai for Claude, chatgpt.com for ChatGPT. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.22 (22 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
+It is an independent project, not affiliated with Anthropic or OpenAI. Everything runs locally: no telemetry, no server (a cleaned error report reaches the developer only on the user's click, or automatically after the user switches automatic error reports on; off by default), sign-in data is never logged or exported. Each account only talks to its own service: claude.ai for Claude, chatgpt.com for ChatGPT. The user's original Claude Desktop sign-in stays the "Main" account and is only read, never written. Current version: 1.0.23 (22 December 2026). Requirements: Windows 10 or 11 (64-bit) and the Claude Desktop app; Claude Code for the session features. Not available for macOS or Linux.
 
 ## What it does
 
@@ -110,7 +110,9 @@ At a time you pick, each chosen account sends one tiny message, so its 5-hour wi
 
 Add ChatGPT accounts and each one opens in its own ChatGPT window, all at once, with its 5-hour and weekly limits. Copy chats and projects from one account to another, and undo the last move. Your own ChatGPT is only read. Needs the ChatGPT app for Windows.
 
-**New in 1.0.22**
+**New in 1.0.23:** fixes only, worth installing. Account shortcuts and taskbar pins open their account again in the installed app. A session moved away and back no longer ends up archived in both accounts, and moves work for an account hidden in the tray. An account whose sign-in expired says so instead of showing old numbers. Moving a ChatGPT chat again never replaces work done in the other copy. Settings survive a damaged or locked file. The app no longer closes by itself when an account's menu is open during an update of the cards, no longer gains memory day after day, and problem reports leave out names however a path is written.
+
+**In 1.0.22**
 
 - **ChatGPT accounts** (above), in Tools and as `cladx gpt list | open | chats | move`.
 - **Update Claude** in the Tools menu: waits for sessions that are answering, closes every account's window, installs the update, and opens the same accounts again. Claude's own updater does not work inside an added account's window.
@@ -126,7 +128,7 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.22.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.23.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

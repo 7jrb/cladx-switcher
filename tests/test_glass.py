@@ -227,6 +227,33 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(label.text(), "99")
         label.hide()
 
+    def test_an_ended_animation_may_hold_the_last_reference_to_its_widget(self):
+        """It killed the whole process: the widget and its child animation were each deleted twice."""
+        import weakref
+        from unittest import mock
+
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QDialog
+
+        import motion_fx
+
+        gone = []
+        with mock.patch.object(motion_fx, "on", return_value=True):
+            for _ in range(4):
+                label = QLabel()
+                label.show()
+                motion_fx.count_to(label, 1234, str)
+                label._fx_count.setCurrentTime(label._fx_count.duration())
+                gone.append(weakref.ref(label))
+                del label
+        box = QDialog()
+        QTimer.singleShot(60, box.accept)
+        box.exec()                                    # Qt frees what has ended in here
+        import gc
+
+        gc.collect()
+        self.assertEqual([ref() for ref in gone], [None] * 4)
+
     def test_menu_highlight_follows_the_hovered_item(self):
         menu = glass.GlassMenu()
         first = menu.addAction("Open")

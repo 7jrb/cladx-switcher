@@ -303,7 +303,7 @@ class FormatTests(Base):
         sf.state()
         self.version = ("3.0", time.time() - 100)
         studio_core._set_pending_archive("Work", path, True)
-        with mock.patch.object(studio_core, "find_profile_windows", return_value={}):
+        with mock.patch.object(studio_core, "account_running", return_value=False):
             self.assertEqual(studio_core.apply_pending_archives(), 0)
         self.assertEqual(len(studio_core.pending_archives()), 1)
         self.assertFalse(studio_core.set_session_archived(path, False))

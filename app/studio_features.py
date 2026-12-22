@@ -55,12 +55,15 @@ def relay_detail() -> str:
 
 def choose_relay_target(snapshots, source_key: str, cwd: str = "", *, ready=None):
     """Where a stopped session should continue: the account bound to its project when that one
-    has room, else the best other account. Only accounts whose Code tab was opened once qualify.
+    has room, else the best other account. Only accounts whose Code tab was opened once qualify,
+    and never one whose sign-in was refused: the session would stop there on a sign-in page.
     """
     ready = ready or studio_core.relay_target_ready
     options = []
     for snap in snapshots:
         if snap.key == source_key or not snap.signed_in or not ready(snap) or studio_core.plan_inactive(snap):
+            continue
+        if getattr(snap, "login_issue", ""):
             continue
         worst, _, _ = studio_core.account_bottleneck(snap)
         if worst >= _TARGET_CEILING:

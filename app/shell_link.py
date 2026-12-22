@@ -28,10 +28,11 @@ _VT_LPWSTR = 31
 
 # vtable slots (IUnknown takes 0-2)
 _QUERY_INTERFACE, _RELEASE = 0, 2
-_SET_DESCRIPTION, _SET_WORKING_DIRECTORY, _SET_ARGUMENTS = 7, 9, 11       # IShellLinkW
+_GET_PATH, _GET_ARGUMENTS = 3, 10                                         # IShellLinkW
+_SET_DESCRIPTION, _SET_WORKING_DIRECTORY, _SET_ARGUMENTS = 7, 9, 11
 _SET_ICON_LOCATION, _SET_PATH = 17, 20
 _PS_SET_VALUE, _PS_COMMIT = 6, 7                                          # IPropertyStore
-_PF_SAVE = 6                                                              # IPersistFile
+_PF_LOAD, _PF_SAVE = 5, 6                                                 # IPersistFile
 
 
 class _GUID(ctypes.Structure):
@@ -110,3 +111,28 @@ def write_shortcut(lnk: Path, target: str | Path, *, args: str = "", workdir: st
         if started:
             ole32.CoUninitialize()
     return lnk
+
+
+def read_shortcut(lnk: Path) -> tuple[str, str]:
+    """(target, arguments) as written in `lnk`; the target is not looked for. Raises OSError when it
+    cannot be read."""
+    ole32 = ctypes.windll.ole32
+    started = ole32.CoInitializeEx(None, _COINIT_APARTMENTTHREADED) in (0, 1)
+    link, persist = ctypes.c_void_p(), ctypes.c_void_p()
+    try:
+        created = ole32.CoCreateInstance(ctypes.byref(_guid(_CLSID_SHELL_LINK)), None, _CLSCTX_INPROC_SERVER,
+                                         ctypes.byref(_guid(_IID_SHELL_LINK_W)), ctypes.byref(link))
+        if created or not link.value:
+            raise OSError(f"Windows could not read a shortcut (0x{created & 0xFFFFFFFF:08X})")
+        persist = _query(link, _IID_PERSIST_FILE)
+        _call(persist, _PF_LOAD, (wintypes.LPCWSTR, wintypes.DWORD), str(lnk), 0)
+        target, args = ctypes.create_unicode_buffer(1024), ctypes.create_unicode_buffer(2048)
+        _call(link, _GET_PATH, (wintypes.LPWSTR, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD),
+              target, len(target), None, 0)
+        _call(link, _GET_ARGUMENTS, (wintypes.LPWSTR, ctypes.c_int), args, len(args))
+        return target.value, args.value
+    finally:
+        for obj in (persist, link):
+            _release(obj)
+        if started:
+            ole32.CoUninitialize()

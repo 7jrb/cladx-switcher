@@ -5,7 +5,7 @@
 Discovery imports test modules in name order, so this one comes first: before any test runs it
 points every data file the app keeps under data/ (the studio settings with the move history, the
 usage cache and history, the token cache, state.json) at a throwaway folder. A test that forgets to
-patch one of them then writes there, not into the owner's real move history (one did: test moves
+patch one of them (or the .lock, .bak and .damaged files kept beside it) then writes there, not into the owner's real move history (one did: test moves
 "Work -> Dev" turned up in a real relay log). Tests that patch a path themselves still win.
 """
 from __future__ import annotations

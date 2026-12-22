@@ -28,6 +28,13 @@ import usage
 i18n.set_language("ar", persist=False)   # the expected strings are the Arabic source text
 
 
+def _no_first_run(module):
+    """For building a main window: its timers open the welcome guide and the question about reports a
+    second or more later, in whichever test runs by then, and that one then waits for a click for ever."""
+    window = module.StudioWindow if hasattr(module, "StudioWindow") else module.StudioQuickWindow
+    return mock.patch.multiple(window, _maybe_welcome=lambda _self: None, _check_reports=lambda _self: None)
+
+
 class StudioCoreTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -167,7 +174,7 @@ class StudioCoreTests(unittest.TestCase):
         self.assertGreater(sort_val, 1_700_000_000)
 
         relaunch = studio_core._relaunch_cmd_for_profile("Work 2")
-        self.assertIn('--app=claude "Work 2"', relaunch)
+        self.assertTrue(relaunch.endswith('--open-account "Work 2"'), relaunch)
 
     def test_compact_relay_code_session_distills_bloat_and_preserves_main(self) -> None:
         main_dir = self.root / "MainSlot"
@@ -651,7 +658,8 @@ class StudioCoreTests(unittest.TestCase):
         with mock.patch.object(engine, "default_slot_dir", return_value=main_dir), mock.patch.object(
             studio_core, "map_running_profiles", return_value=({}, [], {})
         ), mock.patch.object(studio_core, "find_profile_windows", return_value={}):
-            win = studio_ui.StudioWindow(enable_tray=False)
+            with _no_first_run(studio_ui):
+                win = studio_ui.StudioWindow(enable_tray=False)
             win._startup_timer.stop()
             win._quitting = True
             deadline = time.monotonic() + 5.0
@@ -796,7 +804,8 @@ class StudioCoreTests(unittest.TestCase):
         with mock.patch.object(engine, "default_slot_dir", return_value=main_dir), mock.patch.object(
             studio_core, "map_running_profiles", return_value=({}, [], {})
         ), mock.patch.object(studio_core, "find_profile_windows", return_value={}),                 mock.patch.object(motion, "enabled", return_value=False):
-            win = studio_quick.StudioQuickWindow(enable_tray=False)
+            with _no_first_run(studio_quick):
+                win = studio_quick.StudioQuickWindow(enable_tray=False)
             self.assertIsNone(win._view)                       # built on the first show, not before
             win._ensure_view()
             self.assertEqual([e.toString() for e in win._view.errors()], [])
@@ -990,9 +999,11 @@ class UsageBackoffTests(unittest.TestCase):
     def setUp(self):
         studio_core._LAST_OAUTH_FETCH.clear()
         studio_core._OAUTH_BACKOFF.clear()
+        studio_core._OAUTH_REFUSED.clear()
         studio_core._OAUTH_EMAIL.clear()
         self.addCleanup(studio_core._LAST_OAUTH_FETCH.clear)
         self.addCleanup(studio_core._OAUTH_BACKOFF.clear)
+        self.addCleanup(studio_core._OAUTH_REFUSED.clear)
         self.addCleanup(studio_core._OAUTH_EMAIL.clear)
 
     def test_profile_is_asked_once_per_token_not_on_every_refresh(self):
@@ -1037,6 +1048,7 @@ class UsageBackoffTests(unittest.TestCase):
     def _forget_process_memory(self):          # what a new `cladx` process starts with
         studio_core._LAST_OAUTH_FETCH.clear()
         studio_core._OAUTH_BACKOFF.clear()
+        studio_core._OAUTH_REFUSED.clear()
         studio_core._OAUTH_EMAIL.clear()
 
     def _shared(self):
@@ -1083,6 +1095,200 @@ class UsageBackoffTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertFalse(again[0])
         self.assertTrue(again[3])
+
+    def _server(self, answers: dict) -> list:
+        """A claude.ai that answers each token as `answers` says (a status, or the 5-hour percent used).
+        Returns the list of tokens it was asked with; self.token is the one the profile holds."""
+        asked: list = []
+
+        def get(url, token, timeout=10.0):
+            asked.append(token)
+            answer = answers[token]
+            if isinstance(answer, float):
+                node = {"utilization": answer, "resets_at": ""}
+                return ({"account": {"email": "a@x"}} if url == studio_core._OAUTH_PROFILE_URL
+                        else {"five_hour": node, "seven_day": node}), 200
+            return None, answer
+
+        self.token, self.entry, self.clock = "old", None, 1000.0
+        for patch in (mock.patch.object(studio_core, "read_oauth_token", side_effect=lambda _d: self.token),
+                      mock.patch.object(studio_core, "_read_oauth_entry", side_effect=lambda _d: self.entry),
+                      mock.patch.object(studio_core, "_oauth_get_json", side_effect=get),
+                      mock.patch.object(studio_core.time, "monotonic", side_effect=lambda: self.clock)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return asked
+
+    def _snap(self, name: str, rows: list, issue: str = "") -> studio_core.AccountSnapshot:
+        return studio_core.AccountSnapshot(key=name, display_name=name, is_main=False, profile_dir=None,
+                                           userdata_dir=None, color_hex="#000000", signed_in=True, rows=rows,
+                                           login_issue=issue)
+
+    def test_a_refused_sign_in_stays_refused_and_never_shows_its_old_numbers(self):
+        for shared in (False, True):
+            with self.subTest(shared=shared):
+                self._forget_process_memory()
+                if shared:
+                    self._shared()
+                answers = {"old": 3.0}
+                asked = self._server(answers)
+                self.assertTrue(studio_core.fetch_oauth_usage(Path("acct"))[0])
+                answers["old"] = 401
+                self.clock += 600
+                refused = studio_core.fetch_oauth_usage(Path("acct"))
+                self.assertEqual((refused[0], refused[2]), (False, []))
+                before = len(asked)
+                for closed, wait in ((0.0, 60), (1800.0, 60), (1800.0, 1200)):   # open, just closed, later
+                    self.clock += wait
+                    if shared:
+                        self._forget_process_memory()                            # each time a new `cladx`
+                    again = studio_core.fetch_oauth_usage(Path("acct"), reuse_seconds=closed)
+                    self.assertEqual((again[0], again[2], again[3]), (False, [], refused[3]))
+                    self.assertTrue(studio_core.signin_refused(Path("acct")))
+                self.assertEqual(len(asked), before)                             # the same token: no request
+                self.clock += 1800
+                answers["old"] = 0                                               # no network at the next try
+                self.assertEqual(studio_core.fetch_oauth_usage(Path("acct"))[:3:2], (False, []))
+                self.clock += 10
+                self.assertEqual(studio_core.fetch_oauth_usage(Path("acct"))[:3:2], (False, []))
+
+    def test_a_new_sign_in_is_read_at_once(self):
+        for shared in (False, True):
+            with self.subTest(shared=shared):
+                self._forget_process_memory()
+                if shared:
+                    self._shared()
+                asked = self._server({"old": 401, "new": 7.0})
+                self.assertFalse(studio_core.fetch_oauth_usage(Path("acct"))[0])
+                if shared:
+                    self._forget_process_memory()
+                self.token, self.clock = "new", self.clock + 60
+                self.assertFalse(studio_core.signin_refused(Path("acct")))       # already before any request
+                ok, _email, rows, err = studio_core.fetch_oauth_usage(Path("acct"))
+                self.assertEqual((ok, rows[0][:2], err), (True, ("5h", 7.0), ""))
+                self.assertEqual(asked, ["old", "new", "new"])
+                self.token = "old"
+                self.assertFalse(studio_core.signin_refused(Path("acct")))       # nothing left behind
+
+    def test_a_token_that_only_ran_out_here_costs_no_request_and_is_not_signed_out(self):
+        asked = self._server({"old": 3.0})
+        soon, past = (time.time() + 3600) * 1000, (time.time() - 60) * 1000
+        self.entry = {"expiresAt": past, "refreshExpiresAt": soon}
+        ok, _email, rows, err = studio_core.fetch_oauth_usage(Path("acct"))
+        self.assertEqual((ok, rows, asked), (False, [], []))
+        self.assertTrue(err)
+        self.assertFalse(studio_core.signin_refused(Path("acct")))
+        self.entry = {"expiresAt": soon, "refreshExpiresAt": soon}
+        self.assertTrue(studio_core.fetch_oauth_usage(Path("acct"))[0])           # opened: read right away
+        count, self.clock = len(asked), self.clock + 7200
+        self.entry = {"expiresAt": past, "refreshExpiresAt": soon}
+        ok, _email, rows, err = studio_core.fetch_oauth_usage(Path("acct"))
+        self.assertEqual((ok, rows[0][:2], err, len(asked)), (True, ("5h", 3.0), "", count))
+        self.entry = {"expiresAt": past, "refreshExpiresAt": past}                # cannot be renewed any more
+        self.assertEqual(studio_core.fetch_oauth_usage(Path("acct"))[:3:2], (False, []))
+        self.assertTrue(studio_core.signin_refused(Path("acct")))
+        self.assertEqual(len(asked), count)
+
+    def test_an_account_whose_sign_in_was_refused_is_never_the_best(self):
+        dead = self._snap("Dead", [("5h", 3.0, ""), ("7d", 5.0, "")], "Session expired")
+        good = self._snap("Good", [("5h", 30.0, ""), ("7d", 30.0, "")])
+        self.assertIs(studio_core.pick_best_account([dead, good]), good)
+        self.assertIsNone(studio_core.pick_best_account([dead]))
+
+    def test_a_stopped_session_never_goes_to_an_account_whose_sign_in_was_refused(self):
+        import studio_features
+
+        dead = self._snap("Dead", [], "Session expired")                 # its old numbers are not shown
+        good = self._snap("Good", [("5h", 30.0, ""), ("7d", 30.0, "")])
+        with mock.patch.object(studio_features, "project_account", return_value="Dead"):
+            self.assertIs(studio_features.choose_relay_target([dead, good], "Work", "C:/p", ready=lambda _s: True), good)
+            self.assertIsNone(studio_features.choose_relay_target([dead], "Work", "C:/p", ready=lambda _s: True))
+
+    def _listing(self, root: Path, *, fetch: bool, cookies=None):
+        with (mock.patch.object(studio_core, "map_running_profiles", return_value=({}, [], {})),
+              mock.patch.object(studio_core, "find_profile_windows", return_value={}),
+              mock.patch.object(engine, "default_slot_dir", return_value=root / "none"),
+              mock.patch.object(engine, "list_profiles", return_value=[root]),
+              mock.patch.object(engine, "claude_profile_userdata", side_effect=lambda p: p),
+              mock.patch.object(studio_core, "detect_signed_in_hint", return_value=True),
+              mock.patch.object(studio_core.usage, "fetch_all", side_effect=lambda t, _a: [cookies] * len(t))):
+            return studio_core.list_account_snapshots(fetch_usage=fetch, use_disk_cache=False)[1]
+
+    def test_the_card_offers_sign_in_when_the_session_was_refused_in_every_language(self):
+        import i18n
+        import studio_quick
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for lang in ("ar", "en", "fr"):
+            with self.subTest(lang=lang), mock.patch.object(i18n, "_lang", lang):
+                self._forget_process_memory()
+                self._server({"old": 401})
+                read = self._listing(Path(tmp.name), fetch=True)
+                polled = self._listing(Path(tmp.name), fetch=False)              # the local poll keeps it
+                for snap in (read, polled):
+                    self.assertTrue(studio_quick.auth_expired(snap))
+                    self.assertEqual(studio_quick._hint(snap), (studio_quick.usage_error_text("", True), True))
+                self.assertFalse(polled.login_renewed)
+                self.token = "new"
+                polled = self._listing(Path(tmp.name), fetch=False)
+                self.assertEqual((studio_quick.auth_expired(polled), polled.login_renewed), (False, True))
+
+    def test_the_cookie_read_says_when_it_needs_a_sign_in_too(self):
+        import studio_quick
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self._server({})
+        self.token = None
+        for code, expected in ((401, True), (403, False), (429, False)):
+            res = studio_core.usage.ProfileUsage("Work")
+            studio_core.usage._set_usage_error(res, studio_core.urllib.error.HTTPError("u", code, "", {}, None))
+            snap = self._listing(Path(tmp.name), fetch=True, cookies=res)
+            self.assertTrue(snap.usage_error)
+            self.assertEqual(studio_quick.auth_expired(snap), expected, code)
+
+    def test_the_local_poll_keeps_the_sign_in_button(self):
+        import studio_quick
+        import studio_ui
+
+        win = mock.MagicMock()
+        win._last_usage = {}
+        win.isVisible.return_value = win.floating.isVisible.return_value = False
+        read = self._snap("Work", [], "Session expired")
+        read.usage_error = "session expired or invalid"
+        studio_ui.StudioWindow._on_refresh_done(win, [read], True)
+        polled = self._snap("Work", [])
+        studio_ui.StudioWindow._on_refresh_done(win, [polled], False)
+        self.assertTrue(studio_quick.auth_expired(polled))
+        win.refresh_accounts.assert_not_called()
+        renewed = self._snap("Work", [])                          # signed in again: read now, not at the
+        renewed.login_renewed = True                              # next round, and the button goes
+        studio_ui.StudioWindow._on_refresh_done(win, [renewed], False)
+        self.assertFalse(studio_quick.auth_expired(renewed))
+        win.refresh_accounts.assert_called_once_with(fetch_usage=True)
+
+    def test_a_new_sign_in_another_process_has_read_is_not_asked_again(self):
+        self._shared()
+        asked = self._server({"old": 401, "new": 7.0})
+        studio_core.fetch_oauth_usage(Path("acct"))
+        memory = [dict(m) for m in (studio_core._OAUTH_REFUSED, studio_core._OAUTH_BACKOFF)]
+        self.token = "new"
+        self._forget_process_memory()                             # `cladx` reads it first
+        self.assertTrue(studio_core.fetch_oauth_usage(Path("acct"))[0])
+        count = len(asked)
+        self._forget_process_memory()                             # and the studio, which saw the refusal, next
+        studio_core._OAUTH_REFUSED.update(memory[0])
+        studio_core._OAUTH_BACKOFF.update(memory[1])
+        ok, _email, rows, _err = studio_core.fetch_oauth_usage(Path("acct"))
+        self.assertEqual((ok, rows[0][:2], len(asked)), (True, ("5h", 7.0), count))
+
+    def test_an_account_that_never_signed_in_is_not_told_its_sign_in_ended(self):
+        import studio_quick
+
+        new = self._snap("New", [], "Signed out")
+        new.usage_error = "not signed in"
+        self.assertEqual(studio_quick._hint(new)[0], studio_quick.tr('سجّل الدخول في هذا الحساب لعرض الاستهلاك'))
 
     def test_failures_back_off_longer_each_time_and_success_clears_it(self):
         with mock.patch.object(studio_core.time, "monotonic", return_value=1000.0):

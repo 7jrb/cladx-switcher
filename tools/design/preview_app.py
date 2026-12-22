@@ -52,7 +52,7 @@ def sample(n: int):
         dict(key="Lab", display_name="Lab", is_main=False, color_hex="#10B981", running=True, window_count=0,
              signed_in=False),
         dict(key="Team", display_name="Team", is_main=False, color_hex="#E4E4E7", running=False,
-             signed_in=True, usage_error="401"),
+             signed_in=True, usage_error="401", login_issue="Session expired"),
     ]
     return [c.AccountSnapshot(profile_dir=None, userdata_dir=None, **d) for d in base[:n]]
 

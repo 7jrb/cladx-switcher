@@ -36,7 +36,7 @@ from ctypes import wintypes
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, NamedTuple
 
 import claude_hold
 import detached
@@ -83,6 +83,8 @@ class AccountSnapshot:
     rows: list[tuple[str, float, str]] = field(default_factory=list)
     status_note: str = ""
     usage_error: str = ""
+    login_issue: str = ""               # "Session expired" / "Signed out": claude.ai wants a new sign-in; "" = fine
+    login_renewed: bool = False         # signed in again since a refusal, and not read yet
     usage_fetched: bool = False
     login_expires: float = 0.0          # epoch s when a new sign-in is needed; 0 = unknown
     user_note: str = ""                 # the user's own label, e.g. "Personal", "Client X"
@@ -150,23 +152,22 @@ def sanitize_inherited_env(env: dict[str, str] | None = None) -> list[str]:
 
 
 def load_studio_meta() -> dict:
-    try:
-        data = json.loads(STUDIO_META_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    """The studio's settings to read. A change goes through _mutate_studio_meta, never load and save."""
+    return engine.load_state_file(STUDIO_META_FILE)
 
 
 def save_studio_meta(meta: dict) -> None:
     with engine.file_lock(STUDIO_META_FILE.with_suffix(".lock")):
-        engine._write_atomic(STUDIO_META_FILE, json.dumps(meta, indent=2).encode("utf-8"))
+        engine.save_state_file(STUDIO_META_FILE, json.dumps(meta, indent=2).encode("utf-8"))
 
 
 def _mutate_studio_meta(mutator) -> dict:
+    """Change the settings under their lock. Raises OSError, with nothing changed, when the file cannot
+    be read now (engine.state_file_to_save): everything else in it would be lost."""
     with engine.file_lock(STUDIO_META_FILE.with_suffix(".lock")):
-        meta = load_studio_meta()
+        meta = engine.state_file_to_save(STUDIO_META_FILE)
         mutator(meta)
-        engine._write_atomic(STUDIO_META_FILE, json.dumps(meta, indent=2, ensure_ascii=False).encode("utf-8"))
+        engine.save_state_file(STUDIO_META_FILE, json.dumps(meta, indent=2, ensure_ascii=False).encode("utf-8"))
         return meta
 
 
@@ -561,7 +562,8 @@ def _all_claude_process_tree() -> list[tuple[int, int, str, str]]:
 
 
 def map_running_profiles() -> tuple[dict[str, list[int]], list[int], dict[int, str]]:
-    """Return (profile_pids, main_pids, pid_to_key) for packaged Claude Desktop processes."""
+    """Return (profile_pids, main_pids, pid_to_key) for Claude Desktop processes, however it was
+    installed (engine.is_desktop_process); Claude Code's own claude.exe never counts."""
     engine.set_app(engine.CLAUDE, persist=False)
     roots = engine.PROJECT_DIR / engine.CLAUDE.profiles_dirname
     procs = _all_claude_process_tree()
@@ -573,7 +575,7 @@ def map_running_profiles() -> tuple[dict[str, list[int]], list[int], dict[int, s
 
     for pid, ppid, exe_path, cmd in procs:
         parent_map[pid] = ppid
-        if not engine._is_packaged_exe(exe_path, engine.CLAUDE):
+        if not engine.is_desktop_process(exe_path, engine.CLAUDE):
             continue
         data = engine._user_data_dir(cmd)
         if data is None:
@@ -594,7 +596,7 @@ def map_running_profiles() -> tuple[dict[str, list[int]], list[int], dict[int, s
 
     # Propagate profile ownership to any child claude.exe helper process
     for pid, _, exe_path, _ in procs:
-        if pid in pid_to_key or not engine._is_packaged_exe(exe_path, engine.CLAUDE):
+        if pid in pid_to_key or not engine.is_desktop_process(exe_path, engine.CLAUDE):
             continue
         cur = pid
         for _ in range(6):
@@ -608,8 +610,21 @@ def map_running_profiles() -> tuple[dict[str, list[int]], list[int], dict[int, s
     return profile_pids, main_pids, pid_to_key
 
 
+def account_running(key: str) -> bool:
+    """True while any process of this account's Claude is left, whether or not a window shows: Claude's
+    own X only hides it to the tray, and it still holds its session list there and saves it over the
+    files. So this, never find_profile_windows, decides whether session files may be written. When
+    Windows would not list the processes the answer is True: nothing is written on a guess."""
+    try:
+        profile_pids, main_pids = engine.running_instances(engine.CLAUDE)
+    except engine.ProcessScanFailed:
+        return True
+    return bool(main_pids if key == MAIN_KEY else profile_pids.get(key))
+
+
 def find_profile_windows(pid_to_key: dict[int, str] | None = None) -> dict[str, list[int]]:
-    """Find top-level Claude Desktop window handles grouped by account key."""
+    """Find the visible top-level Claude Desktop windows, grouped by account key: which window to
+    show, name or badge. An account with none may still be running (account_running)."""
     if pid_to_key is None:
         _, _, pid_to_key = map_running_profiles()
     if not pid_to_key:
@@ -829,14 +844,15 @@ def _oauth_get_json(url: str, access_token: str, timeout: float = 10.0) -> tuple
 _BACKOFF_BASE_SECONDS = 180.0
 _BACKOFF_MAX_SECONDS = 1800.0
 _OAUTH_BACKOFF: dict[str, tuple[float, int, str, str]] = {}   # key -> (retry_at, failures, email, error)
+_OAUTH_REFUSED: dict[str, str] = {}                            # key -> fingerprint of the token a 401 refused
 _EMAIL_TTL_SECONDS = 6 * 3600.0
 _OAUTH_EMAIL: dict[str, tuple[float, str, str]] = {}           # key -> (fetched_at, token fingerprint, email)
 
 # The cool-down and back-off above live in memory, so every `cladx list` / `best` process would
 # start from zero and ask again. enable_shared_usage_cache() (called by the app and by cladx, never
 # by tests) mirrors them in data/usage_shared.json so all processes share one rhythm. Stored per
-# account: when it was read, the rows, the e-mail, a back-off deadline and a short SHA-256
-# fingerprint of the token (to notice a new sign-in). Never the token itself.
+# account: when it was read, the rows, the e-mail, a back-off deadline and short SHA-256
+# fingerprints of the token and of a refused one (to notice a new sign-in). Never the token itself.
 _SHARED_CACHE: Path | None = None
 _SHARED_LOCK = threading.Lock()
 
@@ -896,6 +912,9 @@ def _load_shared_state(cache_key: str, now: float) -> None:
         if cache_key not in _OAUTH_BACKOFF and isinstance(retry, (int, float)) and retry > wall:
             _OAUTH_BACKOFF[cache_key] = (now + (retry - wall), int(entry.get("fails") or 1),
                                          str(entry.get("email") or ""), str(entry.get("error") or ""))
+        refused = entry.get("refused")
+        if cache_key not in _OAUTH_REFUSED and isinstance(refused, str) and refused:
+            _OAUTH_REFUSED[cache_key] = refused
         email_at, fp = entry.get("email_at"), entry.get("token")
         if cache_key not in _OAUTH_EMAIL and isinstance(email_at, (int, float)) and isinstance(fp, str)                 and entry.get("email"):
             _OAUTH_EMAIL[cache_key] = (now - max(0.0, wall - email_at), fp, str(entry["email"]))
@@ -927,14 +946,63 @@ def plan_from_profile(prof: object) -> str:
     return ""
 
 
-def _note_failure(cache_key: str, email: str, error: str, *, signed_out: bool = False) -> None:
+def _note_failure(cache_key: str, email: str, error: str, *, refused: str = "") -> None:
+    """Start (or lengthen) the back-off. `refused`: the fingerprint of the token a 401 turned down.
+    Until a request succeeds or the profile holds another token, the account counts as signed out."""
     with _OAUTH_LOCK:
         _, fails, _, _ = _OAUTH_BACKOFF.get(cache_key, (0.0, 0, "", ""))
         fails += 1
-        delay = _BACKOFF_MAX_SECONDS if signed_out else min(
+        delay = _BACKOFF_MAX_SECONDS if refused else min(
             _BACKOFF_MAX_SECONDS, _BACKOFF_BASE_SECONDS * 2 ** (fails - 1))
         _OAUTH_BACKOFF[cache_key] = (time.monotonic() + delay, fails, email, error)
-    _shared_update(cache_key, retry_at=time.time() + delay, fails=fails, email=email, error=error)
+        if refused:
+            _OAUTH_REFUSED[cache_key] = refused
+    _shared_update(cache_key, retry_at=time.time() + delay, fails=fails, email=email, error=error,
+                   **({"refused": refused} if refused else {}))
+
+
+def _forget_refusal(cache_key: str, refused: str) -> None:
+    """The profile holds another token than the `refused` one: that token's back-off is not this one's,
+    and its numbers may be another account's. What another process of the app has read with the new
+    token since is taken over instead of asked for again."""
+    with _OAUTH_LOCK:
+        for memo in (_OAUTH_REFUSED, _OAUTH_BACKOFF, _LAST_OAUTH_FETCH):
+            memo.pop(cache_key, None)
+    entry = _shared_read().get(cache_key)
+    if isinstance(entry, dict) and entry.get("refused") == refused:
+        _shared_update(cache_key, refused="", retry_at=0, fails=0, error="", at=0, rows=None)
+    _load_shared_state(cache_key, time.monotonic())
+
+
+def _refusal(userdata_dir: Path | None) -> str:
+    """"refused": claude.ai turned down the very token this profile still holds, here or in another
+    process of the app. "renewed": it holds another one by now, not read yet. "": neither. No request."""
+    if userdata_dir is None:
+        return ""
+    cache_key = str(userdata_dir)
+    _load_shared_state(cache_key, time.monotonic())
+    with _OAUTH_LOCK:
+        refused = _OAUTH_REFUSED.get(cache_key)
+    tok = read_oauth_token(userdata_dir) if refused else None
+    if not tok:
+        return ""
+    return "refused" if _token_fp(tok) == refused else "renewed"
+
+
+def signin_refused(userdata_dir: Path | None) -> bool:
+    return _refusal(userdata_dir) == "refused"
+
+
+def _token_lapsed(userdata_dir: Path) -> str:
+    """What the saved token's own dates say. "": good. "renew": it ran out, as a closed account's does
+    after some hours, and Claude renews it by itself once the account is opened. "over": it can no
+    longer be renewed either, so it takes a new sign-in. No request."""
+    entry = _read_oauth_entry(userdata_dir) or {}
+    now_ms = time.time() * 1000.0
+    ends, renewable = entry.get("expiresAt"), entry.get("refreshExpiresAt")
+    if not isinstance(ends, (int, float)) or not 0 < ends < now_ms:
+        return ""
+    return "over" if isinstance(renewable, (int, float)) and 0 < renewable < now_ms else "renew"
 
 
 def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
@@ -942,8 +1010,10 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
     """Return (ok, email_or_label, rows, error_text) using oauth:tokenCacheV2.
 
     Successful reads are reused for 45 s, or `reuse_seconds` when that is longer; failed ones back
-    off (see _note_failure), even when the user presses refresh. `error_text` is empty only when
-    the profile has no OAuth token.
+    off (see _note_failure), even when the user presses refresh. A refused token (401) is an error
+    for as long as the profile holds it, never its last numbers; a new one is tried at once. A token
+    that only ran out by its own date costs no request: opening the account renews it, and its last
+    numbers stand until then. `error_text` is empty only when the profile has no OAuth token.
     """
     cache_key = str(userdata_dir)
     now = time.monotonic()
@@ -951,6 +1021,15 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
     with _OAUTH_LOCK:
         cached = _LAST_OAUTH_FETCH.get(cache_key)
         backoff = _OAUTH_BACKOFF.get(cache_key)
+        refused = _OAUTH_REFUSED.get(cache_key)
+    if refused:
+        cached = None
+        tok = read_oauth_token(userdata_dir)
+        if tok and _token_fp(tok) != refused:
+            _forget_refusal(cache_key, refused)
+            with _OAUTH_LOCK:
+                cached = _LAST_OAUTH_FETCH.get(cache_key)
+                backoff = _OAUTH_BACKOFF.get(cache_key)
     fresh_for = max(_USAGE_COOLDOWN_SECONDS, reuse_seconds)
     if not bypass_cooldown and cached is not None and (now - cached[0]) < fresh_for:
         return cached[1], cached[2], list(cached[3]), cached[4]
@@ -963,6 +1042,15 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
     if not tok:
         return False, "", [], ""
     fp = _token_fp(tok)
+    lapsed = _token_lapsed(userdata_dir)
+    if lapsed == "renew":
+        if cached is not None:
+            return True, cached[2], list(cached[3]), ""
+        return False, "", [], tr('انتهى تسجيل الدخول — افتح الحساب مرة')
+    if lapsed:
+        err = tr('انتهت الجلسة — أعد تسجيل الدخول في نافذة هذا الحساب')
+        _note_failure(cache_key, "", err, refused=fp)
+        return False, "", [], err
 
     # The profile call only names the account, so it runs once per token and then every few
     # hours, not on every refresh: half the requests for the same numbers.
@@ -990,14 +1078,14 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
                     _OAUTH_SUB_STATUS[cache_key] = sub_status
     if prof_code == 401:
         err = tr('انتهت الجلسة — أعد تسجيل الدخول في نافذة هذا الحساب')
-        _note_failure(cache_key, email, err, signed_out=True)
+        _note_failure(cache_key, email, err, refused=fp)
         return False, email, [], err
 
     u, code = _oauth_get_json(_OAUTH_USAGE_URL, tok)
     if not isinstance(u, dict):
         if code == 401:
             err = tr('انتهت الجلسة — أعد تسجيل الدخول في نافذة هذا الحساب')
-            _note_failure(cache_key, email, err, signed_out=True)
+            _note_failure(cache_key, email, err, refused=fp)
             return False, email, [], err
         if code == 429 or prof_code == 429:
             # a strict endpoint throttle, not a ban: back off and keep showing the last numbers
@@ -1021,8 +1109,9 @@ def fetch_oauth_usage(userdata_dir: Path, *, bypass_cooldown: bool = False,
     with _OAUTH_LOCK:
         _LAST_OAUTH_FETCH[cache_key] = (now, True, email, list(rows), "")
         _OAUTH_BACKOFF.pop(cache_key, None)
+        _OAUTH_REFUSED.pop(cache_key, None)
     _shared_update(cache_key, at=time.time(), rows=[list(r) for r in rows], email=email,
-                   retry_at=0, fails=0, error="")
+                   retry_at=0, fails=0, error="", refused="")
     return True, email, rows, ""
 
 
@@ -1109,6 +1198,9 @@ def _list_account_snapshots(*, fetch_usage: bool, use_disk_cache: bool) -> list[
     _apply_saved_labels(snapshots)
 
     if not fetch_usage:
+        for snap in snapshots:
+            state = _refusal(snap.userdata_dir)
+            snap.login_issue, snap.login_renewed = "Session expired" if state == "refused" else "", state == "renewed"
         if not use_disk_cache:
             return snapshots
         cached_targets: dict[str | None, tuple[str, Path]] = {}
@@ -1118,7 +1210,7 @@ def _list_account_snapshots(*, fetch_usage: bool, use_disk_cache: bool) -> list[
         loaded = usage.load_quotas("claude", cached_targets)
         for snap in snapshots:
             u = loaded.get(None if snap.is_main else snap.key)
-            if u and u.ok:
+            if u and u.ok and not snap.login_issue:
                 snap.rows = u.rows
                 snap.signed_in = True
                 snap.usage_fetched = True
@@ -1159,6 +1251,8 @@ def _list_account_snapshots(*, fetch_usage: bool, use_disk_cache: bool) -> list[
                 # the account has an OAuth token and the server answered with an error: do not
                 # retry the same account through claude.ai cookies on top of it
                 snap.usage_error = err
+                if signin_refused(snap.userdata_dir):
+                    snap.login_issue = "Session expired"
                 continue
         if snap.profile_dir is not None and snap.profile_dir.is_dir():
             cookie_fallback_targets.append((snap.display_name, snap.profile_dir))
@@ -1175,8 +1269,9 @@ def _list_account_snapshots(*, fetch_usage: bool, use_disk_cache: bool) -> list[
                 if res.account and res.account != "—":
                     snap.account_label = res.account
                 snap.usage_error = ""
-            elif not snap.usage_error:
-                snap.usage_error = res.error
+            else:
+                snap.login_issue = res.login_issue
+                snap.usage_error = snap.usage_error or res.error
 
     _remember_plans(snapshots)
     return snapshots
@@ -1465,8 +1560,9 @@ def minimize_other_accounts(active_key: str, windows: dict[str, list[int]] | Non
     return minimized
 
 
-def focus_or_launch_account(key: str, *, minimize_others: bool | None = None) -> str:
-    """Focus visible Claude window for `key`, or wake/launch the official binary."""
+def focus_or_launch_account(key: str, *, minimize_others: bool | None = None, stamp: bool = True) -> str:
+    """Focus visible Claude window for `key`, or wake/launch the official binary. `stamp` False leaves
+    the window's taskbar identity to the studio: the caller ends at once, and its icons would with it."""
     engine.set_app(engine.CLAUDE, persist=False)
     if minimize_others is None:
         minimize_others = bool(get_studio_pref("auto_minimize_others", True))
@@ -1477,7 +1573,8 @@ def focus_or_launch_account(key: str, *, minimize_others: bool | None = None) ->
         if focus_hwnd(hwnds[0]):
             if minimize_others:
                 minimize_other_accounts(key, windows)
-            stamp_open_account_windows(key)        # off the UI thread: may write a shortcut once
+            if stamp:
+                stamp_open_account_windows(key)    # off the UI thread: may write a shortcut once
             return "focused"
 
     if minimize_others:
@@ -1488,7 +1585,8 @@ def focus_or_launch_account(key: str, *, minimize_others: bool | None = None) ->
         return "launched"
 
     engine.launch_account(key)
-    threading.Thread(target=_stamp_when_ready, args=(key,), daemon=True).start()
+    if stamp:
+        threading.Thread(target=_stamp_when_ready, args=(key,), daemon=True).start()
     return "launched"
 
 
@@ -1570,10 +1668,11 @@ def plan_inactive(snap: AccountSnapshot, now: float | None = None) -> str:
 
 def pick_best_account(snapshots: list[AccountSnapshot]) -> AccountSnapshot | None:
     """Recommend the signed-in account with the most remaining quota headroom. An ended or free
-    account (plan_inactive) is never recommended: it shows 0% because it cannot be used."""
+    account (plan_inactive) is never recommended: it shows 0% because it cannot be used. Nor is one
+    whose sign-in was refused: its last numbers may still be known, but it would open on a sign-in."""
     candidates: list[tuple[tuple[int, float, float, int], AccountSnapshot]] = []
     for s in snapshots:
-        if not s.signed_in or not s.rows or plan_inactive(s):
+        if not s.signed_in or not s.rows or plan_inactive(s) or getattr(s, "login_issue", ""):
             continue
         p5 = next((float(p) for l, p, _ in s.rows if l == "5h"), 0.0)
         p7 = next((float(p) for l, p, _ in s.rows if l == "7d"), 0.0)
@@ -1667,27 +1766,88 @@ def profile_shortcut_path(key: str) -> Path:
     return _programs_dir() / APP_NAME / f"Claude - {key}.lnk"
 
 
+def _same_file(a: str, b: str) -> bool:
+    if os.path.normcase(a) == os.path.normcase(b):
+        return True
+    try:
+        return os.path.samefile(a, b)          # one of them in its short 8.3 form
+    except OSError:
+        return False
+
+
+def _opens(lnk: Path, target: str, args: str) -> bool:
+    """Whether a shortcut starts `target` with `args`."""
+    try:
+        have, have_args = shell_link.read_shortcut(lnk)
+    except OSError:
+        return False
+    return have_args == args and _same_file(have, target)
+
+
 def ensure_profile_shortcut(key: str) -> Path | None:
     """Start Menu shortcut with the profile's AppUserModelID and colored icon.
 
     Windows takes a taskbar button's icon from the shortcut that carries the window's AUMID,
     so this is what puts each account's color on the taskbar (and in Start search). Rewritten
-    only when missing or older than the icon.
+    only when missing, older than the icon, or starting something else than it should now.
     """
     if os.name != "nt" or key == MAIN_KEY:
         return None
     try:
         icon = ensure_profile_icon(key)
         lnk = profile_shortcut_path(key)
-        if lnk.is_file() and lnk.stat().st_mtime >= icon.stat().st_mtime:
+        if lnk.is_file() and lnk.stat().st_mtime >= icon.stat().st_mtime \
+                and _opens(lnk, *engine._launcher_invocation(key, app=engine.CLAUDE)):
             return lnk
-        target, args = engine._launcher_invocation(key, app=engine.CLAUDE)
-        written = _write_shortcut(lnk, target, args, str(engine.PROJECT_DIR), str(icon),
-                                  taskbar_tagger.aumid_for_profile(key))
+        written = _write_profile_shortcut(lnk, key, icon)
         taskbar_tagger.refresh_shell_icons()           # the taskbar button takes its icon from here
         return written
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+def _write_profile_shortcut(lnk: Path, key: str, icon: Path) -> Path:
+    target, args = engine._launcher_invocation(key, app=engine.CLAUDE)
+    return _write_shortcut(lnk, target, args, str(engine.PROJECT_DIR), str(icon), taskbar_tagger.aumid_for_profile(key))
+
+
+def _taskbar_pins_dir() -> Path:
+    return (Path(os.environ.get("APPDATA", str(Path.home()))) / "Microsoft" / "Internet Explorer" / "Quick Launch"
+            / "User Pinned" / "TaskBar")
+
+
+_OLD_LAUNCHER_ARGS = re.compile(r'--app=claude "([^"]+)"$')
+
+
+def refresh_profile_shortcuts() -> int:
+    """Once per start: the accounts' Start menu shortcuts and taskbar pins that start something else than
+    they should now are pointed at the right program. Up to 1.0.22 they started launcher.exe (launcher.pyw
+    from source), which neither the installed app nor the public source holds. A pin is Windows' own copy
+    of the window's relaunch command, so only one that names this app's old launcher is touched.
+    Nothing is added. Returns how many were rewritten."""
+    keys = {p.name for p in engine.list_profiles(engine.PROJECT_DIR / engine.CLAUDE.profiles_dirname)}
+    stale = [(lnk, key) for key in sorted(keys) if (lnk := profile_shortcut_path(key)).is_file()
+             and not _opens(lnk, *engine._launcher_invocation(key, app=engine.CLAUDE))]
+    pins = _taskbar_pins_dir()
+    for lnk in sorted(pins.glob("*.lnk")) if pins.is_dir() else ():
+        try:
+            target, args = shell_link.read_shortcut(lnk)
+        except OSError:
+            continue
+        old = _OLD_LAUNCHER_ARGS.search(args)
+        ours = _same_file(target, str(engine.LAUNCHER_EXE)) or f'"{engine.LAUNCHER}"'.lower() in args.lower()
+        if old and ours and old.group(1) in keys and not _opens(lnk, *engine._launcher_invocation(old.group(1), app=engine.CLAUDE)):
+            stale.append((lnk, old.group(1)))
+    done = 0
+    for lnk, key in stale:
+        try:
+            _write_profile_shortcut(lnk, key, ensure_profile_icon(key))
+            done += 1
+        except (OSError, ValueError):
+            continue
+    if done:
+        taskbar_tagger.refresh_shell_icons()
+    return done
 
 
 def remove_profile_shortcut(key: str) -> None:
@@ -2488,31 +2648,78 @@ def extract_distilled_transcript(
     }
 
 
+class _EntryFields(NamedTuple):
+    """What list_code_sessions takes from one session entry file: a few short values, not the file."""
+
+    archived: bool
+    cli: str
+    title: str
+    cwd: str
+    activity: object                 # lastActivityAt, as the file has it
+    compact: bool
+    est_tokens: object
+
+
+# The entries are read on every look at the sessions (each account read, and the menus), and one is
+# about 90 KB of JSON for these few values: {file: ((mtime_ns, size), fields)} keeps them, so only a file
+# that changed is read again. Each listing builds a new dict of the files it saw and puts it here whole:
+# files that went away drop out, and listings on several threads never see each other's half.
+_entry_fields: dict[str, tuple[tuple[int, int], _EntryFields]] = {}
+_ENTRY_SETTLED_NS = 2_000_000_000    # younger files are not kept: a second write can carry the same time and size
+
+
+def _read_entry_fields(path: Path) -> _EntryFields | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return _EntryFields(
+        archived=data.get("isArchived") is True,
+        cli=str(data.get("cliSessionId") or ""),
+        title=str(data.get("title") or data.get("customTitle") or path.stem),
+        cwd=str(data.get("cwd") or data.get("projectPath") or ""),
+        activity=data.get("lastActivityAt") or data.get("createdAt"),
+        compact=bool(data.get("compactSourceCliId")),
+        est_tokens=data.get("distilledEstTokens"))
+
+
+def _entry_fields_of(path: Path, keep: dict) -> _EntryFields | None:
+    """The fields of one entry, from the last listing when the file is the same since; put in `keep`
+    for the next one. None when it cannot be read."""
+    try:
+        st = path.stat()                     # before the read: a write in between shows as a change next time
+    except OSError:
+        return None
+    stamp, known = (st.st_mtime_ns, st.st_size), _entry_fields.get(str(path))
+    fields = known[1] if known is not None and known[0] == stamp else _read_entry_fields(path)
+    if fields is not None and time.time_ns() - st.st_mtime_ns > _ENTRY_SETTLED_NS:
+        keep[str(path)] = (stamp, fields)
+    return fields
+
+
 def list_code_sessions(*, include_archived: bool = False, include_metrics: bool = False) -> list[CodeSessionEntry]:
-    """List local Claude Code tab sessions across Main and all isolated profiles."""
+    """List local Claude Code tab sessions across Main and all isolated profiles. The entries are new
+    objects on every call: a caller may change its own."""
+    global _entry_fields
     snapshots = list_account_snapshots(fetch_usage=False, use_disk_cache=False)
     relays = load_studio_meta().get("compact_relays", {})
     if not isinstance(relays, dict):
         relays = {}
     entries: list[CodeSessionEntry] = []
+    keep: dict[str, tuple[tuple[int, int], _EntryFields]] = {}
     for snap in snapshots:
         for acct_uuid, org_uuid, org_dir in _session_org_dirs(snap.userdata_dir):
             for f in org_dir.glob("local_*.json"):
-                try:
-                    data = json.loads(f.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
+                fields = _entry_fields_of(f, keep)
+                if fields is None or (fields.archived and not include_archived):
                     continue
-                if not isinstance(data, dict):
-                    continue
-                if not include_archived and data.get("isArchived") is True:
-                    continue
-                cli_id = str(data.get("cliSessionId") or "")
-                title = str(data.get("title") or data.get("customTitle") or f.stem)
-                cwd = str(data.get("cwd") or data.get("projectPath") or "")
-                ts_text, ts_sort = format_session_timestamp(data.get("lastActivityAt") or data.get("createdAt"))
+                cli_id, title, cwd = fields.cli, fields.title, fields.cwd
+                ts_text, ts_sort = format_session_timestamp(fields.activity)
                 relay_info = relays.get(cli_id) if cli_id else None
                 is_compact = (
-                    bool(data.get("compactSourceCliId"))
+                    fields.compact
                     or isinstance(relay_info, dict)
                     or title.endswith(" (خفيف)")
                 )
@@ -2522,7 +2729,7 @@ def list_code_sessions(*, include_archived: bool = False, include_metrics: bool 
                     raw_bytes, raw_tokens, _ = inspect_cli_session_metrics(cli_id, cwd)
                 if raw_tokens == 0 and is_compact:
                     est = int(relay_info.get("est_tokens") or 0) if isinstance(relay_info, dict) else 0
-                    raw_tokens = est or int(data.get("distilledEstTokens") or 0) or (max(1, raw_bytes // 4) if raw_bytes else 0)
+                    raw_tokens = est or int(fields.est_tokens or 0) or (max(1, raw_bytes // 4) if raw_bytes else 0)
                 entries.append(
                     CodeSessionEntry(
                         source_key=snap.key,
@@ -2541,6 +2748,7 @@ def list_code_sessions(*, include_archived: bool = False, include_metrics: bool 
                         is_compact=is_compact,
                     )
                 )
+    _entry_fields = keep
     entries.sort(key=lambda e: e.sort_ts, reverse=True)
     return entries
 
@@ -3155,15 +3363,22 @@ def deliver_session(key: str, cli_session_id: str, fallback: Callable[[], bool] 
     Claude Desktop, or a question there was declined), `fallback` adds the entry the old way and
     the answer is "written": that window must restart to show it. "not_opened" when there is no
     fallback, when it wrote nothing, and always for Main, which is never written to."""
-    if _lists_session(_account_session_dirs(key), cli_session_id):
-        open_session_in_account(key, cli_session_id)
-        return "opened"
+    listed = _lists_session(_account_session_dirs(key), cli_session_id)
     open_session_in_account(key, cli_session_id)
-    if _wait_for_entry(key, cli_session_id, timeout):
-        return "opened"
-    if key == MAIN_KEY or fallback is None or not fallback():
+    if listed or _wait_for_entry(key, cli_session_id, timeout):
+        status = "opened"
+    elif key == MAIN_KEY or fallback is None or not fallback():
         return "not_opened"
-    return "written"
+    else:
+        status = "written"
+    for row in pending_archives():             # it goes on here again: not to be archived here any more
+        path = Path(str(row["file"]))
+        try:
+            if row["key"] == key and _entry_cli(path) == cli_session_id:
+                _set_pending_archive(key, path, False)
+        except OSError:
+            continue                           # apply_pending_archives sees by the move's log that it came back
+    return status
 
 
 # --- The model and effort a session goes on with ------------------------------ #
@@ -3351,12 +3566,12 @@ def settings_note(model: str, effort: str, kept: str) -> str:
 def deliver_compact(res: dict, target_key: str, *, timeout: float = IMPORT_WAIT_SECONDS) -> tuple[str, str]:
     """Open a compact copy (compact_relay_code_session with write_entry=False) in `target_key`, on the
     model and effort it was made with. (delivery as deliver_session says it, keep_session_settings).
-    A closed account gets the entry first, so it opens the copy with them as it starts."""
+    An account that is not running gets the entry first, so it opens the copy with them as it starts."""
     cli = str(res.get("cli") or "")
     model, effort = str(res.get("model") or ""), str(res.get("effort") or "")
     if not cli:
         return "not_opened", ""
-    if target_key != MAIN_KEY and not find_profile_windows().get(target_key) and write_relay_entry(res):
+    if target_key != MAIN_KEY and not account_running(target_key) and write_relay_entry(res):
         open_session_in_account(target_key, cli)
         return "opened", "kept"
     delivery = deliver_session(target_key, cli, lambda: write_relay_entry(res), timeout=timeout)
@@ -3393,7 +3608,8 @@ def resume_in_account(session: CodeSessionEntry, target_key: str, *,
     if where:
         raise RuntimeError(busy_message(session.title, where))
     model, effort = session_settings(session)
-    if target_key != MAIN_KEY and not find_profile_windows().get(target_key)             and prewrite_entry(session, target_key, model, effort):
+    if target_key != MAIN_KEY and not account_running(target_key) \
+            and prewrite_entry(session, target_key, model, effort):
         open_session_in_account(target_key, session.cli_session_id)   # it starts with that entry
         status, kept = "opened", "kept"
     else:
@@ -3472,14 +3688,28 @@ def archive_on_move() -> bool:
     """Archive the session a move leaves behind, so it never shows in two accounts at once.
 
     On by default. An install from before 1.0.8 had it off by default, and the owner asked for it on
-    for every move: the first look switches it on once (the mark keeps a later "off" the owner chose)."""
+    for every move: the first look switches it on once (the mark keeps a later "off" the owner chose).
+    The mark is looked at again inside the change, so a read that failed never switches it back on; and
+    while the settings cannot be read at all, nothing is archived on a guess."""
     prefs = load_studio_meta().get("prefs")
-    prefs = prefs if isinstance(prefs, dict) else {}
-    if not prefs.get(_ARCHIVE_DEFAULT_MARK):
-        set_studio_pref(ARCHIVE_PREF, True)
-        set_studio_pref(_ARCHIVE_DEFAULT_MARK, True)
-        return True
-    return bool(prefs.get(ARCHIVE_PREF, True))
+    if isinstance(prefs, dict) and prefs.get(_ARCHIVE_DEFAULT_MARK):
+        return bool(prefs.get(ARCHIVE_PREF, True))
+    wanted = False
+
+    def _apply(meta: dict) -> None:
+        nonlocal wanted
+        prefs = meta.get("prefs")
+        if not isinstance(prefs, dict):
+            prefs = meta["prefs"] = {}
+        if not prefs.get(_ARCHIVE_DEFAULT_MARK):
+            prefs[ARCHIVE_PREF] = prefs[_ARCHIVE_DEFAULT_MARK] = True
+        wanted = bool(prefs.get(ARCHIVE_PREF, True))
+
+    try:
+        _mutate_studio_meta(_apply)
+    except OSError:
+        pass
+    return wanted
 
 
 def archive_left_session(session: CodeSessionEntry) -> str:
@@ -3487,25 +3717,25 @@ def archive_left_session(session: CodeSessionEntry) -> str:
 
     "main": not touched, Main is never written to (archive it there by hand).
     "running": not touched, it is answering in that account and its window would write over it.
-    "done": archived; that account's window is closed, so its list no longer shows it.
-    "pending": that window is open and is never closed for this: the archive waits in the studio's
-               list and is written once that window is closed (apply_pending_archives), so it opens
-               without it. Desktop keeps its list in memory and saves it on close, so an archive
-               written while it is open would neither show nor last."""
+    "done": archived; that account's Claude is not running, so its list no longer shows it.
+    "pending": it is running (a window hidden to the tray counts) and is never closed for this: the
+               archive waits in the studio's list and is written once it has ended
+               (apply_pending_archives), so it opens without it. Desktop keeps its list in memory and
+               saves it on close, so an archive written while it runs would neither show nor last."""
     key = session.source_key
     if key == MAIN_KEY:
         return "main"
     if any(r.key == key and r.busy for r in session_runs(session.cli_session_id)):
         return "running"
     _note_archived(session)
-    if find_profile_windows().get(key) or not session_format.writable():
+    if account_running(key) or not session_format.writable():
         _set_pending_archive(key, session.file_path, True)
         return "pending"
     set_session_archived(session.file_path, True)
     return "done"
 
 
-# The archives waiting for their account's window to close (studio_meta "archive_pending").
+# The archives waiting for their account's Claude to end (studio_meta "archive_pending").
 _PENDING_ARCHIVES = "archive_pending"
 
 
@@ -3527,35 +3757,58 @@ def pending_archives() -> list[dict]:
     return [r for r in rows if isinstance(r, dict) and r.get("key") and r.get("file")] if isinstance(rows, list) else []
 
 
+def _entry_cli(path: Path) -> str:
+    """The conversation a session entry lists, "" when it is damaged. OSError when it cannot be read now."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return ""
+    return str(data.get("cliSessionId") or "") if isinstance(data, dict) else ""
+
+
+def _came_back(row: dict) -> bool:
+    """True when a later move brought the conversation back to the account its archive waits for."""
+    log, cli = load_studio_meta().get("relay_log"), _entry_cli(Path(str(row["file"])))
+    return bool(cli) and isinstance(log, list) and any(
+        isinstance(x, dict) and x.get("cli") == cli and x.get("target_key") == row["key"]
+        and float(x.get("ts") or 0) > float(row.get("ts") or 0) for x in log)
+
+
 def apply_pending_archives() -> int:
-    """Archive the sessions moves left behind in accounts whose window was open then and is closed now
-    (the owner closed it, or it ended): the window opens next time without them. A session that went
-    away meanwhile is dropped from the list. Called from the studio's regular account read; cheap
+    """Archive the sessions moves left behind in accounts whose Claude was running then and is not now
+    (the owner quit it, or it ended): it opens next time without them. A session that went away, or
+    came back to that account, meanwhile is dropped from the list; one whose file is held by another
+    program right now waits for the next look. Called from the studio's regular account read; cheap
     when nothing waits. Returns how many were archived."""
     rows = pending_archives()
     if not rows or not session_format.writable():
         return 0
-    windows = find_profile_windows()
+    running = {key: account_running(key) for key in {str(row["key"]) for row in rows}}
     done = 0
     for row in rows:
         key, path = str(row["key"]), Path(str(row["file"]))
-        if windows.get(key):
-            continue                                   # still open: never touched
+        if running[key]:
+            continue                                   # still running: never touched
+        if row not in pending_archives():
+            continue                                   # a move brought it back since the list was read
         try:
-            if path.is_file():
+            if path.is_file() and not _came_back(row):
                 set_session_archived(path, True)
                 done += 1
-        except (OSError, ValueError):
-            pass
+        except (OSError, session_format.FormatChanged):
+            continue
+        except ValueError:
+            pass                                       # a damaged entry: nothing to archive
         _set_pending_archive(key, path, False)
     return done
 
 
 def window_plan(key: str) -> str:
-    """How an account's window comes to show a change to its session files: "done" when it is
-    closed (it reads them when it opens), "restart" when it is open and idle, "later" when a
-    session there is answering (never cut short: the change shows on its next restart)."""
-    if not find_profile_windows().get(key):
+    """How an account's window comes to show a change to its session files: "done" when its Claude is
+    not running (it reads them when it opens), "restart" when it is running and idle, with a window or
+    hidden in the tray, "later" when a session there is answering (never cut short: the change shows
+    on its next restart)."""
+    if not account_running(key):
         return "done"
     return "later" if _account_running_turn(key) else "restart"
 

@@ -18,6 +18,7 @@ from ctypes import wintypes
 _TH32CS_SNAPPROCESS = 0x00000002
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _PROCESS_COMMAND_LINE_INFORMATION = 60
+_STILL_ACTIVE = 259
 _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 _STATUS_INFO_LENGTH_MISMATCH = 0xC0000004
 _STATUS_BUFFER_OVERFLOW = 0x80000005
@@ -60,6 +61,7 @@ try:
     _K32.QueryFullProcessImageNameW.argtypes = [
         wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)
     ]
+    _K32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     _K32.GetCurrentProcess.restype = wintypes.HANDLE
     _K32.SetProcessWorkingSetSize.argtypes = [wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t]
     _NTDLL.NtQueryInformationProcess.restype = ctypes.c_ulong
@@ -99,9 +101,16 @@ def _command_line(handle: int) -> str:
     return ""
 
 
+def _ended(handle: int) -> bool:
+    code = wintypes.DWORD()
+    return bool(_K32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value != _STILL_ACTIVE
+
+
 def list_processes(exe_name: str) -> list[tuple[int, int, str, str]] | None:
     """Return (pid, parent_pid, exe_path, cmdline) for every process named `exe_name`.
 
+    One that has just ended is left out: Windows lists it a moment longer, without a command line, and
+    engine._native_processes would take that for "cannot be read" and start PowerShell (seconds).
     None means the native API is unavailable (caller should fall back).
     """
     if not _AVAILABLE:
@@ -128,7 +137,9 @@ def list_processes(exe_name: str) -> list[tuple[int, int, str, str]] | None:
         if not handle:
             continue
         try:
-            rows.append((pid, ppid, _image_path(handle), _command_line(handle)))
+            cmd = _command_line(handle)
+            if cmd or not _ended(handle):
+                rows.append((pid, ppid, _image_path(handle), cmd))
         finally:
             _K32.CloseHandle(handle)
     return rows

@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -37,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QSystemTrayIcon,
 )
+from shiboken6 import isValid
 
 import engine
 import glass
@@ -488,7 +490,7 @@ def build_brand_box(parent, kind: str, title: str, text: str,
 
 def _brand_box(parent, kind, title, text, buttons=None, default=None, **style):
     box = build_brand_box(parent, kind, title, text, buttons, default, **style)
-    box.exec()
+    motion_fx.run_dialog(box)
     return box.standardButton(box.clickedButton())
 
 
@@ -565,6 +567,7 @@ def fail(parent, title, text, buttons=None, default=None):
             if not ok:
                 send.setEnabled(diagnostics.can_send())
         else:
+            motion_fx.free_dialog(box)               # shown again until now, so not through run_dialog
             return box.standardButton(clicked)
 
 
@@ -817,8 +820,16 @@ def _restart_in_background(parent: QWidget, key: str, between=None, then=None) -
     (grace, sign-in save, profile lock), which Windows would show as "Not Responding".
     `between` runs while the window is closed and `then` after it is relaunched
     (see studio_core.restart_account_async)."""
-    job = _Job(parent)                                   # lives on the UI thread: errors arrive queued
-    job.failed.connect(lambda msg: (warn(parent, tr('تعذر النقل'), msg), job.deleteLater()))
+    owner = parent
+    while isinstance(owner, QDialog) and owner.parentWidget() is not None:
+        owner = owner.parentWidget()                     # a dialog is freed once closed, often before this ends
+    job = _Job(owner)                                    # lives on the UI thread: errors arrive queued
+
+    def failed(msg: str) -> None:
+        warn(parent if isValid(parent) and parent.isVisible() else owner, tr('تعذر النقل'), msg)
+        job.deleteLater()
+
+    job.failed.connect(failed)
     if not studio_core.restart_account_async(key, on_error=job.failed.emit, between=between, then=then):
         job.deleteLater()
 
@@ -1439,7 +1450,7 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
                 open_old = box.addButton(tr('فتح الموجودة'), QMessageBox.ButtonRole.ActionRole) if res.get("cli") else None
                 box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
                 box.setDefaultButton(again)
-                box.exec()
+                motion_fx.run_dialog(box)
                 if box.clickedButton() is again:
                     self._run(lambda: work(force=True), done)
                 elif open_old is not None and box.clickedButton() is open_old:
@@ -1479,13 +1490,13 @@ class SessionRelayDialog(motion_fx.FxDialog, QDialog):
             QMessageBox.StandardButton.NoButton)
         box.check_mark()
         primary = None
-        running = bool(studio_core.find_profile_windows().get(target_key))
+        running = studio_core.account_running(target_key)       # hidden in the tray too: it needs the restart
         if delivery == "written":
             primary = box.addButton(tr('إعادة تشغيل الحساب') if running else tr('فتح الحساب'),
                                     QMessageBox.ButtonRole.AcceptRole)
         done = box.addButton(tr('تم'), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(primary or done)
-        box.exec()
+        motion_fx.run_dialog(box)
         if primary is None or box.clickedButton() is not primary:
             return
         if running:
@@ -1809,10 +1820,10 @@ class AccountCard(QFrame):
                 avail.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
                 body_l.addWidget(avail, 0, Qt.AlignmentFlag.AlignHCenter)
         else:
-            if snap.usage_error:
+            if snap.usage_error or snap.login_issue:
                 import studio_quick
 
-                msg, color = studio_quick.usage_error_text(snap.usage_error), "#F0B45A"
+                msg, color = studio_quick.usage_error_text(snap.usage_error, studio_quick.auth_expired(snap)), "#F0B45A"
             elif snap.signed_in and snap.usage_fetched:
                 msg, color = tr('لا توجد قيود 5h / 7d مفعّلة على هذه الخطة'), "#B5AA9C"
             elif snap.signed_in:
@@ -1944,7 +1955,7 @@ def _snapshots_signature(snapshots: list[studio_core.AccountSnapshot]) -> tuple:
         (
             s.key, s.display_name, s.color_hex, s.running, s.window_count, s.signed_in,
             s.account_label, tuple((l, round(float(p), 1), r) for l, p, r in s.rows),
-            s.usage_error, s.usage_fetched, s.user_note,
+            s.usage_error, s.login_issue, s.usage_fetched, s.user_note,
             s.plan, s.sub_status, _plan_tick(s.sub_ends), s.sub_renews, s.sub_manual,
         )
         for s in snapshots
@@ -1976,7 +1987,7 @@ class StudioWindow(QMainWindow):
         self.setWindowIcon(self._icon)
 
         self._snapshots: list[studio_core.AccountSnapshot] = []
-        self._last_usage: dict[str, tuple[str, list[tuple[str, float, str]], str, bool]] = {}
+        self._last_usage: dict[str, tuple[str, list[tuple[str, float, str]], str, bool, str]] = {}
         self._prev_pcts: dict[tuple[str, str], float] = {}
         self._refresh_thread: threading.Thread | None = None
         self._refresh_worker: RefreshWorker | None = None
@@ -2272,19 +2283,81 @@ class StudioWindow(QMainWindow):
         self._tray = QSystemTrayIcon(QIcon(tray_pix) if tray_pix is not None else self._icon, self)
         self._tray.setToolTip(studio_core.APP_NAME)
         self._tray_menu = glass.GlassMenu()
+        self._tray_menu.aboutToShow.connect(self._on_tray_menu_opening)
+        self._tray_menu.aboutToHide.connect(lambda: QTimer.singleShot(0, self._on_tray_menu_closed))
         self._tray.setContextMenu(self._tray_menu)
         self._tray.activated.connect(self._on_tray_activated)
         self._tray.messageClicked.connect(self._on_tray_message_clicked)
         self._tray.show()
 
+    def _tray_signature(self) -> tuple:
+        """Everything the tray menu shows; an equal signature means it is still right. What its
+        submenus read when they open (recent sessions, ChatGPT accounts) is not in it."""
+        import studio_features
+
+        def icon(snap) -> tuple:
+            picture = studio_core.profile_picture_path(studio_core.MAIN_KEY if snap.is_main else snap.key)
+            try:
+                return snap.color_hex, picture.stat().st_mtime_ns
+            except OSError:                                  # no picture of its own: the theme's tile
+                return snap.color_hex, 0
+
+        best = studio_core.pick_best_account(self._snapshots)
+        return (
+            i18n.current(), self.update_label(), getattr(self, "_update_busy", None) is None,
+            getattr(self, "_rescue_count", 0),
+            (best.key, studio_core.short_account_label(best)) if best else None,
+            tuple((s.key, s.display_name, s.running, studio_core.account_bottleneck(s)[0], quota_left_text(s), icon(s))
+                  for s in self._snapshots),
+            self._has_gpt_accounts(), studio_features.autopilot_mode(), saved_relay_index(),
+            tuple(sorted(studio_features.work_modes())),
+        )
+
+    def _on_tray_menu_opening(self) -> None:
+        """A last look before it is on screen, so it never opens on something old; its recent
+        sessions are read again the first time that submenu opens."""
+        self._rebuild_tray_menu()
+        recent = getattr(self, "_tray_recent", None)
+        if recent is not None:
+            recent.setProperty("filled", False)
+
+    def _on_tray_menu_closed(self) -> None:
+        """The rebuild that was asked for while the menu was open. Not inside the event loop of a window
+        its own item opened: the next refresh, or the next opening, does it."""
+        if getattr(self, "_tray_waiting", False) and QThread.currentThread().loopLevel() <= 1:
+            self._rebuild_tray_menu()
+
+    @staticmethod
+    def _free_old_submenus(menu) -> None:
+        """QMenu.clear() drops the items but keeps the submenus alive (about 0.5 MB for the tray's six).
+        Freed only from the main event loop: deeper, a window opened from one of them may be waiting
+        in that item's own call, and Qt goes back into the submenu after it. The next call frees them."""
+        if QThread.currentThread().loopLevel() > 1:
+            return
+        shown = [act.menu() for act in menu.actions() if act.menu()]
+        for sub in menu.findChildren(QMenu, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            if sub not in shown:
+                sub.deleteLater()
+
     def _rebuild_tray_menu(self) -> None:
         """The tray menu: what is done every day on top (open the studio, the best account, the
         sessions that stopped on a limit, where you left off), then three groups (accounts, moving,
-        everything else) and Quit. Twenty-three lines in one column used to spill into a second."""
+        everything else) and Quit. Twenty-three lines in one column used to spill into a second.
+        Built again only when something it shows has changed, and never under the user's pointer: while
+        it is open the rebuild waits for it to close."""
         if not self._tray:
             return
         m = self._tray_menu
+        self._tray_waiting = m.isVisible() or any(sub.isVisible() for sub in m.findChildren(QMenu))
+        if self._tray_waiting:
+            return
+        self._free_old_submenus(m)                                   # what an earlier rebuild had to leave
+        sig = self._tray_signature()
+        if sig == getattr(self, "_tray_sig", None):
+            return
+        self._tray_sig = None                                        # until it is whole again
         m.clear()
+        self._free_old_submenus(m)
         if getattr(self, "_update_release", None) is not None:     # only when there is one
             upd = m.addAction(svg_icons.svg_icon("sparkle", "#E97851", 14), self.update_label())
             upd.setEnabled(getattr(self, "_update_busy", None) is None)
@@ -2306,6 +2379,7 @@ class StudioWindow(QMainWindow):
         recent = m.addMenu(svg_icons.svg_icon("clock", "#E9DFD2", 14), tr('تابع من حيث توقفت'))
         recent.setToolTipsVisible(True)
         self._lazy(recent, lambda: self._fill_recent_menu(recent))
+        self._tray_recent = recent
         m.addSeparator()
 
         accounts = m.addMenu(svg_icons.svg_icon("tag", "#E9DFD2", 14), tr('الحسابات ({0})', len(self._snapshots)))
@@ -2343,6 +2417,7 @@ class StudioWindow(QMainWindow):
         m.addSeparator()
         quit_ = m.addAction(glass.menu_icon("power") or svg_icons.svg_icon("close", "#F08A7A", 14), tr('خروج نهائي'))
         quit_.triggered.connect(self._quit_app)
+        self._tray_sig = sig
 
     # --- rescue: the sessions a used-up account holds, to the accounts with room (rescue.py) --- #
     RESCUE_EVERY = 60.0                                  # seconds between two background counts
@@ -2419,7 +2494,7 @@ class StudioWindow(QMainWindow):
             go = box.addButton(tr('انقل الكل'), QMessageBox.ButtonRole.AcceptRole)
             box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(go)
-            box.exec()
+            motion_fx.run_dialog(box)
             if box.clickedButton() is go:
                 self._run_rescue(items, names)
 
@@ -2458,7 +2533,7 @@ class StudioWindow(QMainWindow):
                                   tr('تم النقل'), text, QMessageBox.StandardButton.NoButton)
             undo = box.addButton(tr('تراجع عن الكل'), QMessageBox.ButtonRole.ActionRole) if res["batches"] else None
             box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
-            box.exec()
+            motion_fx.run_dialog(box)
             self._rescue_at = -1e9                          # count again on the next read
             QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
             if undo is not None and box.clickedButton() is undo:
@@ -2482,6 +2557,8 @@ class StudioWindow(QMainWindow):
         history (go on, move, archive, the terminal command). Read when it opens (about 0.1 s)."""
         import studio_features
 
+        menu.clear()                                         # what an earlier opening listed
+        self._free_old_submenus(menu)
         try:
             sessions, runs = studio_core.list_code_sessions(), studio_core.running_sessions()
         except Exception:  # noqa: BLE001 - an empty list, never a broken menu
@@ -2791,7 +2868,7 @@ class StudioWindow(QMainWindow):
             go = box.addButton(tr('انقل الكل'), QMessageBox.ButtonRole.AcceptRole)
             box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(go)
-            box.exec()
+            motion_fx.run_dialog(box)
             if box.clickedButton() is go:
                 self._run_folder_move(ready, folder_name, dst)
 
@@ -2838,7 +2915,7 @@ class StudioWindow(QMainWindow):
                                   text, QMessageBox.StandardButton.NoButton)
             undo = box.addButton(tr('تراجع عن الكل'), QMessageBox.ButtonRole.ActionRole) if batches else None
             box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
-            box.exec()
+            motion_fx.run_dialog(box)
             QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
             if undo is not None and box.clickedButton() is undo:
                 undo_job = _Job(self)
@@ -2897,7 +2974,7 @@ class StudioWindow(QMainWindow):
             lines.append(tr('أرشفة لا حذف: تبقى في «المؤرشفة» داخل Claude، و«تراجع» يرجعها كلها. '
                             'المميّزة بنجمة والتي تعمل الآن والحساب الرئيسي لا تُلمس.'))
             restarts = [names.get(k, k) for k in accounts if k != studio_core.MAIN_KEY
-                        and studio_core.find_profile_windows().get(k)]
+                        and studio_core.account_running(k)]
             if restarts:
                 lines.append(tr('تُعاد نافذة {0} مرة واحدة لتقرأ القائمة الجديدة.', "، ".join(restarts)))
             box = build_brand_box(self, "question", tr('ترتيب الجلسات'), "\n".join(lines),
@@ -2905,7 +2982,7 @@ class StudioWindow(QMainWindow):
             go = box.addButton(tr('أرشف {0}', len(items)), QMessageBox.ButtonRole.AcceptRole)
             box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(go)
-            box.exec()
+            motion_fx.run_dialog(box)
             if box.clickedButton() is not go:
                 return
             run = _Job(self)
@@ -2932,7 +3009,7 @@ class StudioWindow(QMainWindow):
         box = build_brand_box(self, "info", tr('تمت الأرشفة'), text, QMessageBox.StandardButton.NoButton)
         undo = box.addButton(tr('تراجع'), QMessageBox.ButtonRole.ActionRole)
         box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
-        box.exec()
+        motion_fx.run_dialog(box)
         if box.clickedButton() is undo:
             job = _Job(self)
             job.done.connect(lambda r: (job.deleteLater(), notify(self, tr('تم التراجع'),
@@ -3497,7 +3574,7 @@ class StudioWindow(QMainWindow):
                 if cli == sess.cli_session_id:
                     self._waiting.pop(key, None)         # it goes on elsewhere: no renewal reminder
             delivery = result.get("delivery")
-            if delivery == "written" and studio_core.find_profile_windows().get(target_key):
+            if delivery == "written" and studio_core.account_running(target_key):
                 # the link was not taken: the window shows it once it restarts, which is the owner's
                 # to do (an open window is never closed by a move)
                 body = tr('أعد تشغيل نافذة الحساب لتظهر الجلسة.')
@@ -3778,7 +3855,7 @@ class StudioWindow(QMainWindow):
         once = box.addButton(tr('أرسل هذه المرة فقط'), QMessageBox.ButtonRole.ActionRole) if crashes else None
         box.addButton(tr('لا، شكراً'), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(always)
-        box.exec()
+        motion_fx.run_dialog(box)
         clicked = box.clickedButton()
         if clicked is always:
             auto_report.set_enabled(True)
@@ -3792,7 +3869,7 @@ class StudioWindow(QMainWindow):
         import studio_extras
 
         self._bring_studio_front()
-        while studio_extras.WelcomeGuide(self).exec() == 2:     # 2 = language changed: reopen
+        while motion_fx.run_dialog(studio_extras.WelcomeGuide(self)) == 2:     # 2 = language changed: reopen
             pass
         self.refresh_accounts(fetch_usage=True)
 
@@ -3801,13 +3878,13 @@ class StudioWindow(QMainWindow):
         import gpt_dialog
 
         if self._ensure_unlocked():
-            gpt_dialog.GptAccountsDialog(self).exec()
+            motion_fx.run_dialog(gpt_dialog.GptAccountsDialog(self))
 
     def _on_open_gpt_move(self) -> None:
         import gpt_dialog
 
         if self._ensure_unlocked():
-            gpt_dialog.GptMoveDialog(self).exec()
+            motion_fx.run_dialog(gpt_dialog.GptMoveDialog(self))
 
     def _on_open_gpt_account(self, key: str) -> None:
         import gpt_accounts
@@ -3819,16 +3896,20 @@ class StudioWindow(QMainWindow):
         except Exception as exc:  # noqa: BLE001
             fail(self, tr('تعذر فتح ChatGPT'), str(exc))
 
-    def _add_gpt_menu(self, menu) -> None:
-        """The tray's ChatGPT accounts, each a click away, with what is left of its limit. Shown once
-        there is one (an added account, or a ChatGPT signed in on this PC)."""
+    @staticmethod
+    def _has_gpt_accounts() -> bool:
+        """An added ChatGPT account, or a ChatGPT signed in on this PC."""
         import gpt_accounts
 
         try:
-            present = bool(gpt_accounts.account_keys()) or (gpt_accounts.main_home() / "auth.json").is_file()
+            return bool(gpt_accounts.account_keys()) or (gpt_accounts.main_home() / "auth.json").is_file()
         except OSError:
-            present = False
-        if not present:
+            return False
+
+    def _add_gpt_menu(self, menu) -> None:
+        """The tray's ChatGPT accounts, each a click away, with what is left of its limit. Shown once
+        there is one."""
+        if not self._has_gpt_accounts():
             return
         sub = menu.addMenu(glass.menu_icon("add_account") or svg_icons.svg_icon("tag", "#E9DFD2", 14),
                            tr('حسابات ChatGPT'))
@@ -3861,25 +3942,25 @@ class StudioWindow(QMainWindow):
         import studio_extras
 
         if self._ensure_unlocked():
-            studio_extras.ConversationSearchDialog(self).exec()
+            motion_fx.run_dialog(studio_extras.ConversationSearchDialog(self))
 
     def _on_open_sync(self) -> None:
         import studio_extras
 
         if self._ensure_unlocked():
-            studio_extras.SyncSetupDialog(self._snapshots, self).exec()
+            motion_fx.run_dialog(studio_extras.SyncSetupDialog(self._snapshots, self))
 
     def _on_open_tokens(self) -> None:
         import token_dialog
 
         if self._ensure_unlocked():
-            token_dialog.TokenUsageDialog(self._snapshots, self).exec()
+            motion_fx.run_dialog(token_dialog.TokenUsageDialog(self._snapshots, self))
 
     def _on_open_warmup(self) -> None:
         import warmup_dialog
 
         if self._ensure_unlocked():
-            warmup_dialog.WarmupDialog(self._snapshots, self).exec()
+            motion_fx.run_dialog(warmup_dialog.WarmupDialog(self._snapshots, self))
 
     def _warmup_tick(self) -> None:
         """Every minute: the scheduled slot if the Task Scheduler task did not warm it (one run per
@@ -3911,7 +3992,7 @@ class StudioWindow(QMainWindow):
         import studio_extras
 
         if self._ensure_unlocked():
-            studio_extras.WorkModesDialog(self._snapshots, self._on_focus_or_launch, self).exec()
+            motion_fx.run_dialog(studio_extras.WorkModesDialog(self._snapshots, self._on_focus_or_launch, self))
 
     def _launch_mode(self, name: str) -> None:
         import studio_features
@@ -4191,7 +4272,7 @@ class StudioWindow(QMainWindow):
             if p.busy:
                 text += "\n" + tr('{0} تعمل الآن: تنتقل وحدها حين تنتهي من ردّها.', len(p.busy))
             restarts = [n for k, n in ((target_key, dst), (source_key, src))
-                        if k != studio_core.MAIN_KEY and studio_core.find_profile_windows().get(k)]
+                        if k != studio_core.MAIN_KEY and studio_core.account_running(k)]
             if restarts:
                 names = restarts[0] if len(restarts) == 1 else tr('{0} و{1}', restarts[0], restarts[1])
                 text += "\n" + tr('تُعاد نافذة {0} مرة واحدة لتقرأ القائمة الجديدة.', names)
@@ -4199,7 +4280,7 @@ class StudioWindow(QMainWindow):
             go = box.addButton(tr('انقل الكل'), QMessageBox.ButtonRole.AcceptRole)
             box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(go)
-            box.exec()
+            motion_fx.run_dialog(box)
             if box.clickedButton() is go:
                 self._run_move_all(p, src, dst)
 
@@ -4254,7 +4335,7 @@ class StudioWindow(QMainWindow):
                                   text, QMessageBox.StandardButton.NoButton)
             undo = box.addButton(tr('تراجع عن الكل'), QMessageBox.ButtonRole.ActionRole) if res["batch"] else None
             box.addButton(tr('تم'), QMessageBox.ButtonRole.AcceptRole)
-            box.exec()
+            motion_fx.run_dialog(box)
             QTimer.singleShot(1500, lambda: self.refresh_accounts(fetch_usage=False))
             if undo is not None and box.clickedButton() is undo:
                 self._undo_move_all(res["batch"], src)
@@ -4419,19 +4500,23 @@ class StudioWindow(QMainWindow):
         if fetched:
             for s in snapshots:
                 if s.usage_fetched or s.account_label or s.rows or s.usage_error:
-                    self._last_usage[s.key] = (s.account_label, s.rows, s.usage_error, s.usage_fetched)
+                    self._last_usage[s.key] = (s.account_label, s.rows, s.usage_error, s.usage_fetched, s.login_issue)
         else:
             for s in snapshots:
-                if s.usage_fetched:
-                    self._last_usage[s.key] = (s.account_label, s.rows, s.usage_error, s.usage_fetched)
+                if s.login_renewed:                  # signed in again: what was read before is over,
+                    self._last_usage.pop(s.key, None)            # and the new sign-in is read now
+                    self.refresh_accounts(fetch_usage=True)      # (once this read has ended)
+                elif s.usage_fetched:
+                    self._last_usage[s.key] = (s.account_label, s.rows, s.usage_error, s.usage_fetched, s.login_issue)
                 elif s.key in self._last_usage:
-                    lbl, rows, err, uf = self._last_usage[s.key]
+                    lbl, rows, err, uf, issue = self._last_usage[s.key]
                     if lbl and not s.account_label:
                         s.account_label = lbl
                     if rows and not s.rows:
                         s.rows = rows
                     if err and not s.usage_error:
                         s.usage_error = err
+                    s.login_issue = s.login_issue or issue
                     s.usage_fetched = s.usage_fetched or uf
         now = time.time()
         for s in snapshots:                          # a window whose reset time passed has renewed
@@ -4593,13 +4678,11 @@ class StudioWindow(QMainWindow):
             fail(self, tr('تعذر التشغيل'), str(engine.AppNotFound(engine.CLAUDE)))
 
     def _on_add_account(self) -> None:
-        dlg = AddAccountDialog(self)
-        dlg.exec()
+        motion_fx.run_dialog(AddAccountDialog(self))
         self.refresh_accounts(fetch_usage=True)
 
     def _on_signin_helper(self, key: str) -> None:
-        dlg = AddAccountDialog(self, existing_name=key)
-        dlg.exec()
+        motion_fx.run_dialog(AddAccountDialog(self, existing_name=key))
         self.refresh_accounts(fetch_usage=True)
 
     def _on_close_account(self, key: str) -> None:
@@ -4770,13 +4853,13 @@ class StudioWindow(QMainWindow):
     def _on_open_relay(self, target_key: str | None = None, session_cli: str | None = None) -> None:
         self._bring_studio_front()
         dlg = SessionRelayDialog(self._snapshots, self, target_key=target_key or None, session_cli=session_cli)
-        dlg.exec()
+        motion_fx.run_dialog(dlg)
         self.refresh_accounts(fetch_usage=False)
 
     def _on_open_settings(self, *_signal_args, about: bool = False, page: str = "") -> None:
         import studio_dialogs
 
-        studio_dialogs.SettingsDialog(self, about=about, open_page=page).exec()
+        motion_fx.run_dialog(studio_dialogs.SettingsDialog(self, about=about, open_page=page))
 
     def _on_open_move_settings(self) -> None:
         """Settings, on its «Move and autopilot» tab: the default move, archiving, the autopilot."""
@@ -4819,7 +4902,7 @@ class StudioWindow(QMainWindow):
     def _on_open_history(self) -> None:
         import studio_dialogs
 
-        studio_dialogs.UsageHistoryDialog(self._snapshots, self).exec()
+        motion_fx.run_dialog(studio_dialogs.UsageHistoryDialog(self._snapshots, self))
 
 
 STUDIO_APP_ID = studio_core.STUDIO_APP_ID
@@ -4899,7 +4982,7 @@ def _run_uninstall(quiet: bool = False) -> int:
         box.setCheckBox(wipe)
         go = box.addButton(tr('إزالة'), QMessageBox.ButtonRole.AcceptRole)
         box.addButton(tr('إلغاء'), QMessageBox.ButtonRole.RejectRole)
-        box.exec()
+        motion_fx.run_dialog(box)
         if box.clickedButton() is not go:
             return 0
         keep = not wipe.isChecked()
@@ -4994,6 +5077,7 @@ def main() -> int:
     ipc_server.newConnection.connect(_on_ipc)
     app.aboutToQuit.connect(ipc_server.close)
     studio_core.ensure_start_menu_shortcut()   # maps the AUMID to the studio icon (fast when present)
+    threading.Thread(target=studio_core.refresh_profile_shortcuts, name="shortcuts", daemon=True).start()
     win._stamp_taskbar_identity()   # before the taskbar button exists
     start_hidden = "--tray" in sys.argv and win._tray is not None
     if not start_hidden and win._locked and not win._ensure_unlocked():

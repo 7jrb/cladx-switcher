@@ -102,7 +102,7 @@ def cmd_list(args) -> None:
         _print_json([account_dict(s, n, best_key) for n, s in enumerate(snaps, 1)])
         return
     for n, s in enumerate(snaps, 1):
-        usage = "  ".join(f"{lbl} {pct:>3.0f}%" for lbl, pct, _ in s.rows) or ("signed out" if not s.signed_in else "—")
+        usage = "  ".join(f"{lbl} {pct:>3.0f}%" for lbl, pct, _ in s.rows) or ("signed out" if not s.signed_in or s.login_issue else "—")
         state = "open" if s.running else "closed"
         mark = "  <- best" if s.key == best_key else (f"  ({why})" if (why := studio_core.plan_inactive(s)) else "")
         print(f"{n:>2}. {_shown(s.display_name):<18} {s.plan or '':<8} {state:<7} {usage}{mark}")
@@ -803,6 +803,7 @@ def cmd_gpt_move(args) -> None:
             gpt_accounts.open_account(dst.key)
     print(f"Moved to {_shown(dst.name)}: {len(res.copied)} chats, {len(res.projects)} projects added"
           + (f", {len(res.already)} already there" if res.already else "")
+          + (f", {len(res.went_on)} left as they are (continued there since the last move)" if res.went_on else "")
           + (f", {len(res.missing)} not found" if res.missing else ""))
 
 

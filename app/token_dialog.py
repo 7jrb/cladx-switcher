@@ -243,5 +243,5 @@ class TokenUsageDialog(motion_fx.FxDialog, QDialog):
 
 
 def open_for(win) -> None:
-    TokenUsageDialog(getattr(win, "_snapshots", None) or studio_core.list_account_snapshots(
-        fetch_usage=False, use_disk_cache=True), win).exec()
+    motion_fx.run_dialog(TokenUsageDialog(getattr(win, "_snapshots", None) or studio_core.list_account_snapshots(
+        fetch_usage=False, use_disk_cache=True), win))
