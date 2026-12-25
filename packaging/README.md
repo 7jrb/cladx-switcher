@@ -25,10 +25,11 @@ the local `data\` folder. The PyInstaller spec is `packaging\cladx_switcher_spec
 It installs the `cladx` command and a Start Menu shortcut.
 
 **winget** (`winget/7jrb.CladxSwitcher*.yaml`, package `7jrb.CladxSwitcher`): the three manifest
-files of the last version sent to `microsoft/winget-pkgs` (first one: 1.0.5, PR #499271). For a new
-release, set `PackageVersion`, `ReleaseDate`, the Setup URL and its SHA256 (from `SHA256SUMS.txt`),
-run `winget validate --manifest packaging\winget`, then add the files under
-`manifests/7/7jrb/CladxSwitcher/<version>/` in a pull request (or `wingetcreate update 7jrb.CladxSwitcher`).
+files of the last version sent to `microsoft/winget-pkgs` (PR #499271). After publishing a new release,
+run `python tools\update_packaging.py`: it takes the version from `app/updates.py`, the Setup's SHA-256
+from the release's own `SHA256SUMS.txt`, and rewrites the lines that change. Then check it with
+`winget validate --manifest packaging\winget` and add the files under
+`manifests/7/7jrb/CladxSwitcher/<version>/` in a pull request.
 The Setup installs silently with `--silent` and into a chosen folder with `--dir "<path>"`.
 People who install through winget usually get no SmartScreen prompt.
 
