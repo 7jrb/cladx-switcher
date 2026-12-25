@@ -1,12 +1,12 @@
 # Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
 # SPDX-License-Identifier: GPL-3.0-only
-"""Bring packaging/winget/ to a published release.
+"""Bring packaging/winget/ and packaging/scoop/ to a published release.
 
     python tools/update_packaging.py              # the version in app/updates.py
     python tools/update_packaging.py 1.0.23       # another one
 
-The Setup's SHA-256 comes from that release's own SHA256SUMS.txt and the date from GitHub, so nothing
-is copied by hand. Only the lines that change between releases are rewritten.
+The SHA-256 sums come from that release's own SHA256SUMS.txt and the date from GitHub, so nothing is
+copied by hand. Only the lines that change between releases are rewritten.
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "7jrb/cladx-switcher"
 WINGET = ROOT / "packaging" / "winget"
+SCOOP = ROOT / "packaging" / "scoop" / "cladx-switcher.json"
 
 
 def project_version() -> str:
@@ -59,6 +60,20 @@ def update_winget(folder: Path, version: str, date: str, sums: dict[str, str]) -
         (folder / name).write_text(text, encoding="utf-8", newline="\n")
 
 
+def update_scoop(manifest: Path, version: str, sums: dict[str, str]) -> None:
+    app = f"CladxSwitcher-{version}-win64.zip"
+    if app not in sums:
+        raise SystemExit(f"{app} is not in SHA256SUMS.txt")
+    text = manifest.read_text(encoding="utf-8")
+    old = json.loads(text)
+    link = old["architecture"]["64bit"]
+    for before, after in ((f'"version": "{old["version"]}"', f'"version": "{version}"'),
+                          (link["url"], f"https://github.com/{REPO}/releases/download/v{version}/{app}"),
+                          (link["hash"], sums[app].lower())):
+        text = text.replace(before, after)
+    manifest.write_text(text, encoding="utf-8", newline="\n")
+
+
 def fetch(url: str) -> str:
     request = urllib.request.Request(url, headers={"User-Agent": "cladx-switcher-packaging"})
     with urllib.request.urlopen(request, timeout=30) as reply:
@@ -70,6 +85,7 @@ def main(argv: list[str]) -> int:
     date = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases/tags/v{version}"))["published_at"][:10]
     sums = parse_sums(fetch(f"https://github.com/{REPO}/releases/download/v{version}/SHA256SUMS.txt"))
     update_winget(WINGET, version, date, sums)
+    update_scoop(SCOOP, version, sums)
     print(f"packaging/ is at {version} ({date})")
     return 0
 

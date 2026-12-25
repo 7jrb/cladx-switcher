@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Tevad (https://github.com/7jrb). Cladx Switcher: https://github.com/7jrb/cladx-switcher
 # SPDX-License-Identifier: GPL-3.0-only
 """tools/update_packaging.py rewrites the release lines of the package manifests, and only those."""
+import json
 import shutil
 import sys
 import tempfile
@@ -49,6 +50,27 @@ class WingetTests(unittest.TestCase):
     def test_a_missing_line_is_an_error(self):
         with self.assertRaises(SystemExit):
             up.replace_line("PackageName: x\n", "PackageVersion", "1")
+
+
+
+class ScoopTests(unittest.TestCase):
+    def test_only_version_link_and_sum_change(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copy = Path(shutil.copy(up.SCOOP, temp))
+            up.update_scoop(copy, "9.8.7", up.parse_sums(SUMS))
+            new = json.loads(copy.read_text(encoding="utf-8"))
+        expected = json.loads(up.SCOOP.read_text(encoding="utf-8"))
+        expected["version"] = "9.8.7"
+        expected["architecture"]["64bit"] = {
+            "url": "https://github.com/7jrb/cladx-switcher/releases/download/v9.8.7/CladxSwitcher-9.8.7-win64.zip",
+            "hash": "cd" * 32}
+        self.assertEqual(new, expected)
+
+    def test_accounts_and_settings_survive_an_update(self):
+        sys.path.insert(0, str(ROOT / "app"))
+        import install_core
+
+        self.assertEqual(set(json.loads(up.SCOOP.read_text(encoding="utf-8"))["persist"]), set(install_core.KEEP))
 
 
 if __name__ == "__main__":
