@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: 7jrb.CladxSwitcher
-PackageVersion: 1.0.5
+PackageVersion: 1.0.23
 PackageLocale: en-US
 Publisher: 7jrb
 PublisherUrl: https://github.com/7jrb
@@ -25,6 +25,6 @@ Tags:
 - claude-code
 - multi-account
 - productivity
-ReleaseNotesUrl: https://github.com/7jrb/cladx-switcher/releases/tag/v1.0.5
+ReleaseNotesUrl: https://github.com/7jrb/cladx-switcher/releases/tag/v1.0.23
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
