@@ -1,7 +1,7 @@
 # Packaging
 
-Templates for the two Windows package managers developers use most. Nothing here is published
-automatically: fill the placeholders after the first GitHub release.
+Files for the two Windows package managers developers use most. Nothing here is published
+automatically.
 
 Build the release files first:
 
@@ -14,23 +14,18 @@ It writes `dist\CladxSwitcher\` (`CladxSwitcher.exe` + `cladx.exe`) and
 `dist\CladxSwitcher-<version>-win64.zip`, and prints the zip's SHA-256. The build never includes
 the local `data\` folder. The PyInstaller spec is `packaging\cladx_switcher_spec.py`.
 
-| Placeholder | Value |
-|---|---|
-| `7jrb/cladx-switcher` | the published repository, e.g. `you/CladxSwitcher` |
-| `SHA256_OF_THE_ZIP` | `Get-FileHash .\v1.0.0.zip -Algorithm SHA256` |
-| `SHA256_OF_THE_INSTALLER` | same, for the setup `.exe` attached to the release |
+After publishing a release, run `python tools\update_packaging.py`. It takes the version from
+`app/updates.py` and the SHA-256 sums from the release's own `SHA256SUMS.txt`, and rewrites the lines
+that change in both folders below.
 
-**Scoop** (`scoop/cladx-switcher.json`): host it in your own bucket repository, then
-`scoop bucket add cladx https://github.com/7jrb/scoop-bucket` and `scoop install cladx-switcher`.
-It installs the `cladx` command and a Start Menu shortcut.
+**Scoop** (`scoop/cladx-switcher.json`): installs the built app from the release zip, with the `cladx`
+command and a Start Menu shortcut. The accounts and settings sit in Scoop's `persist` folder, so an
+update keeps them. To offer it, copy the file to a bucket repository of your own. To try it from here:
+`scoop install packaging\scoop\cladx-switcher.json`.
 
 **winget** (`winget/7jrb.CladxSwitcher*.yaml`, package `7jrb.CladxSwitcher`): the three manifest
-files of the last version sent to `microsoft/winget-pkgs` (PR #499271). After publishing a new release,
-run `python tools\update_packaging.py`: it takes the version from `app/updates.py`, the Setup's SHA-256
-from the release's own `SHA256SUMS.txt`, and rewrites the lines that change. Then check it with
-`winget validate --manifest packaging\winget` and add the files under
+files of the last version sent to `microsoft/winget-pkgs` (PR #499271). For a new release, check them
+with `winget validate --manifest packaging\winget` and add the files under
 `manifests/7/7jrb/CladxSwitcher/<version>/` in a pull request.
 The Setup installs silently with `--silent` and into a chosen folder with `--dir "<path>"`.
 People who install through winget usually get no SmartScreen prompt.
-
-Also set `UPDATE_REPO` in `updates.py` to the same `7jrb/cladx-switcher` so the app can tell users about new releases.

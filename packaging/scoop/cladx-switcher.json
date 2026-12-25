@@ -1,19 +1,31 @@
 {
-    "version": "1.0.0",
+    "version": "1.0.23",
     "description": "Run several Claude Desktop accounts side by side and move Code sessions between them.",
     "homepage": "https://github.com/7jrb/cladx-switcher",
     "license": "GPL-3.0-only",
-    "notes": "Unofficial tool, not affiliated with Anthropic.",
-    "depends": "python",
-    "url": "https://github.com/7jrb/cladx-switcher/archive/refs/tags/v1.0.0.zip",
-    "hash": "SHA256_OF_THE_ZIP",
-    "extract_dir": "REPO-1.0.0",
-    "post_install": "python -m pip install --user --quiet PySide6",
-    "bin": "cladx.cmd",
-    "shortcuts": [["start_studio.bat", "Cladx Switcher"]],
+    "notes": [
+        "Unofficial tool, not affiliated with Anthropic.",
+        "Update with: scoop update cladx-switcher. Your accounts and settings are kept."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/7jrb/cladx-switcher/releases/download/v1.0.23/CladxSwitcher-1.0.23-win64.zip",
+            "hash": "9887e50519b9e9ca26c6688c4d9d300331cb2f052e0563d4c3132c547cc1b8b9"
+        }
+    },
+    "extract_dir": "CladxSwitcher",
+    "bin": "cladx.exe",
+    "shortcuts": [["CladxSwitcher.exe", "Cladx Switcher"]],
+    "persist": ["data", "ClaudeProfiles", "CodexProfiles"],
     "checkver": "github",
     "autoupdate": {
-        "url": "https://github.com/7jrb/cladx-switcher/archive/refs/tags/v$version.zip",
-        "extract_dir": "REPO-$version"
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/7jrb/cladx-switcher/releases/download/v$version/CladxSwitcher-$version-win64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
     }
 }
