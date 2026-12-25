@@ -32,7 +32,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/motion.gif" alt="The Cladx Switcher dashboard: account cards with live 5-hour and weekly usage rings" width="820">
+  <a href="https://7jrb.github.io/cladx-switcher/#film"><img src="docs/images/film/teaser.webp" alt="Watch the 56-second film of Cladx Switcher" width="820"></a><br>
+  <a href="https://7jrb.github.io/cladx-switcher/#film"><b>Watch the film</b></a> (56 seconds, with sound)
 </p>
 
 **Cladx Switcher is a free, open-source Windows app for people who use more than one Claude account.**
@@ -44,22 +45,24 @@ Your current sign-in stays the **Main** account and is never touched.
 **Who it is for:** anyone with several Claude Pro, Max or Team accounts (work and personal, or one
 per client), and Claude Code users who keep running into "usage limit reached" mid-task.
 
+<p align="center"><img src="docs/images/film/accounts.webp" width="760" alt="Six accounts open at once, each in its own window with its 5-hour and weekly bars"></p>
+
 ## Features
 
 <h3><img src="docs/images/sections/section-glance.svg" width="100%" alt="01 · See every Claude account's 5-hour and weekly usage limits at a glance"></h3>
 
 <p align="center">Live 5-hour and weekly rings for every account, and the one with the most room is always named.</p>
-<p align="center"><img src="docs/images/hero.jpg" width="760" alt="Dashboard with six accounts"></p>
+<p align="center"><img src="docs/images/film/limits.webp" width="760" alt="The dashboard fills with every account's usage, and the best account lights up"></p>
 
 <h3><img src="docs/images/sections/section-relay.svg" width="100%" alt="02 · Move a Claude Code session to another account"></h3>
 
 <p align="center">Continue a Claude Code session in another account, as the same conversation with nothing copied or as a compact summary (about 95% fewer tokens). That account's window opens on it by itself, with no restart. The old session stays, or is archived so you never carry on in the wrong place.</p>
-<p align="center"><img src="docs/images/relay.jpg" width="760" alt="Moving a session from PRO to ULTRA"></p>
+<p align="center"><img src="docs/images/film/move.webp" width="760" alt="A session leaves the PRO account and continues in ULTRA"></p>
 
 <h3><img src="docs/images/sections/section-autopilot.svg" width="100%" alt="03 · Autopilot: continue automatically when a usage limit is reached"></h3>
 
 <p align="center">A session stops on a limit? It moves to the best account: ask first, automatic, or off.</p>
-<p align="center"><img src="docs/images/autopilot.jpg" width="760" alt="Autopilot card: PRO hit its limit"></p>
+<p align="center"><img src="docs/images/film/autopilot.webp" width="760" alt="The autopilot card counts down, then the session moves to ULTRA by itself"></p>
 
 <h3><img src="docs/images/sections/section-forecast.svg" width="100%" alt="04 · Usage history, reset times and weekly forecast"></h3>
 
@@ -69,7 +72,7 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <h3><img src="docs/images/sections/section-search.svg" width="100%" alt="05 · Search conversations across every Claude account"></h3>
 
 <p align="center">Find any conversation by a word in it, across all accounts, then open or move it.</p>
-<p align="center"><img src="docs/images/search.jpg" width="760" alt="Searching conversations across accounts"></p>
+<p align="center"><img src="docs/images/film/search.webp" width="760" alt="Searching a word across every account"></p>
 
 <h3><img src="docs/images/sections/section-modes.svg" width="100%" alt="06 · Work modes and project-to-account binding"></h3>
 
@@ -84,12 +87,12 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <h3><img src="docs/images/sections/section-floating.svg" width="100%" alt="08 · Floating bar, tray icon and global hotkeys"></h3>
 
 <p align="center">An always-on-top bar, a tray ring for the best account, and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> to jump to any account.</p>
-<p align="center"><img src="docs/images/floating-bar.jpg" width="760" alt="Floating bar"></p>
+<p align="center"><img src="docs/images/film/hotkeys.webp" width="760" alt="Ctrl, Alt and a number jump to that account on the floating bar"></p>
 
 <h3><img src="docs/images/sections/section-tokens.svg" width="100%" alt="09 · Token usage per account: today, 7 days, 30 days, all time"></h3>
 
 <p align="center">Tokens per account and in total, for today, 7 days, 30 days or all time, with what the same tokens would cost at API prices. Counted on your PC only.</p>
-<p align="center"><img src="docs/images/tokens.jpg" width="760" alt="Token usage across all accounts"></p>
+<p align="center"><img src="docs/images/film/tokens.webp" width="760" alt="Token usage per account for the last 7 days"></p>
 
 <h3><img src="docs/images/sections/section-warmup.svg" width="100%" alt="10 · Warm-up: start the 5-hour window before you wake up"></h3>
 
@@ -99,6 +102,7 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <h3><img src="docs/images/sections/section-chatgpt.svg" width="100%" alt="11 · ChatGPT accounts, each in its own window"></h3>
 
 <p align="center">Add ChatGPT accounts and each one opens in its own ChatGPT window, all at once, with its 5-hour and weekly limits. Copy chats and projects from one account to another, and undo the last move. Your own ChatGPT is only read. Needs the ChatGPT app for Windows.</p>
+<p align="center"><img src="docs/images/film/chatgpt.webp" width="760" alt="The ChatGPT accounts window, with one window for each account behind it"></p>
 
 **New in 1.0.24:** Skydive, ChatGPT's voice and computer control, now starts in every ChatGPT account opened from Cladx, not only in your own. The move button on a Claude window takes the session on screen, not another one still working behind it.
 

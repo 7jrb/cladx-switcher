@@ -275,6 +275,7 @@ def main():
         s = {**en, **s, "_head": {**en["_head"], **s.get("_head", {})}}
         page_body = re.sub(r"\{\{(\w+)\}\}", lambda m: fill(s[m.group(1)], code, version, date), template)
         page_body = (page_body.replace('src="images/', 'src="../images/').replace('src="img/', 'src="../img/')
+                     .replace('src="video/', 'src="../video/').replace('poster="video/', 'poster="../video/')
                      .replace('href="llms', 'href="../llms'))
         word = s["_head"]["language_menu"]
         page_body = patch_page(page_body, code, folder, word)

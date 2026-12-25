@@ -55,6 +55,8 @@ It is an independent project, not affiliated with Anthropic or OpenAI. Everythin
 
   [العربية](https://github.com/7jrb/cladx-switcher/blob/main/README.ar.md)
 
+  [**Watch the film**](https://7jrb.github.io/cladx-switcher/#film) (56 seconds, with sound)
+
 **Cladx Switcher is a free, open-source Windows app for people who use more than one Claude account.**
 Claude Desktop runs one account at a time. Cladx Switcher gives each of your accounts its own
 isolated window, all open together, and shows how much of every 5-hour and weekly usage limit is left.

@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLayout,
     QLineEdit,
     QMainWindow,
     QMenu,
@@ -1550,12 +1551,78 @@ def _format_quota_chip(snap: studio_core.AccountSnapshot) -> tuple[str, str, str
 
 
 # --- Floating Always-On-Top Mini Switcher --------------------------------- #
+class _AccountPill(QPushButton):
+    """One account on the floating bar: icon and name, and at the far end what it has used. Name and usage
+    are drawn apart: in one text an Arabic name takes the figures after it along, and "61% 7d" comes out
+    scrambled."""
+
+    INK = "#F4ECE1"
+    GAP = 8                      # between name and usage
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.key = self.name = self.chip = self.usage = ""
+        self.setIconSize(QSize(18, 18))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def fill(self, snap: studio_core.AccountSnapshot) -> None:
+        self.key, self.name = snap.key, studio_core.short_account_label(snap)
+        self.chip, _, _ = _format_quota_chip(snap)
+        self.setIcon(_account_icon(snap, 18))
+        self.setAccessibleName(f"{self.name} {self.chip}".strip())
+        about = "\n".join(line for line in (snap.account_label, quota_left_text(snap)) if line)
+        self.setToolTip(tr('{0}\n{1}\nاضغط للتبديل إلى هذه النافذة', snap.display_name, about).replace("\n\n", "\n"))
+        worst, _, _ = studio_core.account_bottleneck(snap)
+        border = "rgba(244,78,56,0.70)" if worst >= 95 else "rgba(255,242,224,0.14)"
+        style = (                                    # "left" is the side of the icon, in Arabic too
+            f"QPushButton {{ border-image:none; min-width:0; background-color:rgba(255,255,255,0.05);"
+            f" border:1px solid {border}; color:{self.INK}; border-radius:14px; padding:5px 12px 5px 8px;"
+            f" text-align:left; font-size:12px; font-weight:700; }}"
+            f"QPushButton:hover {{ background-color:rgba(233,120,81,0.16); border-color:rgba(233,120,81,0.55); }}"
+        )
+        if style != self.styleSheet():
+            self.setStyleSheet(style)
+
+    def show_name(self, on: bool) -> None:
+        """Name and usage, or the percentage alone ("–" before the first reading)."""
+        self.setText(self.name.replace("&", "&&") if on else "")
+        usage = self.chip if on else self.chip.split(" ")[0] or "–"
+        if usage != self.usage:
+            self.usage = usage
+            self.updateGeometry()
+            self.update()
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        hint = super().sizeHint()
+        if self.usage:
+            hint += QSize(self.fontMetrics().horizontalAdvance(self.usage) + (self.GAP if self.text() else 0), 0)
+        return hint
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)                    # the pill, the icon and the name
+        p = QPainter(self)
+        p.setPen(QColor(self.INK))
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        end = Qt.AlignmentFlag.AlignLeft if rtl else Qt.AlignmentFlag.AlignRight
+        flags = int(Qt.TextFlag.TextForceLeftToRight) | int(Qt.AlignmentFlag.AlignVCenter) | int(end)
+        p.drawText(self.rect().adjusted(13, 0, -13, 0), flags, self.usage)     # 13: the style's padding and border
+        p.end()
+
+
 class FloatingSwitcher(QWidget):
-    """Compact always-on-top pill bar for 1-click switching between open/saved accounts."""
+    """Compact always-on-top pill bar for 1-click switching between open/saved accounts.
+
+    The window is always as big as its content, and the content takes the first form its screen has
+    room for (`_fit`), so no account is ever cut or left out."""
 
     switch_requested = Signal(str)
     refresh_requested = Signal()
     show_studio_requested = Signal()
+
+    # (names, lines, the studio button's label), widest first. The names go last: accounts share colours, so
+    # an icon does not always say whose it is. A second line adds only 20 px to the height.
+    FORMS = ((True, 1, True), (True, 2, True), (True, 2, False))
+    RADIUS = 30                  # half of one line's height; with more lines the corners stay as they are
 
     def __init__(self):
         super().__init__()
@@ -1566,8 +1633,10 @@ class FloatingSwitcher(QWidget):
         )
         self.setLayoutDirection(i18n.qt_direction())
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)    # glass pill, painted below
+        self.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips, True)       # it is used while another app is active
         self._drag_pos: QPoint | None = None
         self._placed = False
+        self.form = self.FORMS[0]
         self._fade_anim = QPropertyAnimation(self, b"windowOpacity", self)
         self._fade_anim.setDuration(160)
         self._fade_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -1576,31 +1645,112 @@ class FloatingSwitcher(QWidget):
         m = glass.MENU_SHADOW
         self._layout.setContentsMargins(m + 12, m + 7, m + 12, m + 7)
         self._layout.setSpacing(6)
+        # not adjustSize(): that one stops at two thirds of the screen
+        self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+
+        self._mark = QLabel()
+        self._mark.setPixmap(studio_widgets.load_asset_pixmap("studio_emblem.png", 18)
+                             or svg_icons.svg_pixmap("layers", "#D97757", 15))
+        self._mark.setFixedSize(20, 20)
+        self._layout.addWidget(self._mark)
+        self._pills: list[_AccountPill] = []
+        self._grid = QGridLayout()
+        self._grid.setSpacing(6)
+        self._layout.addLayout(self._grid)
+        self._refresh_btn = QPushButton()
+        self._refresh_btn.setIcon(svg_icons.svg_icon("refresh", "#B5AA9C", 14))
+        self._refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._refresh_btn.setStyleSheet("min-width:0; padding:0 2px;")
+        self._refresh_btn.clicked.connect(self.refresh_requested.emit)
+        self._layout.addWidget(self._refresh_btn)
+        self._studio_btn = QPushButton()
+        self._studio_btn.setIcon(svg_icons.svg_icon("sliders", "#E9DFD2", 13))
+        self._studio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._studio_btn.setStyleSheet("min-width:0; padding:0 4px; font-size:11.5px;")
+        self._studio_btn.clicked.connect(self.show_studio_requested.emit)
+        self._layout.addWidget(self._studio_btn)
+
+        # another scaling or resolution, a monitor gone: fit again, once Windows is done with its steps
+        self._settle = QTimer(self)
+        self._settle.setSingleShot(True)
+        self._settle.setInterval(400)
+        self._settle.timeout.connect(self._fit)
+        for screen in QApplication.screens():
+            self._watch(screen)
+        QApplication.instance().screenAdded.connect(self._watch)
+        QApplication.instance().screenRemoved.connect(self._screens_changed)
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
         m = glass.MENU_SHADOW
         card = QRectF(self.rect()).adjusted(m, m, -m, -m)
-        glass.paint_glass(p, card, card.height() / 2, shadow=m)
+        glass.paint_glass(p, card, min(card.height() / 2, self.RADIUS), shadow=m)
         p.end()
 
     def place_smartly(self) -> None:
         saved = studio_core.get_studio_pref("floating_pos")
-        if isinstance(saved, list) and len(saved) == 2 and all(isinstance(v, int) for v in saved):
-            # A saved spot on a monitor that is no longer attached would open the bar off-screen.
-            if QApplication.screenAt(QPoint(saved[0] + 20, saved[1] + 20)) is not None:
-                self.move(saved[0], saved[1])
-                self._placed = True
-                return
-        if self._placed:
-            return
         screen = QApplication.primaryScreen()
-        if screen:
+        # A saved spot on a monitor that is no longer attached would open the bar off-screen.
+        if (isinstance(saved, list) and len(saved) == 2 and all(isinstance(v, int) for v in saved)
+                and QApplication.screenAt(QPoint(saved[0] + 20, saved[1] + 20)) is not None):
+            self.move(saved[0], saved[1])
+        elif not self._placed and screen:
             geo = screen.availableGeometry()
-            x = geo.right() - max(self.width(), 380) - 24
-            y = geo.bottom() - max(self.height(), 48) - 24
-            self.move(max(geo.left() + 12, x), max(geo.top() + 12, y))
+            x = geo.right() - self.width() - 24
+            y = geo.bottom() - self.height() - 24
+            self.move(max(geo.center().x() - self.width() // 2, x), max(geo.top() + 12, y))
         self._placed = True
+        self._fit()                 # that spot may be on another screen, or too near an edge for today's accounts
+
+    # --- size and place --- #
+    def _area(self) -> QRect | None:
+        """The free part of the screen the bar is on; None while no monitor is attached."""
+        screen = QApplication.screenAt(self.geometry().center()) or self.screen() or QApplication.primaryScreen()
+        return screen.availableGeometry() if screen else None
+
+    def _arrange(self, names: bool, lines: int, label: bool) -> int:
+        """Lay the bar out in this form, without resizing the window yet; returns the width it takes."""
+        columns = max(1, -(-len(self._pills) // lines))
+        for i, pill in enumerate(self._pills):
+            pill.show_name(names)
+            self._grid.addWidget(pill, i // columns, i % columns)
+        self._studio_btn.setText(" " + tr('لوحة التحكم') if label else "")      # Qt leaves 2 px after an icon
+        self._studio_btn.setToolTip("" if label else tr('لوحة التحكم'))
+        self._layout.invalidate()                    # moving a pill inside the grid alone does not reach the bar's layout
+        return self._layout.totalSizeHint().width()
+
+    def _fit(self) -> None:
+        """Take the first form that is not wider than the screen, and stay on it: the accounts with their names
+        on one line, else on two, else icons and percentages on two lines or more (the tooltips say the rest)."""
+        area = self._area()
+        if area is None:
+            return
+        forms = [*self.FORMS, *((False, lines, False) for lines in range(2, max(2, len(self._pills)) + 1))]
+        # Back to a wider form only with room to spare: a "9%" that turns "10%" must not flip it to and fro.
+        now = forms.index(self.form) if self.form in forms else 0
+        for i, form in enumerate(forms):
+            if self._arrange(*form) + (40 if i < now else 0) <= area.width():
+                break
+        self.form = form
+        was = self.geometry()
+        self._layout.activate()
+        if self._drag_pos is not None:
+            return
+        # Grow away from the nearest edges, so a bar at the right or at the bottom stays there. Only the
+        # shadow may reach past the screen.
+        m, mid = glass.MENU_SHADOW, area.center()
+        x = was.x() if was.center().x() <= mid.x() else was.right() + 1 - self.width()
+        y = was.y() if was.center().y() <= mid.y() else was.bottom() + 1 - self.height()
+        self.move(max(area.left() - m, min(x, area.right() + 1 + m - self.width())),
+                  max(area.top() - m, min(y, area.bottom() + 1 + m - self.height())))
+
+    def _watch(self, screen) -> None:
+        screen.availableGeometryChanged.connect(self._screens_changed)
+        self._screens_changed()
+
+    def _screens_changed(self) -> None:
+        if self.isVisible():
+            self._settle.start()
 
     def show_smooth(self) -> None:
         self.place_smartly()
@@ -1630,57 +1780,31 @@ class FloatingSwitcher(QWidget):
             self.setWindowOpacity(1.0)
 
     def update_accounts(self, snapshots: list[studio_core.AccountSnapshot]) -> None:
-        while self._layout.count():
-            item = self._layout.takeAt(0)
-            w = item.widget()
-            if w:
-                w.deleteLater()
+        """Show these accounts. The pills themselves stay: a refresh only changes what they say, so it
+        never takes one away from under the pointer."""
+        self._layout.setEnabled(False)               # one new size at the end, not one for every pill
+        while len(self._pills) > len(snapshots):
+            gone = self._pills.pop()
+            gone.hide()
+            gone.deleteLater()
+        while len(self._pills) < len(snapshots):
+            self._pills.append(self._new_pill())
+        for pill, snap in zip(self._pills, snapshots):
+            pill.fill(snap)
+        self._mark.setToolTip(tr('اسحب لتغيير مكان الشريط'))
+        self._refresh_btn.setToolTip(tr('تحديث الاستهلاك'))
+        self._refresh_btn.setAccessibleName(tr('تحديث الاستهلاك'))
+        self._studio_btn.setAccessibleName(tr('لوحة التحكم'))
+        self._layout.setEnabled(True)
+        self._fit()
 
-        mark = QLabel()
-        mark_pix = studio_widgets.load_asset_pixmap("studio_emblem.png", 18) or svg_icons.svg_pixmap(
-            "layers", "#D97757", 15
-        )
-        mark.setPixmap(mark_pix)
-        mark.setFixedSize(20, 20)
-        mark.setToolTip(tr('اسحب لتغيير مكان الشريط'))
-        self._layout.addWidget(mark)
-
-        for snap in snapshots:
-            short_name = studio_core.short_account_label(snap)
-            chip, _, _ = _format_quota_chip(snap)
-            worst, _, _ = studio_core.account_bottleneck(snap)
-            text = f"{short_name}" + (f"  {chip}" if chip else "")
-            border = "rgba(244,78,56,0.70)" if worst >= 95 else "rgba(255,242,224,0.14)"
-            btn = QPushButton(text)
-            btn.setIcon(_account_icon(snap, 18))
-            btn.setIconSize(QSize(18, 18))
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setToolTip(tr('{0}\n{1}\nاضغط للتبديل إلى هذه النافذة', snap.display_name, snap.account_label or ''))
-            btn.setStyleSheet(
-                f"QPushButton {{ border-image:none; min-width:0; background-color:rgba(255,255,255,0.05);"
-                f" border:1px solid {border}; color:#F4ECE1; border-radius:14px; padding:5px 12px 5px 8px;"
-                f" font-size:12px; font-weight:700; }}"
-                f"QPushButton:hover {{ background-color:rgba(233,120,81,0.16); border-color:rgba(233,120,81,0.55); }}"
-            )
-            key = snap.key
-            btn.clicked.connect(lambda _=False, k=key: self.switch_requested.emit(k))
-            self._layout.addWidget(btn)
-
-        refresh_btn = QPushButton()
-        refresh_btn.setIcon(svg_icons.svg_icon("refresh", "#B5AA9C", 14))
-        refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        refresh_btn.setToolTip(tr('تحديث الاستهلاك'))
-        refresh_btn.setStyleSheet("min-width:0; padding:0 2px;")
-        refresh_btn.clicked.connect(self.refresh_requested.emit)
-        self._layout.addWidget(refresh_btn)
-
-        studio_btn = QPushButton(tr('لوحة التحكم'))
-        studio_btn.setIcon(svg_icons.svg_icon("sliders", "#E9DFD2", 13))
-        studio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        studio_btn.setStyleSheet("padding:0 4px; font-size:11.5px;")
-        studio_btn.clicked.connect(self.show_studio_requested.emit)
-        self._layout.addWidget(studio_btn)
-        self.adjustSize()
+    def _new_pill(self) -> _AccountPill:
+        pill = _AccountPill(self)
+        pill.clicked.connect(lambda: self.switch_requested.emit(pill.key))
+        # On a bar that is already on screen a new child stays hidden until later, and the layout counts
+        # no hidden one: measured then, the bar shrank to nothing at every refresh.
+        pill.show()
+        return pill
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -1694,9 +1818,10 @@ class FloatingSwitcher(QWidget):
 
     def mouseReleaseEvent(self, event) -> None:
         if self._drag_pos is not None:
+            self._drag_pos = None
+            self._fit()             # it may have been dropped over an edge, or on a screen with less room
             pos = self.pos()
             studio_core.set_studio_pref("floating_pos", [pos.x(), pos.y()])
-        self._drag_pos = None
 
 
 # --- Account Card Widget --------------------------------------------------- #

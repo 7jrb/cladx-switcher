@@ -234,6 +234,8 @@ html.lenis, html.lenis body { height: auto; }
 .frame { padding: 10px; border-radius: var(--r-card); border-color: rgba(233, 120, 81, 0.30);
   box-shadow: inset 0 1px 0 var(--lit), 0 0 50px -22px var(--ember-glow), 0 40px 80px -50px #000; }
 .frame img { border-radius: 14px; }
+.film .head { margin-inline: auto; text-align: center; }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; background: #000; }
 
 /* what it is: the answer, and six sealed windows */
 .what { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
@@ -397,3 +399,6 @@ svg.b { fill: currentColor; }
 .top nav a.social:hover { color: var(--ink); }
 .top nav a.social .stars { font: 600 0.9rem/1 var(--small); color: var(--body); font-variant-numeric: tabular-nums; }
 @media (max-width: 820px) { .top nav > a.social { display: inline-flex; padding: 0 9px; } }
+
+/* a phone: the globe alone says "language", so the bar stays inside the screen */
+@media (max-width: 480px) { .langs summary > span { display: none; } }

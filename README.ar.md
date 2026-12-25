@@ -17,6 +17,11 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="https://7jrb.github.io/cladx-switcher/ar/">الموقع</a></p>
 
+<p align="center">
+  <a href="https://7jrb.github.io/cladx-switcher/ar/#film"><img src="docs/images/film/teaser.webp" alt="شاهد فيلم Cladx Switcher في 56 ثانية" width="820"></a><br>
+  <a href="https://7jrb.github.io/cladx-switcher/ar/#film"><b>شاهد الفيلم</b></a> (56 ثانية، بالصوت)
+</p>
+
 **Cladx Switcher برنامج مجاني ومفتوح المصدر لويندوز، لكل من يستخدم أكثر من حساب Claude.**
 تطبيق Claude Desktop يشغّل حساباً واحداً فقط في كل مرة. Cladx Switcher يعطي كل حساب نافذة مستقلة،
 وكلها مفتوحة معاً، ويعرض المتبقي من حد الـ 5 ساعات والحد الأسبوعي لكل حساب.
@@ -45,7 +50,7 @@
 - **في 1.0.21:** واجهة أبسط، وزر **انقل الجلسات المتوقفة** ينقل الجلسات التي أوقفها حساب انتهى حدّه إلى حسابات فيها مساحة.
 - **التسخين المسبق:** في وقت تختاره، يرسل كل حساب رسالة صغيرة، فتكون نافذة الـ 5 ساعات بدأت قبل أن تبدأ أنت. مطفأ افتراضياً.
 
-<p align="center"><img src="docs/images/hero.jpg" width="760" alt="لوحة Cladx Switcher مع ستة حسابات Claude"></p>
+<p align="center"><img src="docs/images/film/limits.webp" width="760" alt="لوحة Cladx Switcher مع استهلاك كل حساب والحساب الأنسب الآن"></p>
 
 وأيضاً: مكتبة جلسات مشتركة اختيارية (كل جلسة Claude Code في كل الحسابات) · مزامنة الإعدادات بين الحسابات · تنبيهات قرب الحد وتسجيل الدخول · لون لكل حساب في شريط المهام ·
 10 لغات منها العربية (من اليمين لليسار).

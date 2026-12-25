@@ -54,6 +54,12 @@ def sample(n: int):
         dict(key="Team", display_name="Team", is_main=False, color_hex="#E4E4E7", running=False,
              signed_in=True, usage_error="401", login_issue="Session expired"),
     ]
+    themes = [colour for _, colour in c.taskbar_tagger.THEMES]
+    for i, name in enumerate(("Studio", "Client", "Research", "Design", "Backup", "Support", "Sales", "Docs", "Ops", "Beta",
+                              "Video", "Music", "Travel", "Garden", "Archive", "Writing", "Finance", "School", "Radio")):
+        base.append(dict(key=name, display_name=name, is_main=False, color_hex=themes[(i + 6) % len(themes)], running=i % 3 != 1,
+                         window_count=1, signed_in=True, account_label=f"{name.lower()}@example.com", usage_fetched=True, plan="Pro",
+                         rows=[("5h", float(i * 37 % 101), _in(1 + i % 4)), ("7d", float(i * 23 % 97), _in(20 + 7 * i))]))
     return [c.AccountSnapshot(profile_dir=None, userdata_dir=None, **d) for d in base[:n]]
 
 

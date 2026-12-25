@@ -3,7 +3,7 @@
     python tools/design/capture_dialogs.py OUT_DIR [--en]
 
 Sample data only: no real profile, session or token is read. Used to check that every surface
-shares the main window's look.
+shares the main window's look. With QT_SCALE_FACTOR=2 set it stands for a screen at 200 %.
 """
 from __future__ import annotations
 
@@ -135,10 +135,11 @@ def main() -> None:
     dlg.setComboBoxItems([label for label, _ in studio_ui.theme_choices()])
     grab(dlg, "inputdialog")
 
-    floating = studio_ui.FloatingSwitcher()
-    if hasattr(floating, "update_accounts"):
-        floating.update_accounts(snaps)
-    grab(floating, "floating")
+    with mock.patch.object(studio_core, "load_studio_meta", return_value={}):      # no short name of a real account
+        for n in (5, 12, 17, 24):                  # one line and two on 1920 px; at 200 % also without the names
+            floating = studio_ui.FloatingSwitcher()
+            floating.update_accounts(sample(n))
+            grab(floating, "floating" if n == 5 else f"floating_{n}")
 
     with mock.patch.object(studio_core, "list_account_snapshots", side_effect=lambda **_: snaps), \
          mock.patch.object(studio_core, "get_studio_pref", side_effect=lambda name, default=None: default), \

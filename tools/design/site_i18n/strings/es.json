@@ -23,6 +23,8 @@
   "chip_open": "Todas las cuentas abiertas a la vez",
   "chip_limits": "Límites de 5 horas y semanal",
   "chip_relay": "Mover sesiones",
+  "film_h": "Míralo en 56 segundos",
+  "film_aria": "Un vídeo corto de Cladx Switcher: las cuentas, sus límites y una sesión que pasa a otra cuenta",
   "what_h": "¿Qué es Cladx Switcher?",
   "what_p1": "<strong>Cladx Switcher es una app gratuita y de código abierto para Windows, pensada para quien usa más de una cuenta de Claude.</strong> Claude Desktop solo abre una cuenta a la vez. Cladx Switcher da a cada una de tus cuentas su propia ventana aislada, todas abiertas juntas, y muestra cuánto queda de cada límite de uso de 5 horas y semanal. Cuando una cuenta llega a su límite, tu sesión de Claude Code continúa en otra. Tu sesión actual sigue siendo la cuenta <strong>Main</strong> y nunca se toca.",
   "what_p2": "Es para cualquiera con varias cuentas de Claude Pro, Max o Team (trabajo y personal, o una por cliente), y para quienes usan Claude Code y se topan una y otra vez con «usage limit reached» a mitad de una tarea.",

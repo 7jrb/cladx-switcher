@@ -23,6 +23,8 @@
   "chip_open": "모든 계정을 동시에",
   "chip_limits": "5시간 한도와 주간 한도",
   "chip_relay": "세션 이동",
+  "film_h": "56초 만에 보기",
+  "film_aria": "Cladx Switcher 소개 영상: 계정, 계정별 한도, 다른 계정으로 옮겨지는 세션",
   "what_h": "Cladx Switcher란?",
   "what_p1": "<strong>Cladx Switcher는 Claude 계정을 두 개 이상 쓰는 사람을 위한 무료 오픈 소스 Windows 앱입니다.</strong> Claude Desktop은 한 번에 한 계정만 실행합니다. Cladx Switcher는 계정마다 격리된 창을 따로 주고 모두 함께 열어 두며, 5시간 한도와 주간 사용 한도가 각각 얼마나 남았는지 보여 줍니다. 한 계정이 한도에 도달하면 Claude Code 세션은 다른 계정에서 이어집니다. 지금 로그인된 계정은 <strong>Main</strong> 계정으로 남고 절대 건드리지 않습니다.",
   "what_p2": "Claude Pro, Max, Team 계정을 여러 개 가진 사람(업무용과 개인용, 또는 고객별 계정)과, 작업 도중 “usage limit reached”에 자꾸 막히는 Claude Code 사용자를 위한 앱입니다.",
