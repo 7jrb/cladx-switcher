@@ -1,0 +1,40 @@
+name: Something does not work
+description: A crash, a wrong number, a move that did not land, a window that does not open
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This issue is public. Please leave out e-mail addresses and tokens, also in screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: Cladx Switcher version
+      placeholder: 1.0.23
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options: [Windows 11, Windows 10]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is it installed?
+      options: [Setup, Zip, From source]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Error text or screenshot
+      description: The text of the error box is the most useful part.
