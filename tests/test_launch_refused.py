@@ -72,6 +72,15 @@ class LaunchRefusedTests(unittest.TestCase):
             engine.spawn_app(["C:/old/claude.exe", "--user-data-dir=D:/q"], None, engine.CLAUDE)
         self.assertEqual(calls, [str(alias)])                              # the session goes straight to it
 
+    def test_an_app_that_needs_its_package_starts_by_the_alias_first(self):
+        alias, calls = Path("C:/Users/u/AppData/Local/Microsoft/WindowsApps/chatgpt-desktop.exe"), []
+        with mock.patch.object(engine.detached, "spawn", side_effect=lambda args, env=None: calls.append(args)), \
+                mock.patch.object(engine, "execution_alias", return_value=alias) as found:
+            engine.spawn_app(["C:/x/ChatGPT.exe", "--user-data-dir=D:/p"], {}, engine.CODEX, as_package=True)
+            found.return_value = None                  # its alias is off in Windows' settings: by its path
+            engine.spawn_app(["C:/x/ChatGPT.exe"], {}, engine.CODEX, as_package=True)
+        self.assertEqual(calls, [[str(alias), "--user-data-dir=D:/p"], ["C:/x/ChatGPT.exe"]])
+
     def test_other_errors_are_not_hidden(self):
         with mock.patch.object(engine.detached, "spawn", side_effect=FileNotFoundError(2, "gone")):
             with self.assertRaises(FileNotFoundError):

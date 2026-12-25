@@ -112,6 +112,7 @@ class CodeSessionEntry:
     raw_tokens: int = 0
     raw_bytes: int = 0
     is_compact: bool = False
+    focused_at: float = 0.0          # when Claude Desktop last showed it to its owner (ms), 0 = never
 
 
 # --- Metadata -------------------------------------------------------------- #
@@ -2658,6 +2659,7 @@ class _EntryFields(NamedTuple):
     activity: object                 # lastActivityAt, as the file has it
     compact: bool
     est_tokens: object
+    focused: float = 0.0             # lastFocusedAt (ms)
 
 
 # The entries are read on every look at the sessions (each account read, and the menus), and one is
@@ -2675,6 +2677,7 @@ def _read_entry_fields(path: Path) -> _EntryFields | None:
         return None
     if not isinstance(data, dict):
         return None
+    focused = data.get("lastFocusedAt")
     return _EntryFields(
         archived=data.get("isArchived") is True,
         cli=str(data.get("cliSessionId") or ""),
@@ -2682,7 +2685,8 @@ def _read_entry_fields(path: Path) -> _EntryFields | None:
         cwd=str(data.get("cwd") or data.get("projectPath") or ""),
         activity=data.get("lastActivityAt") or data.get("createdAt"),
         compact=bool(data.get("compactSourceCliId")),
-        est_tokens=data.get("distilledEstTokens"))
+        est_tokens=data.get("distilledEstTokens"),
+        focused=float(focused) if isinstance(focused, (int, float)) else 0.0)
 
 
 def _entry_fields_of(path: Path, keep: dict) -> _EntryFields | None:
@@ -2746,6 +2750,7 @@ def list_code_sessions(*, include_archived: bool = False, include_metrics: bool 
                         raw_tokens=raw_tokens,
                         raw_bytes=raw_bytes,
                         is_compact=is_compact,
+                        focused_at=fields.focused,
                     )
                 )
     _entry_fields = keep

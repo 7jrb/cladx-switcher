@@ -222,15 +222,17 @@ def latest_session(sessions):
 
 
 def window_sessions(sessions, runs: dict, source_key: str, run_key: str) -> list[tuple[object, bool]]:
-    """(session, answering now) for one account's Claude window, the one it most likely shows
-    first: answering right now, then open in that account, then the newest. `runs` is
+    """(session, answering now) for one account's Claude window, the one it shows first: Claude Desktop
+    stamps a session the moment its owner goes to it. The rest (all of them when none has a stamp):
+    answering right now, then open in that account, then the newest. `runs` is
     studio_core.running_sessions(); `run_key` the account's key there (MAIN_KEY for the main one)."""
     def where(sess) -> tuple[bool, bool]:
         mine = [r for r in runs.get(sess.cli_session_id, ()) if r.key == run_key]
         return any(r.busy for r in mine), bool(mine)
 
     own = [s for s in sessions if s.source_key == source_key]
-    ranked = sorted(own, key=lambda s: (*(not x for x in where(s)), -float(s.sort_ts or 0)))
+    front = max((s for s in own if s.focused_at), key=lambda s: s.focused_at, default=None)
+    ranked = sorted(own, key=lambda s: (s is not front, *(not x for x in where(s)), -float(s.sort_ts or 0)))
     return [(s, where(s)[0]) for s in ranked]
 
 

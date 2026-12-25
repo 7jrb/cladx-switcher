@@ -145,7 +145,8 @@ def execution_alias(app: "App | None" = None) -> Path | None:
 _via_alias: set[str] = set()          # apps whose exe Windows refused this session: start them by alias
 
 
-def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | None" = None) -> None:
+def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | None" = None, *,
+              as_package: bool = False) -> None:
     """Start the desktop app (through detached.spawn: a program of its own).
 
     If Windows refuses its exe ([WinError 5]):
@@ -154,13 +155,14 @@ def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | No
          app with arguments. Claude 19 can refuse to be started by its file path, as Codex does. The
          instance it starts runs as the package (Task Manager groups those together), so the alias is
          only the fallback; once it was needed, the session goes straight to it;
-      3. if all are refused, AppLaunchDenied says what to do and crash.log keeps the details."""
+      3. if all are refused, AppLaunchDenied says what to do and crash.log keeps the details.
+    `as_package`: by the alias first, for an app with parts that only work with its package identity."""
     app = app or _current
     if app.key == "claude":
         claude_hold.check()             # being updated: a window of the old version would block it
     args = [str(a) for a in args]
     alias = execution_alias(app)
-    if app.key in _via_alias and alias is not None:
+    if (as_package or app.key in _via_alias) and alias is not None:
         try:
             detached.spawn([str(alias), *args[1:]], env)
             return

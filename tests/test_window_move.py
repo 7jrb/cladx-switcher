@@ -5,8 +5,10 @@ lists the other accounts with their 5-hour and weekly usage, and one click moves
 full (waiting for its answer if it is running)."""
 from __future__ import annotations
 
+import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,10 +31,10 @@ import window_badges  # noqa: E402
 APP = QApplication.instance() or QApplication([])
 
 
-def sess(cli, key="a", ts=1.0, title="Checkout"):
+def sess(cli, key="a", ts=1.0, title="Checkout", seen=0.0):
     return studio_core.CodeSessionEntry(source_key=key, source_name=key, account_uuid="", org_uuid="",
                                         filename="f", file_path=Path("f"), cli_session_id=cli, title=title,
-                                        cwd="C:/p", last_activity="", sort_ts=ts)
+                                        cwd="C:/p", last_activity="", sort_ts=ts, focused_at=seen)
 
 
 def snap(key, name, p5, p7, *, main=False):
@@ -49,6 +51,21 @@ class WhichSessionTest(unittest.TestCase):
         got = studio_features.window_sessions(sessions, runs, "a", "a")
         self.assertEqual([(s.cli_session_id, busy) for s, busy in got],
                          [("busy", True), ("open", False), ("new", False), ("old", False)])
+
+    def test_the_one_on_screen_comes_before_one_that_is_answering(self):
+        sessions = [sess("busy", ts=9, seen=100.0), sess("screen", ts=1, seen=200.0), sess("open", ts=5, seen=50.0),
+                    sess("elsewhere", key="b", seen=900.0)]
+        runs = {"open": [studio_core.SessionRun("a", False)], "busy": [studio_core.SessionRun("a", True)]}
+        got = studio_features.window_sessions(sessions, runs, "a", "a")
+        self.assertEqual([(s.cli_session_id, busy) for s, busy in got],
+                         [("screen", False), ("busy", True), ("open", False)])
+
+    def test_the_stamp_is_read_from_the_entry(self):
+        with tempfile.TemporaryDirectory() as d:
+            for stamp, seen in ((1798077643000, 1798077643000.0), (None, 0.0), ("soon", 0.0)):
+                path = Path(d) / "local_x.json"
+                path.write_text(json.dumps({"cliSessionId": "x", "lastFocusedAt": stamp}), "utf-8")
+                self.assertEqual(studio_core._read_entry_fields(path).focused, seen)
 
     def test_running_in_another_account_does_not_count(self):
         sessions = [sess("x", ts=1), sess("y", ts=2)]

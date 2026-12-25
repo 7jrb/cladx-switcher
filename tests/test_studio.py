@@ -997,6 +997,11 @@ class InheritedEnvTests(unittest.TestCase):
 
 class UsageBackoffTests(unittest.TestCase):
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory()         # an account listed here gets its number: never in the owner's settings
+        self.addCleanup(tmp.cleanup)
+        meta = mock.patch.object(studio_core, "STUDIO_META_FILE", Path(tmp.name) / "studio_meta.json")
+        meta.start()
+        self.addCleanup(meta.stop)
         studio_core._LAST_OAUTH_FETCH.clear()
         studio_core._OAUTH_BACKOFF.clear()
         studio_core._OAUTH_REFUSED.clear()

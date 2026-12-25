@@ -438,7 +438,9 @@ def open_account(key: str, *, thread_id: str = "") -> str:
         # account's open window is only brought forward (a chat link opens once it is closed)
         return "focused" if focus_account(key, pids) else "running"
     apply_default_mode(key)                         # the window is closed: its settings can be set
-    engine.spawn_app(launch_args(key, exe, thread_id), launch_env(key), APP)
+    # by the package's own name: started by its file path, ChatGPT has no package identity and cannot
+    # start Skydive (its voice and computer control); the folders above still keep the accounts apart
+    engine.spawn_app(launch_args(key, exe, thread_id), launch_env(key), APP, as_package=True)
     return "launched"
 
 
