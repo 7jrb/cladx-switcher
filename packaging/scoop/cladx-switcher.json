@@ -1,5 +1,5 @@
 {
-    "version": "1.0.24",
+    "version": "1.0.25",
     "description": "Run several Claude Desktop accounts side by side and move Code sessions between them.",
     "homepage": "https://github.com/7jrb/cladx-switcher",
     "license": "GPL-3.0-only",
@@ -9,8 +9,8 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/7jrb/cladx-switcher/releases/download/v1.0.24/CladxSwitcher-1.0.24-win64.zip",
-            "hash": "e19050b80b6f69f592993d900a9c80f14754accb26fb5dd0e749d84edd3484ee"
+            "url": "https://github.com/7jrb/cladx-switcher/releases/download/v1.0.25/CladxSwitcher-1.0.25-win64.zip",
+            "hash": "b9dd6b07e7e91ee7a7aff329798745feff852d7baeeb487a294d304feade20e1"
         }
     },
     "extract_dir": "CladxSwitcher",

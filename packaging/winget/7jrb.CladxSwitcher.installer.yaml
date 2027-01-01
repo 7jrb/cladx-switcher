@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: 7jrb.CladxSwitcher
-PackageVersion: 1.0.24
+PackageVersion: 1.0.25
 InstallerType: exe
 Scope: user
 InstallModes:
@@ -13,13 +13,13 @@ InstallerSwitches:
   SilentWithProgress: --silent
   InstallLocation: --dir "<INSTALLPATH>"
 UpgradeBehavior: install
-ReleaseDate: 2026-12-25
+ReleaseDate: 2027-01-01
 AppsAndFeaturesEntries:
 - DisplayName: Cladx Switcher
   Publisher: Tevad
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/7jrb/cladx-switcher/releases/download/v1.0.24/CladxSwitcher-Setup-1.0.24.exe
-  InstallerSha256: E0BD99D5D8672FA791659AFB88E23CF616AF0D55DDD68ACE736FF324DC6E45AF
+  InstallerUrl: https://github.com/7jrb/cladx-switcher/releases/download/v1.0.25/CladxSwitcher-Setup-1.0.25.exe
+  InstallerSha256: 9F27B13695AB634F828EB4F40440B75F4CC2337129E45EDDF819AB9E1A0C59F5
 ManifestType: installer
 ManifestVersion: 1.28.0
