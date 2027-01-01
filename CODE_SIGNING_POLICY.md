@@ -1,9 +1,14 @@
 # Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
-[SignPath Foundation](https://signpath.org/).
+> **Status: releases are not signed yet.** We applied to SignPath Foundation on 2026-12-07;
+> signing starts only if they accept the project. Until signing starts, Windows may show "Windows protected your PC" for a
+> downloaded Setup. Every release has a `SHA256SUMS.txt` to check your download against. The signing
+> rules below apply from the first signed release.
 
-## What is signed
+Once the application is accepted: free code signing provided by
+[SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+## What will be signed
 
 Only programs built from this repository's own source code, by its
 [release workflow](.github/workflows/release.yml) on GitHub Actions:
@@ -11,8 +16,8 @@ Only programs built from this repository's own source code, by its
 - `CladxSwitcher.exe` and `cladx.exe` inside `CladxSwitcher-<version>-win64.zip`
 - `CladxSwitcher-Setup-<version>.exe`
 
-Nothing is built or signed on a personal computer, and no third-party program is signed with this
-project's certificate. Libraries the app ships with (Python, Qt / PySide6) are included as their
+No release file is built or signed on a personal computer, and no third-party program will be signed
+with this project's certificate. Libraries the app ships with (Python, Qt / PySide6) are included as their
 upstream projects publish them.
 
 ## Team roles
@@ -22,8 +27,8 @@ upstream projects publish them.
 | Committers and reviewers | [7jrb](https://github.com/7jrb) |
 | Approvers | [7jrb](https://github.com/7jrb) |
 
-Every signing request is approved by hand before a release is signed. All members use multi-factor
-authentication for GitHub and SignPath.
+Every signing request will be approved by hand before a release is signed. All members use multi-factor
+authentication for GitHub, and will for SignPath.
 
 ## Privacy policy
 
@@ -64,5 +69,5 @@ kept unless you choose to remove it.
 
 ## Reporting a problem
 
-See [SECURITY.md](SECURITY.md). If you believe a file signed for this project breaks SignPath
+See [SECURITY.md](SECURITY.md). Once releases are signed: if you believe a file signed for this project breaks SignPath
 Foundation's [code of conduct](https://signpath.org/terms), please tell us and support@signpath.io.
