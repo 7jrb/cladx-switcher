@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.24-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
+  <a href="https://github.com/7jrb/cladx-switcher/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-v1.0.25-E97851?style=for-the-badge&logo=windows&logoColor=white&labelColor=1A1718" height="44"></a>
 </p>
 
 <p align="center">
@@ -104,7 +104,9 @@ per client), and Claude Code users who keep running into "usage limit reached" m
 <p align="center">Add ChatGPT accounts and each one opens in its own ChatGPT window, all at once, with its 5-hour and weekly limits. Copy chats and projects from one account to another, and undo the last move. Your own ChatGPT is only read. Needs the ChatGPT app for Windows.</p>
 <p align="center"><img src="docs/images/film/chatgpt.webp" width="760" alt="The ChatGPT accounts window, with one window for each account behind it"></p>
 
-**New in 1.0.24:** Skydive, ChatGPT's voice and computer control, now starts in every ChatGPT account opened from Cladx, not only in your own. The move button on a Claude window takes the session on screen, not another one still working behind it.
+**New in 1.0.25, worth installing:** no more accounts that will not open because Claude is stuck in the middle of its own update ("currently updating"). Windows finishes that update only once every Claude window is closed, so the app now offers to close them, waits, and opens the same accounts again. When Claude itself is damaged, the message says what to do instead of a Windows error code. The floating bar shows every account whole. From this version on, a release can be marked as required: an older app then asks you to update before you go on.
+
+**In 1.0.24:** Skydive, ChatGPT's voice and computer control, now starts in every ChatGPT account opened from Cladx, not only in your own. The move button on a Claude window takes the session on screen, not another one still working behind it.
 
 **In 1.0.23:** fixes only, worth installing. Account shortcuts and taskbar pins open their account again in the installed app. A session moved away and back no longer ends up archived in both accounts, and moves work for an account hidden in the tray. An account whose sign-in expired says so instead of showing old numbers. Moving a ChatGPT chat again never replaces work done in the other copy. Settings survive a damaged or locked file. The app no longer closes by itself when an account's menu is open during an update of the cards, no longer gains memory day after day, and problem reports leave out names however a path is written.
 
@@ -124,7 +126,7 @@ the taskbar · 10 languages, including Arabic (right-to-left) · motion that fol
 
 ## Install
 
-**Easiest:** download **`CladxSwitcher-Setup-1.0.24.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
+**Easiest:** download **`CladxSwitcher-Setup-1.0.25.exe`** from the [latest release](https://github.com/7jrb/cladx-switcher/releases/latest)
 and run it. It installs for you only (no admin rights), adds a Start-menu shortcut, and updates in place
 without touching your accounts. Windows may show "Windows protected your PC" for a new, unsigned app:
 choose **More info → Run anyway**. Uninstall any time from **Settings → Apps**.

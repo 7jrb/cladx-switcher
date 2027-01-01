@@ -52,6 +52,7 @@ EXIT_GRACE_S = 120.0            # Windows can register the package a while after
 LAST_STEPS_S = 20.0
 STUCK_S = 8 * 60.0              # past this the person is offered their accounts back
 GIVE_UP_S = 40 * 60.0
+FINISH_S = 3 * 60.0             # with every Claude closed, Windows finishes a waiting update in seconds
 _WINGET_NOTHING_NEWER = 0x8A15002B
 _ELEVATION_REQUIRED = 740
 _VERSION = re.compile(r"^[^:]+:\s*(\d+(?:\.\d+){1,3})\s*$")
@@ -159,14 +160,23 @@ def _remember(keys: list[str]) -> None:
     studio_core.set_studio_pref(REOPEN_PREF, {"keys": keys, "at": time.time()} if keys else None)
 
 
-def reopen(keys: list[str]) -> list[str]:
-    """Open these accounts again; the ones that would not open come back."""
+def reopen(keys: list[str], patience: float = 0.0) -> list[str]:
+    """Open these accounts again; the ones that would not open come back. For `patience` seconds in
+    all, one that Windows refuses is tried again: Claude is still being put in place."""
     failed = []
+    deadline = time.monotonic() + patience
     for key in keys:
         try:
             if key != studio_core.MAIN_KEY and not engine._profile_path(key).is_dir():
                 continue                              # deleted meanwhile
-            studio_core.focus_or_launch_account(key, minimize_others=False)
+            while True:
+                try:
+                    studio_core.focus_or_launch_account(key, minimize_others=False)
+                    break
+                except (engine.AppLaunchDenied, engine.AppNotFound, OSError):
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(POLL_S)
         except Exception:  # noqa: BLE001 - one account must not keep the others closed
             failed.append(key)
     _remember([])
@@ -293,6 +303,51 @@ class Update:
                 return "stuck", now
 
 
+class FinishUpdate(Update):
+    """An update Windows has already downloaded and cannot finish while a Claude of the old version runs
+    (engine._UPDATING): every account is closed, then `key` and the ones that were open are opened as
+    soon as Windows lets Claude start. Nothing is downloaded or installed here."""
+
+    def __init__(self, key: str, on_stage: Callable[[str, list], None] = lambda s, k: None):
+        super().__init__(lambda: None, on_stage)
+        self._key = key
+
+    def run(self) -> dict:
+        keys = None
+        while keys is None:                       # None: a session began to answer in between, wait again
+            if not self._wait_quiet():
+                return {"status": "cancelled", "version": "", "failed": []}
+            keys = self._close_all()
+        self._go("finishing")
+        keys = [self._key] + [k for k in keys if k != self._key]
+        failed = reopen(keys, patience=FINISH_S)
+        if self._key in failed:
+            _remember(keys)                       # a restart of the PC finishes it: they open again then
+            return {"status": "stuck", "version": "", "failed": []}
+        return {"status": "updated", "version": installed_version(), "failed": failed}
+
+    def _close_all(self) -> list[str] | None:
+        """Close every open account and say which they were; None (nothing closed) when one is busy."""
+        self._go("closing")                       # past calling off from here on
+        claude_hold.begin()
+        keys: list[str] = []
+        try:
+            if not claude_hold.wait_idle(MOVES_WAIT_S):
+                raise UpdateFailed(tr('ما زال نقل جلسات جارياً. جرّب التحديث بعد أن ينتهي.'))
+            keys = open_accounts()
+            if busy_accounts(keys):
+                return None
+            _remember(keys)
+            self._close(keys)
+        except Exception:
+            claude_hold.end()
+            reopen(keys)
+            raise
+        finally:
+            claude_hold.end()
+        return keys
+
+
 # --- in the main window ----------------------------------------------------------------------- #
 class ClaudeUpdater(QObject):
     """The "Update Claude" action of one window: asks, runs an Update, and drives the bar (`text`,
@@ -377,6 +432,27 @@ class ClaudeUpdater(QObject):
         elif clicked is main:
             QDesktopServices.openUrl(QUrl(claude_finder.DOWNLOAD_URL))
 
+    def offer_finish(self, key: str, error: str) -> None:
+        """`key` would not open because Claude's own update is waiting for its windows to close."""
+        import studio_ui
+
+        if self.active:
+            return
+        keys = open_accounts()
+        text = error
+        if keys:
+            text += "\n" + tr('تُغلق النوافذ المفتوحة ({0}) أثناء التحديث، ثم تُفتح من جديد. يبقى كل حساب مسجّلاً.',
+                              account_names(keys))
+        box = studio_ui.build_brand_box(self._win, "warning", tr('تعذر التشغيل'), text,
+                                        QMessageBox.StandardButton.Cancel)
+        box.button(QMessageBox.StandardButton.Cancel).setText(tr('إلغاء'))
+        finish = box.addButton(tr('أغلق Claude وأكمل التحديث'), QMessageBox.ButtonRole.AcceptRole)
+        finish.setObjectName("PrimaryBtn")
+        box.setDefaultButton(finish)
+        motion_fx.run_dialog(box)
+        if box.clickedButton() is finish:
+            self._begin(FinishUpdate(key, self._staged.emit))
+
     def _pick(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self._win, tr('اختر ملفاً'),
                                               str(Path(os.environ.get("USERPROFILE") or Path.home()) / "Downloads"),
@@ -386,9 +462,13 @@ class ClaudeUpdater(QObject):
 
     # --- running --- #
     def run(self, installer: Callable[[], object]) -> None:
+        if not self.active:
+            self._begin(Update(installer, self._staged.emit))
+
+    def _begin(self, update: Update) -> None:
         if self.active:
             return
-        self._update = update = Update(installer, self._staged.emit)
+        self._update = update
 
         def work() -> None:
             try:
@@ -415,6 +495,8 @@ class ClaudeUpdater(QObject):
         elif stage == "stuck":
             self._show(tr('طال التثبيت أكثر من المعتاد. انتظر، أو افتح حساباتك وأعد التحديث بعد إعادة تشغيل الجهاز.'),
                        tr('افتح حساباتي'))
+        elif stage == "finishing":
+            self._show(tr('ننتظر أن يكمل Windows تحديث Claude…'))
         elif stage == "reopening":
             self._show(tr('نفتح حساباتك من جديد…'))
 

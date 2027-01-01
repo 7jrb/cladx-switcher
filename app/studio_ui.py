@@ -339,6 +339,7 @@ def _account_icon(snap, size: int = 18) -> QIcon:
     return QIcon(pix)
 
 
+REQUIRED_RETRY_MS = 4000                # a required update waits for the window that is open to close
 UPDATE_POLL_MS = 3 * 3600 * 1000         # how often the tray app looks whether its daily check is due
 NOTICE_ON_SCREEN_SECONDS = 8            # a notification stays on screen this long (showMessage below)
 LIMIT_SNOOZE_SECONDS = 30 * 60          # after Cancel, the same session does not ask again for this long
@@ -724,7 +725,9 @@ class AddAccountDialog(motion_fx.FxDialog, QDialog):
             else:
                 fail(self, tr('خطأ'), str(engine.AppNotFound(engine.CLAUDE)))
         except Exception as exc:
-            fail(self, tr('خطأ'), str(exc))
+            half = getattr(self.parent(), "_claude_half_updated", None)
+            if half is None or not half(name, exc):
+                fail(self, tr('خطأ'), str(exc))
 
     def _on_send_callback(self) -> None:
         name = self._target_name()
@@ -3281,7 +3284,7 @@ class StudioWindow(QMainWindow):
 
         saved = self_update.Release.from_pref(studio_core.get_studio_pref("update_release", None))
         if saved is not None and updates.is_newer(saved.tag):
-            self._set_update(saved)
+            self._set_update(saved)                  # a required one asks once the window shows (showEvent)
             return
         if saved is not None:
             studio_core.set_studio_pref("update_release", None)
@@ -3293,7 +3296,46 @@ class StudioWindow(QMainWindow):
         studio_core.set_studio_pref("update_release", release.to_pref())
         self._set_update(release)
         how = tr('اضغط هنا للتحديث الآن.') if self_update.can_self_update() else tr('اضغط هنا لفتح صفحة التحميل.')
-        self._notify(tr('إصدار جديد: {0}', release.tag), how, ("update",), always=True)
+        title = tr('تحديث مطلوب: {0}', release.tag) if release.required else tr('إصدار جديد: {0}', release.tag)
+        self._notify(title, how, ("update",), always=True)
+        self._update_failed = ""
+        self._require_update()
+
+    def _require_update(self) -> None:
+        """A release that no longer lets this version go on (Release.required): update, or quit. Asked
+        only in a window that is on screen, never over another box, and not again in this run when the
+        update itself failed, so nobody is locked out of their accounts by a broken connection."""
+        import self_update
+        import updates
+
+        release = getattr(self, "_update_release", None)
+        if release is None or not release.required or not release.setup_url or not self_update.can_self_update() \
+                or self._update_busy is not None or getattr(self, "_update_failed", "") == release.tag \
+                or self._quitting or not self.isVisible():
+            return
+        if self.isMinimized() or getattr(self, "_locked", False) or QApplication.activeModalWidget() is not None \
+                or QApplication.activePopupWidget() is not None:
+            if not getattr(self, "_update_waits", False):
+                self._update_waits = True
+                QTimer.singleShot(REQUIRED_RETRY_MS, self._require_update_again)
+            return
+        box = build_brand_box(
+            self, "warning", tr('تحديث مطلوب: {0}', release.tag),
+            tr('نسختك ({0}) لم تعد مدعومة، ويلزم التحديث لتكمل استخدام البرنامج. تبقى حساباتك وإعداداتك ونوافذ Claude '
+               'المفتوحة كما هي.', updates.STUDIO_VERSION), QMessageBox.StandardButton.Cancel)
+        box.button(QMessageBox.StandardButton.Cancel).setText(tr('إغلاق البرنامج'))
+        now = box.addButton(tr('حدّث إلى {0}', release.version), QMessageBox.ButtonRole.AcceptRole)
+        now.setObjectName("PrimaryBtn")
+        box.setDefaultButton(now)
+        motion_fx.run_dialog(box)
+        if box.clickedButton() is now:
+            self.start_update()
+        else:
+            self._quit_app()
+
+    def _require_update_again(self) -> None:
+        self._update_waits = False
+        self._require_update()
 
     def _on_update_gone(self) -> None:
         if getattr(self, "_update_release", None) is None or getattr(self, "_update_busy", None) is not None:
@@ -3373,6 +3415,7 @@ class StudioWindow(QMainWindow):
         self._update_busy = None
         self._update_state_changed()
         release = getattr(self, "_update_release", None)
+        self._update_failed = release.tag if release is not None else ""
         choice = warn(self, tr('تعذّر التحديث'),
                       error + "\n\n" + tr('لم يتغيّر شيء. حاول مرة ثانية، أو نزّل الإصدار من صفحته.'),
                       buttons=QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -4157,6 +4200,7 @@ class StudioWindow(QMainWindow):
         if getattr(self, "_ask_reports_on_show", False):
             self._ask_reports_on_show = False
             QTimer.singleShot(1200, lambda: self._ask_reports([]))
+        QTimer.singleShot(1500, self._require_update)
         self._stamp_taskbar_identity()
         self._poll_timer.setInterval(_POLL_VISIBLE_MS)
         self._set_usage_pace(visible=True)
@@ -4792,7 +4836,16 @@ class StudioWindow(QMainWindow):
         except studio_core.claude_hold.ClaudeUpdating as exc:
             self._set_status(str(exc))
         except Exception as exc:
-            fail(self, tr('تعذر التشغيل'), str(exc))
+            if not self._claude_half_updated(key, exc):
+                fail(self, tr('تعذر التشغيل'), str(exc))
+
+    def _claude_half_updated(self, key: str, exc: Exception) -> bool:
+        """Claude's own update waits for its windows to close: offer to do that (claude_update)."""
+        updater = getattr(self, "claude_updater", None)
+        if updater is None or not getattr(exc, "updating", False):
+            return False
+        updater.offer_finish(key, str(exc))
+        return True
 
     def _claude_missing(self) -> None:
         """No Claude Desktop to open an account in: offer install / locate (claude_finder)."""

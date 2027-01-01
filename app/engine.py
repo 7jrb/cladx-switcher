@@ -108,19 +108,42 @@ class AppLaunchDenied(RuntimeError):
     updated itself while the studio ran (the old version's folder lingers, no longer runnable) or when
     it was installed for another Windows user. The message says what to do, not the bare error."""
 
-    def __init__(self, exe: Path):
+    def __init__(self, exe: Path, broken: bool = False, updating: bool = False):
         self.exe = exe
+        self.broken = broken            # the installed package itself does not start (_BROKEN_PACKAGE)
+        self.updating = updating        # its update is not finished (_UPDATING): open windows hold it up
         super().__init__(f"Windows refused to start {exe}")
 
     def __str__(self) -> str:
         try:
             from i18n import tr
 
+            if self.updating:
+                return tr('تحديث Claude Desktop لم يكتمل بعد، وينتظره Windows حتى تُغلق كل نوافذ Claude. أغلق Claude '
+                          'في كل الحسابات، ومن أيقونته بجانب الساعة أيضاً، وانتظر دقيقة ثم جرّب. إن بقي كذلك، '
+                          'أعد تشغيل الجهاز.')
+            if self.broken:
+                return tr('لا يستطيع Windows تشغيل Claude Desktop الآن، حتى خارج هذا البرنامج. أعد تشغيل الجهاز '
+                          '(Restart) ثم جرّب. إن تكرر، افتح إعدادات Windows ثم التطبيقات ثم Claude ثم خيارات '
+                          'متقدمة، واضغط «إصلاح» وليس «إعادة تعيين». التفاصيل في data\\crash.log.')
             return tr('رفض Windows تشغيل Claude Desktop لمستخدم Windows هذا. افتح Claude مرة واحدة من قائمة '
                       'ابدأ ثم جرّب مرة ثانية. إن تكرر، أعد تثبيت Claude لهذا المستخدم، أو حدّد مكان claude.exe '
                       'من الإعدادات. التفاصيل في data\\crash.log.')
         except Exception:  # noqa: BLE001
             return super().__str__()
+
+
+# Claude's installed package is damaged or stuck, so it does not start from the Start menu either:
+# 32 its files are held (often until a sign-out or restart), 15612 "cannot be started, try reinstalling"
+# (Windows marked the package as modified: Repair clears it).
+_BROKEN_PACKAGE = frozenset((32, 15612))
+# "cannot be started because it is currently updating": the new version is on disk, but Windows finishes
+# the update only once no Claude of the old one runs, and every account's open window is one.
+_UPDATING = 15616
+
+
+def _broken(exc: OSError) -> bool:
+    return getattr(exc, "winerror", None) in _BROKEN_PACKAGE
 
 
 def _denied(exc: OSError) -> bool:
@@ -149,7 +172,7 @@ def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | No
               as_package: bool = False) -> None:
     """Start the desktop app (through detached.spawn: a program of its own).
 
-    If Windows refuses its exe ([WinError 5]):
+    If Windows refuses its exe ([WinError 5], or a damaged, stuck or half-updated package):
       1. the app's location is looked up again (it moves on every update) and tried once more;
       2. then the package's execution alias (claude-desktop.exe), Windows' own way to start a packaged
          app with arguments. Claude 19 can refuse to be started by its file path, as Codex does. The
@@ -169,6 +192,7 @@ def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | No
         except OSError:
             _via_alias.discard(app.key)
     tried: list[str] = []
+    broken = updating = False
     for exe in (args[0], "fresh", alias):
         if exe == "fresh":
             fresh = find_app_exe(refresh=True, app=app)
@@ -182,11 +206,15 @@ def spawn_app(args: list[str], env: dict[str, str] | None = None, app: "App | No
                 _log_launch(f"started by its alias after its exe was refused: {args[0]}")
             return
         except OSError as exc:
-            if not _denied(exc):
+            mine = app.key == "claude"                        # the advice names Claude
+            half = mine and getattr(exc, "winerror", None) == _UPDATING
+            stuck = mine and _broken(exc)
+            if not (half or stuck or _denied(exc)):
                 raise
+            broken, updating = broken or stuck, updating or half
             tried.append(f"{exe} ({exc})")
     _log_launch("launch refused: " + "; ".join(tried) + f"; {app_version_line(app)}")
-    raise AppLaunchDenied(Path(args[0]))
+    raise AppLaunchDenied(Path(args[0]), broken, updating)
 
 
 def app_version_line(app: "App | None" = None) -> str:
@@ -196,7 +224,15 @@ def app_version_line(app: "App | None" = None) -> str:
     return f"{app.display} {app_version(exe) or '?'} at {exe}; alias: {bool(execution_alias(app))}"
 
 
+_last_launch_note = ""
+
+
 def _log_launch(text: str) -> None:
+    """Once in a row: a launch tried again every few seconds must not push the rest out of a report."""
+    global _last_launch_note
+    if text == _last_launch_note:
+        return
+    _last_launch_note = text
     try:
         import crash_log
 

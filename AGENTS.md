@@ -54,7 +54,7 @@ window would not open on a user's PC.
 | `app/auto_report.py` | automatic error and crash reports, only once the owner switched them on |
 | `app/claude_notices.py` | Claude Desktop's own "Claude" toast, off while the studio sends its own (and back on when it is not) |
 | `app/claude_finder.py` | no Claude Desktop on this PC: install it (winget), locate claude.exe, search again |
-| `app/claude_update.py` | «Update Claude»: waits for busy sessions, closes every account, updates Claude Desktop (winget, or a picked file signed by Anthropic), opens them again |
+| `app/claude_update.py` | «Update Claude»: waits for busy sessions, closes every account, updates Claude Desktop (winget, or a picked file signed by Anthropic), opens them again. `FinishUpdate`: an update Windows already has but cannot finish behind open windows (WinError 15616) |
 | `app/claude_hold.py` | while Claude is being updated, nothing opens it and no session is moved |
 | `app/session_format.py` | after a Claude update, looks at its session files before the app writes to them again |
 | `app/self_update.py` | the Update button: download the newest Setup, check its SHA-256, run it with `--update` |
@@ -112,7 +112,10 @@ window would not open on a user's PC.
   - when the daily check found a newer release, **Update** (`app/self_update.py`) downloads that
     release's `SHA256SUMS.txt` and `CladxSwitcher-Setup-<version>.exe` from this repository's own
     GitHub release, runs the Setup only if its SHA-256 matches, and sends nothing about the user.
-    Nothing is downloaded before the click.
+    Nothing is downloaded before the click. Required updates: a line "Minimum version: 1.0.25" in the
+    release's notes makes every installed app older than that (and not older than 1.0.25, which first
+    knew the line) ask "update or quit" when its window shows (`StudioWindow._require_update`). Only the
+    newest release is read, so keep the line in the notes of every later release.
   - on an error box, **Send report to the developer** (`app/diagnostics.py`) posts the cleaned report
     (versions, the error, the end of crash.log; `diagnostics.clean` removes addresses, the Windows user
     and account names, however a path is quoted) to the project's Discord webhook, with mentions off and a few sends per ten minutes.

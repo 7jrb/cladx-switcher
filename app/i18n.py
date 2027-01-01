@@ -1005,6 +1005,9 @@ EN.update({    # the account's name as its Claude window title (window_titles)
 })
 
 EN.update({    # one-click update (self_update): the Update button, its notice and its errors
+    'تحديث مطلوب: {0}': "Update required: {0}",
+    'نسختك ({0}) لم تعد مدعومة، ويلزم التحديث لتكمل استخدام البرنامج. تبقى حساباتك وإعداداتك ونوافذ Claude المفتوحة كما هي.': "Your version ({0}) is no longer supported. Update to keep using the app. Your accounts, settings and open Claude windows stay as they are.",
+    'إغلاق البرنامج': "Quit the app",
     'حدّث إلى {0}': 'Update to {0}',
     'اضغط هنا للتحديث الآن.': 'Click here to update now.',
     'جارٍ التنزيل %{0}': 'Downloading {0}%',
@@ -1052,6 +1055,11 @@ EN.update({    # move every session of an account to another one (move_all)
 })
 
 EN.update({    # a refused Claude launch, and checking for updates now
+    'تحديث Claude Desktop لم يكتمل بعد، وينتظره Windows حتى تُغلق كل نوافذ Claude. أغلق Claude في كل الحسابات، ومن أيقونته بجانب الساعة أيضاً، وانتظر دقيقة ثم جرّب. إن بقي كذلك، أعد تشغيل الجهاز.': "Claude Desktop hasn't finished updating: Windows waits until every Claude window is closed. Quit Claude in every account, also from its icon next to the clock, wait a minute, then try again. If it stays like this, restart the PC.",
+    'أغلق Claude وأكمل التحديث': "Close Claude and finish the update",
+    'ننتظر أن يكمل Windows تحديث Claude…': "Waiting for Windows to finish updating Claude…",
+    'لا يستطيع Windows تشغيل Claude Desktop الآن، حتى خارج هذا البرنامج. أعد تشغيل الجهاز (Restart) ثم جرّب. إن تكرر، افتح إعدادات Windows ثم التطبيقات ثم Claude ثم خيارات متقدمة، واضغط «إصلاح» وليس «إعادة تعيين». التفاصيل في data\\crash.log.':
+        "Windows can't start Claude Desktop right now, even outside this app. Restart the PC, then try again. If it happens again, open Windows Settings, Apps, Claude, Advanced options and press Repair, not Reset. Details are in data\\crash.log.",
     'رفض Windows تشغيل Claude Desktop لمستخدم Windows هذا. افتح Claude مرة واحدة من قائمة ابدأ ثم جرّب مرة ثانية. إن تكرر، أعد تثبيت Claude لهذا المستخدم، أو حدّد مكان claude.exe من الإعدادات. التفاصيل في data\\crash.log.': 'Windows refused to start Claude Desktop for this Windows user. Open Claude once from the Start menu, then try again. If it happens again, reinstall Claude for this user, or point to claude.exe in Settings. Details are in data\\crash.log.',
     'التحقق من التحديث الآن': 'Check for updates now',
     'لديك أحدث إصدار': 'You have the latest version',

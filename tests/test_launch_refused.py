@@ -26,6 +26,16 @@ def denied(*_a, **_k):
 
 
 class LaunchRefusedTests(unittest.TestCase):
+    def setUp(self):
+        engine._last_launch_note = ""
+
+    def test_a_refusal_tried_again_and_again_is_written_once(self):
+        notes = []
+        with mock.patch("crash_log.note", side_effect=notes.append):
+            for text in ("a", "a", "a", "b", "a"):
+                engine._log_launch(text)
+        self.assertEqual(notes, ["a", "b", "a"])
+
     def test_a_stale_location_is_looked_up_again_and_tried_once_more(self):
         calls = []
 
@@ -80,6 +90,44 @@ class LaunchRefusedTests(unittest.TestCase):
             found.return_value = None                  # its alias is off in Windows' settings: by its path
             engine.spawn_app(["C:/x/ChatGPT.exe"], {}, engine.CODEX, as_package=True)
         self.assertEqual(calls, [[str(alias), "--user-data-dir=D:/p"], ["C:/x/ChatGPT.exe"]])
+
+    def test_a_damaged_or_stuck_claude_says_restart_then_repair(self):
+        before = i18n.current()
+        self.addCleanup(i18n.set_language, before, persist=False)
+        i18n.set_language("en", persist=False)
+        for code in (32, 15612):
+            error, notes = OSError(22, "The application cannot be started", None, code), []
+            with self.subTest(code=code), mock.patch.object(engine.detached, "spawn", side_effect=error), \
+                    mock.patch.object(engine, "find_app_exe", return_value=Path("C:/old/claude.exe")), \
+                    mock.patch.object(engine, "execution_alias", return_value=None), \
+                    mock.patch("crash_log.note", side_effect=notes.append):
+                with self.assertRaises(engine.AppLaunchDenied) as ctx:
+                    engine.spawn_app(["C:/old/claude.exe"], None, engine.CLAUDE)
+                self.assertIn("press Repair, not Reset", str(ctx.exception))
+                self.assertNotIn("WinError", str(ctx.exception))
+                self.assertIn(str(code), notes[0])                # the report still names the real error
+
+    def test_a_half_updated_claude_says_close_its_windows_never_repair(self):
+        before = i18n.current()
+        self.addCleanup(i18n.set_language, before, persist=False)
+        i18n.set_language("en", persist=False)
+        error, notes = OSError(22, "currently updating", None, 15616), []
+        with mock.patch.object(engine.detached, "spawn", side_effect=error), \
+                mock.patch.object(engine, "find_app_exe", return_value=Path("C:/new/claude.exe")), \
+                mock.patch.object(engine, "execution_alias", return_value=None), \
+                mock.patch("crash_log.note", side_effect=notes.append):
+            with self.assertRaises(engine.AppLaunchDenied) as ctx:
+                engine.spawn_app(["C:/old/claude.exe"], None, engine.CLAUDE)
+        self.assertTrue(ctx.exception.updating)
+        self.assertIn("every Claude window is closed", str(ctx.exception))
+        self.assertNotIn("Repair", str(ctx.exception))
+        self.assertIn("15616", notes[0])
+
+    def test_a_damaged_chatgpt_never_gets_advice_about_claude(self):
+        with mock.patch.object(engine.detached, "spawn", side_effect=OSError(22, "x", None, 15612)), \
+                mock.patch.object(engine, "execution_alias", return_value=None):
+            with self.assertRaises(OSError):
+                engine.spawn_app(["C:/x/ChatGPT.exe"], {}, engine.CODEX)
 
     def test_other_errors_are_not_hidden(self):
         with mock.patch.object(engine.detached, "spawn", side_effect=FileNotFoundError(2, "gone")):

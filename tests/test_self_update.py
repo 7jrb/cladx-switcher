@@ -78,6 +78,75 @@ class ReleaseTests(unittest.TestCase):
             self.assertFalse(self_update.can_self_update())
 
 
+class RequiredTests(unittest.TestCase):
+    """A release whose notes say "Minimum version: x" no longer lets an older installed app go on."""
+
+    def _release(self, body, tag="v9.9.9"):
+        return self_update.parse_release(_api(body=body, tag_name=tag), REPO)
+
+    def test_the_line_in_the_notes(self):
+        for body, want in (("Fixes.\r\n\r\nMinimum version: 9.9.0\r\n", "9.9.0"), ("**Minimum version: v9.9.0**", "9.9.0"),
+                           ("No line", ""), (None, ""), ("The minimum version: 9.9.0 is old", "")):
+            self.assertEqual(self._release(body).minimum, want, body)
+        self.assertTrue(self._release("Minimum version: 9.9.0").required)
+        self.assertFalse(self._release("Minimum version: 1.0.0").required)          # this app is newer than that
+        self.assertFalse(self._release("").required)
+        self.assertFalse(self._release("Minimum version: 99.0.0").required)         # a typo no update could cure
+
+    def test_it_is_kept_between_starts_and_old_saved_ones_still_load(self):
+        rel = self._release("Minimum version: 9.9.0")
+        self.assertTrue(self_update.Release.from_pref(rel.to_pref()).required)
+        old = rel.to_pref()
+        old.pop("minimum")
+        self.assertFalse(self_update.Release.from_pref(old).required)
+
+    def _ask(self, rel, *, yes=True, frozen=True, **state):
+        import studio_ui
+
+        win = mock.Mock(_update_release=rel, _update_busy=None, _update_failed="", _quitting=False, _locked=False,
+                        _update_waits=False)
+        win.isVisible.return_value, win.isMinimized.return_value = True, False
+        for name, value in state.items():
+            if callable(getattr(studio_ui.StudioWindow, name, None)):
+                getattr(win, name).return_value = value
+            else:
+                setattr(win, name, value)
+        box, button = mock.Mock(), mock.Mock()
+        box.addButton.return_value = button
+        box.clickedButton.return_value = button if yes else None
+        app = mock.Mock()
+        app.activeModalWidget.return_value = app.activePopupWidget.return_value = None
+        with mock.patch.object(studio_ui, "build_brand_box", return_value=box) as built, \
+                mock.patch.object(studio_ui.motion_fx, "run_dialog"), mock.patch.object(studio_ui, "QApplication", app), \
+                mock.patch.object(studio_ui.QTimer, "singleShot") as later, \
+                mock.patch.object(self_update, "can_self_update", return_value=frozen):
+            studio_ui.StudioWindow._require_update(win)
+        return win, built.called, later.called
+
+    def test_update_or_quit(self):
+        rel = self._release("Minimum version: 9.9.0")
+        win, asked, _ = self._ask(rel)
+        self.assertTrue(asked)
+        win.start_update.assert_called_once()
+        win._quit_app.assert_not_called()
+        win, _, _ = self._ask(rel, yes=False)
+        win.start_update.assert_not_called()
+        win._quit_app.assert_called_once()
+
+    def test_when_it_does_not_ask(self):
+        rel = self._release("Minimum version: 9.9.0")
+        for state in ({"frozen": False}, {"isVisible": False}, {"_update_busy": 0.5}, {"_update_failed": "v9.9.9"}, {"_quitting": True}):
+            win, asked, _ = self._ask(rel, **state)
+            self.assertFalse(asked, state)
+            win._quit_app.assert_not_called()
+        self.assertFalse(self._ask(self._release(""))[1])
+
+    def test_it_waits_while_minimized_or_locked(self):
+        for state in ({"isMinimized": True}, {"_locked": True}):
+            _, asked, later = self._ask(self._release("Minimum version: 9.9.0"), **state)
+            self.assertEqual((asked, later), (False, True))
+
+
 class DownloadTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp()) / "update"

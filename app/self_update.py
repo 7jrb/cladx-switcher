@@ -11,6 +11,10 @@ version exists; this module downloads only when the person clicks Update:
   3. the Setup starts with --update --dir <this app's folder>: it closes the app, replaces the
      program files (accounts and settings stay), and opens the app again.
 
+A release can also say "Minimum version: 1.0.25" on a line of its notes. An installed app older than
+that asks for the update before it is used any further (StudioWindow._require_update): Update, or quit.
+Still nothing is downloaded before the click.
+
 Only the built app updates itself. Run from source, the button opens the release page instead.
 """
 from __future__ import annotations
@@ -32,6 +36,7 @@ from i18n import tr
 
 SUMS_NAME = "SHA256SUMS.txt"
 _SETUP_RE = re.compile(r"^CladxSwitcher-Setup-\d+(\.\d+){1,3}\.exe$")
+_MINIMUM_RE = re.compile(r"^\W*Minimum version:\W*v?(\d+(?:\.\d+){1,3})\W*$", re.M | re.I)
 _CHUNK = 1 << 16
 _MAX_SETUP_BYTES = 600 * 1024 * 1024
 DETACHED = 0x00000008 | 0x00000200          # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
@@ -48,6 +53,12 @@ class Release:
     setup_url: str = ""
     setup_name: str = ""
     sums_url: str = ""
+    minimum: str = ""               # the oldest version this release lets go on ("" = any)
+
+    @property
+    def required(self) -> bool:
+        """This app is older than the release allows, and the release itself is new enough to cure it."""
+        return bool(self.minimum) and updates.is_newer(self.minimum) and not updates.is_newer(self.minimum, self.tag)
 
     @property
     def version(self) -> str:
@@ -60,7 +71,7 @@ class Release:
     def from_pref(value) -> "Release | None":
         if not isinstance(value, dict) or not isinstance(value.get("tag"), str) or not value["tag"]:
             return None
-        fields = ("tag", "page", "setup_url", "setup_name", "sums_url")
+        fields = ("tag", "page", "setup_url", "setup_name", "sums_url", "minimum")
         return Release(**{k: str(value.get(k) or "") for k in fields})
 
 
@@ -87,7 +98,8 @@ def parse_release(data: dict, repo: str | None = None) -> Release | None:
             setup_url, setup_name = url, name
         elif name == SUMS_NAME:
             sums_url = url
-    return Release(tag, page, setup_url, setup_name, sums_url)
+    found = _MINIMUM_RE.search(str(data.get("body") or "").replace("\r", ""))
+    return Release(tag, page, setup_url, setup_name, sums_url, found[1] if found else "")
 
 
 def fetch_latest(timeout: float = 8.0) -> Release | None:

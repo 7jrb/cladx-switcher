@@ -96,7 +96,7 @@ class Proc:
         return self.code
 
 
-class UpdateTests(Base):
+class UpdateBase(Base):
     def setUp(self):
         super().setUp()
         self.open = ["Work", "Home"]
@@ -126,6 +126,8 @@ class UpdateTests(Base):
             p.start()
             self.addCleanup(p.stop)
 
+
+class UpdateTests(UpdateBase):
     def run_update(self, installer):
         stages: list = []
         self.update = cu.Update(installer, lambda s, k: stages.append(s))
@@ -200,6 +202,73 @@ class UpdateTests(Base):
         self.assertEqual(cu.reopen_left_over(), [])
         studio_core.set_studio_pref(cu.REOPEN_PREF, {"keys": ["Home"], "at": time.time() - 3 * 86400})
         self.assertEqual(cu.reopen_left_over(), [])            # days later it would only surprise
+
+
+class FinishTests(UpdateBase):
+    """An update Windows cannot finish behind open windows (WinError 15616)."""
+
+    def finish(self, key="Work", refusals=0, error=None):
+        launch, left, stages, at_first = studio_core.focus_or_launch_account, [refusals], [], []
+
+        def refused(k, **kw):
+            if not any(x[0] == "open" for x in self.log):
+                at_first.append(list(self.open))
+            if left[0]:
+                left[0] -= 1
+                raise error or engine.AppLaunchDenied(Path("claude.exe"), updating=True)
+            launch(k, **kw)
+
+        with mock.patch.object(studio_core, "focus_or_launch_account", refused):
+            res = cu.FinishUpdate(key, lambda s, k: stages.append(s)).run()
+        self.assertFalse(claude_hold.held())
+        self.assertEqual([x for x in at_first if x], [])           # every window closed before the first try
+        return res, stages
+
+    def test_closes_every_window_and_opens_them_once_windows_lets_it(self):
+        self.versions = ["2.0"]
+        res, stages = self.finish("Home", refusals=3)
+        self.assertEqual(res, {"status": "updated", "version": "2.0", "failed": []})
+        self.assertEqual([x[:2] for x in self.log],
+                         [("close", "Work"), ("close", "Home"), ("open", "Home"), ("open", "Work")])
+        self.assertEqual(stages[-1], "finishing")
+        self.assertIsNone(studio_core.get_studio_pref(cu.REOPEN_PREF))
+
+    def test_claude_missing_for_a_moment_is_part_of_the_update(self):
+        self.assertEqual(self.finish(refusals=2, error=engine.AppNotFound(engine.CLAUDE))[0]["status"], "updated")
+
+    def test_an_account_that_was_closed_is_opened_too(self):
+        self.open[:] = ["Home"]
+        self.finish("Work")
+        self.assertEqual(self.open, ["Work", "Home"])
+
+    def test_still_updating_says_restart_and_remembers_the_accounts(self):
+        with mock.patch.object(cu, "FINISH_S", 0.03):
+            res, _ = self.finish(refusals=10**6)
+        self.assertEqual(res["status"], "stuck")
+        self.assertEqual(studio_core.get_studio_pref(cu.REOPEN_PREF)["keys"], ["Work", "Home"])
+
+    def test_a_session_that_answers_is_never_cut(self):
+        self.busy = [["Work"], [], [], ["Home"], [], [], []]       # "Home" starts just as it begins
+        self.finish()
+        self.assertEqual([x[0] for x in self.log], ["close", "close", "open", "open"])
+
+    def test_the_error_box_offers_it_and_only_a_yes_closes_anything(self):
+        import studio_ui
+
+        for yes in (False, True):
+            box, buttons = mock.Mock(), []
+            box.addButton.side_effect = lambda *_a: buttons.append(mock.Mock()) or buttons[-1]
+            box.clickedButton.side_effect = lambda: buttons[-1] if yes else None
+            win = mock.Mock()
+            updater = mock.Mock(active=False, _win=win)
+            win.claude_updater = mock.Mock(offer_finish=lambda k, e: cu.ClaudeUpdater.offer_finish(updater, k, e))
+            with self.subTest(yes=yes), mock.patch.object(studio_ui, "build_brand_box", return_value=box), \
+                    mock.patch.object(cu.motion_fx, "run_dialog"):
+                exc = engine.AppLaunchDenied(Path("x"), updating=True)
+                self.assertTrue(studio_ui.StudioWindow._claude_half_updated(win, "Work", exc))
+                self.assertFalse(studio_ui.StudioWindow._claude_half_updated(win, "Work", OSError("x")))
+            self.assertEqual(updater._begin.call_count, int(yes))
+        self.assertEqual(self.log, [])
 
 
 class InstallerTests(Base):

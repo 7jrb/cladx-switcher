@@ -111,6 +111,21 @@ class OutsideTheJobTests(unittest.TestCase):
                 detached.relay("@" + lnk[:-4] + ".json")
         self.assertTrue(detached.spawn_via_shell(["C:/c/claude.exe"], None, wait=2, opener=open_and_relay))
 
+    def test_a_program_windows_refuses_is_never_taken_for_started(self):
+        """The relay took the launch, then Windows refused the program: the caller must hear it."""
+        def open_and_relay(lnk: str) -> None:
+            with mock.patch.object(detached.subprocess, "Popen", side_effect=OSError(22, "updating", None, 15616)):
+                detached.relay("@" + lnk[:-4] + ".json")
+        before = set(os.listdir(tempfile.gettempdir()))
+        self.assertFalse(detached.spawn_via_shell(["C:/c/claude.exe"], None, wait=2, opener=open_and_relay))
+        left = [n for n in set(os.listdir(tempfile.gettempdir())) - before if n.startswith("cladx-spawn-")]
+        self.assertEqual(left, [])
+
+    def test_a_relay_that_says_nothing_is_not_doubled(self):
+        with mock.patch.object(detached, "OUTCOME_WAIT", 0.1):
+            self.assertTrue(detached.spawn_via_shell(["C:/c/claude.exe"], None, wait=2,
+                                                     opener=lambda lnk: os.remove(lnk[:-4] + ".json")))
+
 
 if __name__ == "__main__":
     unittest.main()

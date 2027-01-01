@@ -36,6 +36,7 @@ _NO_WINDOW = 0x08000000
 _BREAKAWAY = 0x01000000                     # CREATE_BREAKAWAY_FROM_JOB
 RELAY_WAIT = 8.0                            # the relay is gone in well under a second
 SHELL_WAIT = 10.0                           # explorer opens the shortcut in about a second
+OUTCOME_WAIT = 5.0                          # the relay says how its start went right after taking it
 
 _RELAY = ("import json,subprocess,sys;"
           "a=json.loads(sys.argv[-1]);"
@@ -65,7 +66,19 @@ def _claim(path: str) -> str | None:
 def relay(payload: str) -> int:
     """The relay's whole job (CladxSwitcher.exe --spawn-detached): start the program, then exit.
     `payload` is the command line as JSON, or "@<file>" holding {"args": [...], "env": {...}}
-    (the environment changes) when the relay was opened through the shell."""
+    (the environment changes) when the relay was opened through the shell. Nobody sees the exit code of
+    such a relay, so it leaves "<file>.ok" or "<file>.failed" beside it (spawn_via_shell reads it)."""
+    code = _relay(payload)
+    if payload.startswith("@") and code != 3:
+        try:
+            with open(payload[1:] + (".failed" if code else ".ok"), "w", encoding="utf-8"):
+                pass
+        except OSError:
+            pass
+    return code
+
+
+def _relay(payload: str) -> int:
     env = None
     if payload.startswith("@"):
         text = _claim(payload[1:])
@@ -121,8 +134,9 @@ def _shell_relay(path: str) -> tuple[str, str]:
 
 def spawn_via_shell(args: list[str], env: dict[str, str] | None = None, *, wait: float = SHELL_WAIT,
                     opener=None) -> bool:
-    """Start `args` through the Windows shell, outside the caller's job. True once the relay took
-    the launch; False (and nothing started) when it did not within `wait` seconds."""
+    """Start `args` through the Windows shell, outside the caller's job. True once the relay started
+    it; False (and nothing started) when it did not take the launch within `wait` seconds, or took it
+    and Windows refused the program: the caller's own try then says why."""
     import tempfile
     import time
 
@@ -140,16 +154,32 @@ def spawn_via_shell(args: list[str], env: dict[str, str] | None = None, *, wait:
         deadline = time.monotonic() + wait
         while time.monotonic() < deadline:
             if not os.path.exists(path):
-                return True                  # the relay claimed it
+                return _started(path)        # the relay claimed it
             time.sleep(0.1)
-        return _claim(path) is None          # ours again: not started; theirs meanwhile: started
+        return _claim(path) is None and _started(path)     # ours again: not started
     except OSError:
-        return _claim(path) is None
+        return _claim(path) is None and _started(path)
     finally:
-        try:
-            os.remove(lnk)
-        except OSError:
-            pass
+        for left in (lnk, path + ".ok", path + ".failed"):
+            try:
+                os.remove(left)
+            except OSError:
+                pass
+
+
+def _started(path: str) -> bool:
+    """What the relay that claimed `path` says of its start. No word in time counts as started, so a
+    slow one is never doubled."""
+    import time
+
+    deadline = time.monotonic() + OUTCOME_WAIT
+    while time.monotonic() < deadline:
+        if os.path.exists(path + ".failed"):
+            return False
+        if os.path.exists(path + ".ok"):
+            return True
+        time.sleep(0.05)
+    return True
 
 
 def spawn(args: list[str], env: dict[str, str] | None = None) -> None:
